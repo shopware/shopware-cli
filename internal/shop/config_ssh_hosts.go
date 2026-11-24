@@ -6,6 +6,8 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
+	"unicode"
 )
 
 // EnvironmentSSHHostConfig inherits unset scalar fields from the common SSH
@@ -173,11 +175,25 @@ func validateSSHMember(c *EnvironmentSSHConfig) error {
 	if c.Host == "" {
 		return errors.New("ssh environment requires ssh.host")
 	}
+	if !validSSHDestinationPart(c.Host) {
+		return errors.New("cannot configure ssh.host: expected a host name or IP address")
+	}
+	if !validSSHDestinationPart(c.User) {
+		return errors.New("cannot configure ssh.user: expected a user name")
+	}
 	if c.Directory == "" {
 		return errors.New("ssh environment requires ssh.directory")
 	}
 	_, _, err := c.SharedPaths()
 	return err
+}
+
+// validSSHDestinationPart rejects values the ssh client would read as an
+// option or split into several arguments.
+func validSSHDestinationPart(value string) bool {
+	return !strings.HasPrefix(value, "-") && !strings.ContainsFunc(value, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r)
+	})
 }
 
 // cloneSSHMember copies a resolved host without retaining group settings or mutable shared slices.

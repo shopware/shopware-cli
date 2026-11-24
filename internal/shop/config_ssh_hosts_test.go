@@ -100,6 +100,9 @@ func TestSSHResolveHostsInvalid(t *testing.T) {
 		{"missing primary", &EnvironmentSSHConfig{Hosts: map[string]*EnvironmentSSHHostConfig{"a": {}, "b": {}}}, "required with multiple"},
 		{"duplicate", &EnvironmentSSHConfig{Directory: "/srv", MigrationHost: "a", Hosts: map[string]*EnvironmentSSHHostConfig{"a": {Host: "one"}, "b": {Host: "one", Port: 22}}}, "same host"},
 		{"invalid ACL user", &EnvironmentSSHConfig{Host: "one", Directory: "/srv", HTTPUser: "web:rwx,o"}, "http_user"},
+		{"host read as option", &EnvironmentSSHConfig{Host: "-oProxyCommand=id", Directory: "/srv"}, "ssh.host"},
+		{"host with space", &EnvironmentSSHConfig{Host: "one two", Directory: "/srv"}, "ssh.host"},
+		{"user read as option", &EnvironmentSSHConfig{Host: "one", User: "-oProxyCommand=id", Directory: "/srv"}, "ssh.user"},
 		{"invalid deployment user", &EnvironmentSSHConfig{Host: "one", Directory: "/srv", Become: "-u root"}, "become"},
 		{"bad shared path", &EnvironmentSSHConfig{Host: "one", Directory: "/srv", Shared: &EnvironmentSSHSharedConfig{Files: new([]string{"../escape"})}}, "project-relative"},
 	}

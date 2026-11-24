@@ -31,7 +31,7 @@ func TestSSHRemotePHPCommand(t *testing.T) {
 	assert.Equal(t, []string{
 		"ssh", "-o", "ControlMaster=auto", "-o", "ControlPath=" + e.controlPath(),
 		"-o", "ControlPersist=10m", "-o", "LogLevel=ERROR", "-p", "2222", "-i", "/keys/deploy key",
-		"-T", "deploy@shop.example.com",
+		"-T", "--", "deploy@shop.example.com",
 		`exec '/opt/php'\''s bin/php' -r 'echo "hello";' -- 'secret'\''s value'`,
 	}, p.Cmd.Args)
 	assert.Nil(t, p.Cmd.Stdin)
@@ -138,6 +138,7 @@ func TestSSHExecutorConsoleCommand(t *testing.T) {
 		"-o", "ControlPersist=10m",
 		"-o", "LogLevel=ERROR",
 		"-T",
+		"--",
 		"deploy@shop.example.com",
 		"cd /var/www/shop && php bin/console cache:clear",
 	}
@@ -527,6 +528,7 @@ func TestDialViaSSHUnixSocket(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(recorded), "-W")
 	assert.Contains(t, string(recorded), "/run/mysqld/mysqld.sock")
+	assert.Contains(t, string(recorded), "--\ndeploy@shop.example.com")
 }
 
 func TestSSHExecutorDatabaseConnectionEnvOverride(t *testing.T) {
