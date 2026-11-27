@@ -90,15 +90,6 @@ func GetAvailablePHPExtensions(ctx context.Context) ([]string, error) {
 	return extensions, nil
 }
 
-func IsPHPVersionAtLeast(ctx context.Context, requiredVersion string) (bool, error) {
-	installedVersion, err := GetInstalledPHPVersion(ctx)
-	if err != nil {
-		return false, err
-	}
-
-	return phpVersionAtLeast(installedVersion, requiredVersion), nil
-}
-
 // phpVersionAtLeast reports whether installedVersion is at least
 // requiredVersion. Unparseable versions report false.
 func phpVersionAtLeast(installedVersion, requiredVersion string) bool {

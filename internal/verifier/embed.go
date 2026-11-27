@@ -8,6 +8,9 @@ import (
 	"os"
 	"path"
 
+	"github.com/shyim/go-version"
+
+	"github.com/shopware/shopware-cli/internal/orchestration/executor"
 	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/logging"
 )
@@ -15,7 +18,9 @@ import (
 //go:embed php/composer.json php/composer.lock php/configs js/configs js/package*.json
 var toolsFS embed.FS
 
-func SetupTools(ctx context.Context, currentVersion string) error {
+// SetupTools installs the validation tools once per CLI version. The version
+// checks and the installation run through runner.
+func SetupTools(ctx context.Context, runner *executor.Executor, currentVersion string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -35,15 +40,19 @@ func SetupTools(ctx context.Context, currentVersion string) error {
 		return nil
 	}
 
-	if ok, err := system.IsPHPVersionAtLeast(ctx, "8.2.0"); err != nil {
-		return fmt.Errorf("failed to check installed PHP version: %w", err)
-	} else if !ok {
+	php, err := runner.PHP().Version(ctx)
+	if err != nil {
+		return err
+	}
+	if php.LessThan(version.Must(version.NewVersion("8.2.0"))) {
 		return errors.New("the validation tools require PHP 8.2 or newer; update PHP or run inside the shopware-cli Docker image")
 	}
 
-	if ok, err := system.IsNodeVersionAtLeast(ctx, "20.0.0"); err != nil {
-		return fmt.Errorf("failed to check installed Node.js version: %w", err)
-	} else if !ok {
+	node, err := runner.Node().Version(ctx)
+	if err != nil {
+		return err
+	}
+	if node.LessThan(version.Must(version.NewVersion("20.0.0"))) {
 		return errors.New("the validation tools require Node.js 20 or newer; update Node.js or run inside the shopware-cli Docker image")
 	}
 
@@ -69,19 +78,23 @@ func SetupTools(ctx context.Context, currentVersion string) error {
 		return fmt.Errorf("failed to unpack file: %w", err)
 	}
 
-	composerInstall := CommandContext(ctx, "composer", "install", "--no-dev")
-	composerInstall.Dir = path.Join(installDir, "php")
+	captured := executor.Options{Capture: executor.CaptureCombined}
 
-	if output, err := composerInstall.CombinedOutput(); err != nil {
-		logging.FromContext(ctx).Error(string(output))
+	logging.FromContext(ctx).Debug("Executing command: composer install --no-dev")
+	composerInstall := runner.PHP().Composer("install", "--no-dev").
+		WithDir(path.Join(installDir, "php"))
+
+	if result, err := composerInstall.Run(ctx, captured); err != nil {
+		logging.FromContext(ctx).Error(string(result.Output.Combined))
 		return fmt.Errorf("failed to install composer dependencies: %w", err)
 	}
 
-	jsInstall := CommandContext(ctx, "npm", "install")
-	jsInstall.Dir = path.Join(installDir, "js")
+	logging.FromContext(ctx).Debug("Executing command: npm install")
+	jsInstall := runner.Node().NPM("install").
+		WithDir(path.Join(installDir, "js"))
 
-	if output, err := jsInstall.CombinedOutput(); err != nil {
-		logging.FromContext(ctx).Error(string(output))
+	if result, err := jsInstall.Run(ctx, captured); err != nil {
+		logging.FromContext(ctx).Error(string(result.Output.Combined))
 		return fmt.Errorf("failed to install npm dependencies: %w", err)
 	}
 

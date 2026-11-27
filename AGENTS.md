@@ -40,7 +40,7 @@ repository.
   `docs/adr/2026-11-10-execution-runtime-model.md`)
 - **`internal/verifier/`** - Code quality tools (PHPStan, ESLint, Twig linting)
 - **`internal/account-api/`** - Shopware Account API integration
-- **`internal/system/`** - System utilities (PHP/Node detection, filesystem)
+- **`internal/system/`** - System utilities (PHP detection, filesystem)
 - **`internal/packagist/`** - Composer/Packagist integration
 - **`internal/llm/`** - AI integration (OpenAI, Gemini, OpenRouter)
 - **`internal/html/`** - Twig + HTML parsing and formatting
