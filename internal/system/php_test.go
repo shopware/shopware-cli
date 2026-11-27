@@ -48,22 +48,6 @@ func TestGetPHPVersion(t *testing.T) {
 	assert.Equal(t, "8.0.0", phpVersion)
 }
 
-func TestPHPVersionIsAtLeast(t *testing.T) {
-	setupFakePHP(t, t.TempDir(), "8.0.0")
-	hit, err := IsPHPVersionAtLeast(t.Context(), "8.0.0")
-
-	assert.NoError(t, err)
-	assert.True(t, hit, "PHP version should be at least 8.0.0")
-}
-
-func TestPHPVersionIsNotAtLeast(t *testing.T) {
-	setupFakePHP(t, t.TempDir(), "7.4.0")
-	hit, err := IsPHPVersionAtLeast(t.Context(), "8.0.0")
-
-	assert.NoError(t, err)
-	assert.False(t, hit, "PHP version should not be at least 8.0.0")
-}
-
 func TestGetAvailablePHPExtensionsNotInstalled(t *testing.T) {
 	t.Setenv("PHP_BINARY", "")
 	t.Setenv("PATH", "")

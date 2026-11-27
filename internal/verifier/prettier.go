@@ -64,7 +64,7 @@ func (p Prettier) Format(ctx context.Context, config ToolConfig, execution *Tool
 			execution.Fail(&ToolError{Err: fmt.Errorf("cannot write prettier ignore file: %w", err)})
 			return
 		}
-		// Pass the ignore file relative to cmd.Dir: Prettier matches patterns relative
+		// Pass the ignore file relative to the working directory: Prettier matches patterns relative
 		// to the ignore file's directory and resolves its cwd to the real path, so an
 		// absolute path below a symlinked directory would never match.
 		args := []string{
@@ -79,9 +79,9 @@ func (p Prettier) Format(ctx context.Context, config ToolConfig, execution *Tool
 		} else {
 			args = append(args, "--write")
 		}
-		cmd := CommandContext(ctx, "node", args...)
-		cmd.Dir = directory
-		subprocess := execution.Run(operation, cmd)
+		cmd := execution.Runner().Node().Command(args...).
+			WithDir(directory)
+		subprocess := execution.Run(ctx, operation, cmd)
 		output, runErr := subprocess.Stdout, subprocess.Err
 		if !p.isExpectedPrettierExit(runErr, dryRun) || strings.Contains(subprocess.Stderr, "[error]") || (runErr != nil && strings.TrimSpace(output) == "") {
 			if runErr == nil {

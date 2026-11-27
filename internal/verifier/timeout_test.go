@@ -80,7 +80,7 @@ func TestQATimeoutKeepsCompletedToolResults(t *testing.T) {
 	running := make(chan struct{})
 	done := make(chan []validation.ToolReport, 1)
 	go func() {
-		done <- RunTools(ctx, ToolList[Tool]{testTool{name: "completed"}, testTool{name: "running"}}, nil, ToolConfig{}, &Progress{output: finished}, func(tool Tool, execution *ToolExecution) ToolSummary {
+		done <- RunTools(ctx, newTestExecutor(), ToolList[Tool]{testTool{name: "completed"}, testTool{name: "running"}}, nil, ToolConfig{}, &Progress{output: finished}, func(tool Tool, execution *ToolExecution) ToolSummary {
 			if tool.Name() == "completed" {
 				select {
 				case <-running:
@@ -284,14 +284,14 @@ func TestQATimeoutReportsInterruptedToolAndPartialChanges(t *testing.T) {
 	ctx, cancel, err := WithQATimeout(t.Context(), "500ms", true)
 	require.NoError(t, err)
 	defer cancel()
-	reports := RunTools(ctx, ToolList[Tool]{testTool{name: "running"}}, nil, ToolConfig{RootDir: root}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
+	reports := RunTools(ctx, newTestExecutor(), ToolList[Tool]{testTool{name: "running"}}, nil, ToolConfig{RootDir: root}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
 		writeErr = os.WriteFile(changed, []byte("edited"), 0o600)
 		if writeErr != nil {
 			return ToolSummary{}
 		}
 		execution.AddChangedFiles(changed)
 		execution.AddFindings(validation.CheckResult{Message: "retained finding"})
-		subprocess := execution.Run(OperationFix, CommandContext(ctx, "sh", "-c", "exec sleep 30"))
+		subprocess := execution.Run(ctx, OperationFix, execution.Runner().Command("sh", "-c", "exec sleep 30"))
 		if subprocess.Err != nil {
 			execution.Fail(subprocess.ToolError(subprocess.Err))
 		}
