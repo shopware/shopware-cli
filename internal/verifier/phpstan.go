@@ -89,7 +89,7 @@ func (p PhpStan) Check(ctx context.Context, config ToolConfig, execution *ToolEx
 	// each of them while analysing the others.
 	args := []string{"-dmemory_limit=2G", path.Join(phpDir, "vendor", "bin", "phpstan"), "analyse", "--no-progress", "--no-interaction", "--error-format=json", "--autoload-file", autoloadFile}
 	args = append(args, config.SourceDirectories...)
-	env := append(os.Environ(), "PHP_DIR="+phpDir)
+	env := map[string]string{"PHP_DIR": phpDir}
 	// Select the source configuration explicitly because PHPStan runs from
 	// the dependency directory so it discovers the matching Composer metadata.
 	configFile := p.configFile(config.RootDir)
@@ -101,7 +101,7 @@ func (p PhpStan) Check(ctx context.Context, config ToolConfig, execution *ToolEx
 			return result
 		}
 		configFile = path.Join(phpDir, "configs", "phpstan.neon")
-		env = append(env, "SHOPWARE_CLI_PHPSTAN_TMP_DIR="+path.Join(cacheDir, "phpstan"))
+		env["SHOPWARE_CLI_PHPSTAN_TMP_DIR"] = path.Join(cacheDir, "phpstan")
 	}
 	if nextMajor {
 		wrapper, err := phpstanNextMajorConfig()
@@ -110,17 +110,17 @@ func (p PhpStan) Check(ctx context.Context, config ToolConfig, execution *ToolEx
 			return result
 		}
 		defer func() { _ = os.Remove(wrapper) }()
-		env = append(env, "SHOPWARE_CLI_PHPSTAN_BASE_CONFIG="+configFile)
+		env["SHOPWARE_CLI_PHPSTAN_BASE_CONFIG"] = configFile
 		configFile = wrapper
 	}
 	args = append(args, "--configuration", configFile)
 	if logging.IsVerbose(ctx) {
 		args = append(args, "-v")
 	}
-	cmd := CommandContext(ctx, "php", args...)
-	cmd.Env = env
-	cmd.Dir = path.Dir(path.Dir(autoloadFile))
-	subprocess := execution.Run(OperationAnalyse, cmd)
+	cmd := execution.Runner().PHP().Command(args...).
+		WithEnv(env).
+		WithDir(path.Dir(path.Dir(autoloadFile)))
+	subprocess := execution.Run(ctx, OperationAnalyse, cmd)
 	stdout, stderr, runErr := subprocess.Stdout, subprocess.Stderr, subprocess.Err
 	if !expectedExit(runErr, 1) {
 		execution.Fail(subprocess.ToolError(fmt.Errorf("cannot run phpstan: %w", runErr)))

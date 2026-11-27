@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"sync"
 	"testing"
@@ -20,7 +19,7 @@ func TestToolExecutionPrioritizesCancellation(t *testing.T) {
 	for _, cause := range []error{ErrQATimeout, context.Canceled, errors.New("signal received")} {
 		for _, alreadyReported := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/reported=%t", cause, alreadyReported), func(t *testing.T) {
-				execution := NewToolExecution(nil)
+				execution := NewToolExecution(newTestExecutor(), nil)
 				failure := errors.New("subprocess killed")
 				detail := ToolError{Err: failure, Command: []string{"tool"}, Dir: "dir", Stdout: "out", Stderr: "err"}
 				execution.Fail(&detail)
@@ -40,7 +39,7 @@ func TestToolExecutionPrioritizesCancellation(t *testing.T) {
 }
 
 func TestToolExecutionCollectsConcurrentFailures(t *testing.T) {
-	execution := NewToolExecution(func([]validation.CheckResult) bool { return true })
+	execution := NewToolExecution(newTestExecutor(), func([]validation.CheckResult) bool { return true })
 	failure := errors.New("cannot run tool")
 	var group sync.WaitGroup
 	for range 3 {
@@ -53,23 +52,39 @@ func TestToolExecutionCollectsConcurrentFailures(t *testing.T) {
 }
 
 func TestToolExecutionRunDeliversDiagnosticsWithoutReportingFailure(t *testing.T) {
-	execution := NewToolExecution(func([]validation.CheckResult) bool { return false })
+	execution := NewToolExecution(newTestExecutor(), func([]validation.CheckResult) bool { return false })
 	delivered := false
 	execution.onSubprocess = func(subprocess SubprocessResult) {
 		delivered = true
 		assert.Equal(t, "output", subprocess.Stdout)
 	}
-	subprocess := execution.Run(OperationCheck, exec.CommandContext(t.Context(), "/bin/sh", "-c", "printf output; exit 1"))
+	subprocess := execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/bin/sh", "-c", "printf output; exit 1"))
 	assert.True(t, delivered)
 	require.Error(t, subprocess.Err)
 	cause := errors.New("cannot parse output")
 	execution.Fail(subprocess.ToolError(cause))
 	execution.onSubprocess = nil
-	subprocess = execution.Run(OperationCheck, exec.CommandContext(t.Context(), "/missing-executable"))
+	subprocess = execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/missing-executable"))
 	require.Error(t, subprocess.Err)
 	result := execution.finalize(nil)
 	require.Len(t, result.Errors, 1, "Run must leave failure classification to the tool")
 	assert.ErrorIs(t, result.Errors[0], cause)
+}
+
+func TestToolExecutionRunReportsCommandForDiagnostics(t *testing.T) {
+	dir := t.TempDir()
+	execution := NewToolExecution(newTestExecutor(), nil)
+	cmd := execution.Runner().Command("/bin/sh", "-c", "printf out; printf err >&2; exit 3").
+		WithDir(dir)
+
+	subprocess := execution.Run(t.Context(), OperationCheck, cmd)
+
+	failure := subprocess.ToolError(subprocess.Err)
+	assert.Equal(t, []string{"/bin/sh", "-c", "printf out; printf err >&2; exit 3"}, failure.Command)
+	assert.Equal(t, dir, failure.Dir)
+	assert.Equal(t, "out", failure.Stdout)
+	assert.Equal(t, "err", failure.Stderr)
+	assert.True(t, expectedExit(subprocess.Err, 3))
 }
 
 func TestToolExecutionRunTelemetry(t *testing.T) {
@@ -83,15 +98,15 @@ func TestToolExecutionRunTelemetry(t *testing.T) {
 		{"signal", "printf partial; kill -TERM $$", -1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			execution := NewToolExecution(func([]validation.CheckResult) bool { return false })
+			execution := NewToolExecution(newTestExecutor(), func([]validation.CheckResult) bool { return false })
 			var tags map[string]string
 			execution.onSubprocess = func(result SubprocessResult) {
 				tags = subprocessTelemetryTags("test", result)
 			}
-			result := execution.Run(OperationCheck, exec.CommandContext(t.Context(), "/bin/sh", "-c", tt.script))
+			result := execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/bin/sh", "-c", tt.script))
 			assert.Equal(t, "check", result.Operation)
-			require.NotNil(t, result.ProcessState)
-			assert.Equal(t, tt.code, result.ProcessState.ExitCode())
+			require.True(t, result.Started)
+			assert.Equal(t, tt.code, result.ExitCode)
 			assert.Positive(t, result.Duration)
 			assert.Equal(t, "test", tags[tracking.TagTool])
 			assert.Equal(t, "check", tags[tracking.TagOperation])
@@ -113,14 +128,14 @@ func TestToolExecutionRunTelemetry(t *testing.T) {
 			}
 		})
 	}
-	execution := NewToolExecution(func([]validation.CheckResult) bool { return false })
+	execution := NewToolExecution(newTestExecutor(), func([]validation.CheckResult) bool { return false })
 	var tags map[string]string
 	execution.onSubprocess = func(result SubprocessResult) {
 		tags = subprocessTelemetryTags("test", result)
 	}
-	result := execution.Run(OperationCheck, exec.CommandContext(t.Context(), "/missing-executable"))
+	result := execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/missing-executable"))
 	require.Error(t, result.Err)
-	assert.Nil(t, result.ProcessState)
+	assert.False(t, result.Started)
 	assert.Positive(t, result.Duration)
 	assert.Equal(t, "false", tags[tracking.TagStarted])
 	assert.Equal(t, "check", tags[tracking.TagOperation])
@@ -134,7 +149,7 @@ func TestToolExecutionRunTelemetry(t *testing.T) {
 func runCheckTool(t *testing.T, tool CheckTool, config ToolConfig) validation.ToolReport {
 	t.Helper()
 	t.Setenv("DO_NOT_TRACK", "1")
-	result := RunTools(t.Context(), ToolList[CheckTool]{tool}, nil, config, nil, func(tool CheckTool, execution *ToolExecution) ToolSummary {
+	result := RunTools(t.Context(), newTestExecutor(), ToolList[CheckTool]{tool}, nil, config, nil, func(tool CheckTool, execution *ToolExecution) ToolSummary {
 		return tool.Check(t.Context(), config, execution)
 	})[0]
 	assert.Empty(t, result.ChangedFiles)
@@ -154,7 +169,7 @@ func runFixToolWithDryRun(
 ) validation.ToolReport {
 	t.Helper()
 	t.Setenv("DO_NOT_TRACK", "1")
-	result := RunTools(t.Context(), ToolList[FixTool]{tool}, nil, config, nil, func(tool FixTool, execution *ToolExecution) ToolSummary {
+	result := RunTools(t.Context(), newTestExecutor(), ToolList[FixTool]{tool}, nil, config, nil, func(tool FixTool, execution *ToolExecution) ToolSummary {
 		return tool.Fix(t.Context(), config, execution, dryRun)
 	})[0]
 	if dryRun {
@@ -166,7 +181,7 @@ func runFixToolWithDryRun(
 func runFormatTool(t *testing.T, tool FormatTool, config ToolConfig, dryRun bool) validation.ToolReport {
 	t.Helper()
 	t.Setenv("DO_NOT_TRACK", "1")
-	result := RunTools(t.Context(), ToolList[FormatTool]{tool}, nil, config, nil, func(tool FormatTool, execution *ToolExecution) ToolSummary {
+	result := RunTools(t.Context(), newTestExecutor(), ToolList[FormatTool]{tool}, nil, config, nil, func(tool FormatTool, execution *ToolExecution) ToolSummary {
 		return tool.Format(t.Context(), config, execution, dryRun)
 	})[0]
 	if dryRun {
@@ -180,12 +195,12 @@ func TestToolExecutionRunTelemetryWithoutChildCPUTime(t *testing.T) {
 	t.Cleanup(func() { cpuTimeCoversChildren = original })
 	cpuTimeCoversChildren = false
 
-	execution := NewToolExecution(func([]validation.CheckResult) bool { return false })
+	execution := NewToolExecution(newTestExecutor(), func([]validation.CheckResult) bool { return false })
 	var tags map[string]string
 	execution.onSubprocess = func(result SubprocessResult) {
 		tags = subprocessTelemetryTags("test", result)
 	}
-	execution.Run(OperationCheck, exec.CommandContext(t.Context(), "/bin/sh", "-c", "exit 0"))
+	execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/bin/sh", "-c", "exit 0"))
 
 	assert.Equal(t, "true", tags[tracking.TagStarted])
 	assert.NotContains(t, tags, tracking.TagCPUMS)
@@ -203,7 +218,7 @@ func TestToolExecutionRejectsUseAfterFinalization(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			delivered := false
-			execution := NewToolExecution(func([]validation.CheckResult) bool {
+			execution := NewToolExecution(newTestExecutor(), func([]validation.CheckResult) bool {
 				delivered = true
 				return true
 			})

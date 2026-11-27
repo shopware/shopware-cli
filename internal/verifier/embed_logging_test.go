@@ -1,7 +1,7 @@
 package verifier
 
 import (
-	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,6 +9,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -41,10 +42,10 @@ func TestSetupToolsFailureLogging(t *testing.T) {
 						ctx = logging.DisableLogger(ctx)
 					}
 
-					err := SetupTools(ctx, "logging-test")
-					var exitError *exec.ExitError
+					err := SetupTools(ctx, newTestExecutor(), "logging-test")
+					var exitError *runtime.ExitError
 					require.ErrorAs(t, err, &exitError)
-					assert.Equal(t, 7, exitError.ExitCode())
+					assert.Equal(t, 7, exitError.Code)
 
 					if mode.disabled {
 						assert.Empty(t, logs.All())
@@ -55,6 +56,30 @@ func TestSetupToolsFailureLogging(t *testing.T) {
 					}
 				})
 			}
+		})
+	}
+}
+
+func TestSetupToolsRejectsOldRuntimes(t *testing.T) {
+	for name, versions := range map[string]struct{ php, node string }{
+		"PHP":     {php: "PHP 8.1.30 (cli)", node: "v20.0.0"},
+		"Node.js": {php: "PHP 8.2.0 (cli)", node: "v18.20.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cache := t.TempDir()
+			t.Setenv("SHOPWARE_CLI_CACHE_DIR", cache)
+			t.Setenv("SHOPWARE_CLI_TOOLS_DIR", "")
+			fakeTools(t, map[string]string{
+				"php":      "printf '" + versions.php + "'",
+				"node":     "printf '" + versions.node + "'",
+				"composer": "exit 0",
+				"npm":      "exit 0",
+			})
+
+			err := SetupTools(logging.DisableLogger(t.Context()), newTestExecutor(), "old-runtime")
+
+			assert.Error(t, err)
+			assert.NoDirExists(t, filepath.Join(cache, "tools", "old-runtime"))
 		})
 	}
 }

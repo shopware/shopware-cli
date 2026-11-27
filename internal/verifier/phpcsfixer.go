@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
 
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
 
@@ -52,6 +52,7 @@ func (p PHPCSFixer) Format(ctx context.Context, config ToolConfig, execution *To
 	}
 	runDirectories(ctx, config.SourceDirectories, func(directory string) {
 		args := []string{
+			path.Join(config.ToolDirectory, "php", "vendor", "bin", "php-cs-fixer"),
 			"fix", "--show-progress", "dots", "-vv", "--no-ansi", "--format", "json",
 			"--config", p.getConfigPath(config.ToolDirectory, config.RootDir), directory,
 		}
@@ -60,9 +61,9 @@ func (p PHPCSFixer) Format(ctx context.Context, config ToolConfig, execution *To
 			operation = OperationCheck
 			args = append(args, "--dry-run")
 		}
-		cmd := CommandContext(ctx, path.Join(config.ToolDirectory, "php", "vendor", "bin", "php-cs-fixer"), args...)
-		cmd.Dir = config.RootDir
-		subprocess := execution.Run(operation, cmd)
+		cmd := execution.Runner().PHP().Command(args...).
+			WithDir(config.RootDir)
+		subprocess := execution.Run(ctx, operation, cmd)
 		output, stderr, runErr := []byte(subprocess.Stdout), []byte(subprocess.Stderr), subprocess.Err
 		if !p.isExpectedPHPCSFixerExit(runErr) {
 			execution.Fail(subprocess.ToolError(fmt.Errorf("cannot run php-cs-fixer in %s: %w", directory, runErr)))
@@ -90,7 +91,7 @@ func (p PHPCSFixer) Format(ctx context.Context, config ToolConfig, execution *To
 					continue
 				}
 				if !filepath.IsAbs(filePath) {
-					filePath = filepath.Join(cmd.Dir, filePath)
+					filePath = filepath.Join(subprocess.Dir, filePath)
 				}
 				changedFiles = append(changedFiles, filePath)
 				continue
@@ -121,9 +122,9 @@ func phpCsFixerDiagnostics(stderr string, err error) string {
 		return strings.TrimSpace(stderr[index:])
 	}
 
-	var exitErr *exec.ExitError
+	var exitErr *runtime.ExitError
 	// PHP-CS-Fixer uses bit flags for exit codes. Test whether the invalid syntax flag is set.
-	if errors.As(err, &exitErr) && exitErr.ExitCode()&phpCsFixerExitInvalidSyntax != 0 {
+	if errors.As(err, &exitErr) && exitErr.Code&phpCsFixerExitInvalidSyntax != 0 {
 		return commandOutputOrError(stderr, nil, err)
 	}
 
@@ -138,7 +139,7 @@ func (p PHPCSFixer) isExpectedPHPCSFixerExit(err error) bool {
 		return true
 	}
 
-	var exitErr *exec.ExitError
+	var exitErr *runtime.ExitError
 	if !errors.As(err, &exitErr) {
 		return false
 	}
@@ -148,7 +149,7 @@ func (p PHPCSFixer) isExpectedPHPCSFixerExit(err error) bool {
 
 	// Apply bitwise AND to the exit code using the inverted mask of accepted flags.
 	// The result is zero only when the exit code contains no flags outside the accepted mask.
-	return exitErr.ExitCode() & ^findings == 0
+	return exitErr.Code & ^findings == 0
 }
 
 func init() {

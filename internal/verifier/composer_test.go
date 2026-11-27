@@ -292,7 +292,7 @@ func TestEnsureValidationCacheDirIgnoresItselfInGit(t *testing.T) {
 }
 
 func testExecution() *ToolExecution {
-	return NewToolExecution(func([]validation.CheckResult) bool { return true })
+	return NewToolExecution(newTestExecutor(), func([]validation.CheckResult) bool { return true })
 }
 
 func entryNames(entries []os.DirEntry) []string {

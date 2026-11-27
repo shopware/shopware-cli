@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -27,7 +26,7 @@ func TestRunToolsRetainsIndependentResults(t *testing.T) {
 	all := ToolList[Tool]{testTool{name: "failed"}, testTool{name: "completed"}, testTool{name: "excluded"}, testTool{name: "inapplicable"}}
 	selected, skipped, err := SelectTools(all, "", "excluded", "checkers", false)
 	require.NoError(t, err)
-	results := RunTools(t.Context(), selected, skipped, ToolConfig{
+	results := RunTools(t.Context(), newTestExecutor(), selected, skipped, ToolConfig{
 		RootDir:           root,
 		ValidationIgnores: []validation.ToolConfigIgnore{{Identifier: "ignored"}},
 	}, nil, func(tool Tool, execution *ToolExecution) ToolSummary {
@@ -71,7 +70,7 @@ func TestRunToolsRetainsIndependentResults(t *testing.T) {
 
 func TestRunToolsCollectsConcurrentFindings(t *testing.T) {
 	directories := []string{"first", "second", "third"}
-	results := RunTools(t.Context(), ToolList[Tool]{testTool{name: "one"}, testTool{name: "two"}}, nil, ToolConfig{
+	results := RunTools(t.Context(), newTestExecutor(), ToolList[Tool]{testTool{name: "one"}, testTool{name: "two"}}, nil, ToolConfig{
 		ValidationIgnores: []validation.ToolConfigIgnore{{Identifier: "ignored"}},
 	}, nil, func(tool Tool, execution *ToolExecution) ToolSummary {
 		runDirectories(t.Context(), directories, func(directory string) {
@@ -97,7 +96,7 @@ func TestRunToolsCollectsConcurrentFindings(t *testing.T) {
 func TestRunToolsFinalizesAfterCleanup(t *testing.T) {
 	var output bytes.Buffer
 	failure := errors.New("cannot clean up temporary files")
-	results := RunTools(t.Context(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, &Progress{output: &output}, func(_ Tool, execution *ToolExecution) ToolSummary {
+	results := RunTools(t.Context(), newTestExecutor(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, &Progress{output: &output}, func(_ Tool, execution *ToolExecution) ToolSummary {
 		defer execution.Fail(&ToolError{Err: failure})
 		execution.AddFindings(validation.CheckResult{Identifier: "kept"})
 		return ToolSummary{Note: "partial work"}
@@ -114,7 +113,7 @@ func TestRunToolsFinalizesAfterCleanup(t *testing.T) {
 
 func TestRunToolsReportsCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	results := RunTools(ctx, ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
+	results := RunTools(ctx, newTestExecutor(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
 		execution.AddChangedFiles("file.php")
 		cancel()
 		return ToolSummary{SkipReason: "no sources"}
@@ -129,7 +128,7 @@ func TestRunToolsReportsCancellation(t *testing.T) {
 
 func TestRunToolsDoesNotDuplicateReportedCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	results := RunTools(ctx, ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
+	results := RunTools(ctx, newTestExecutor(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
 		cancel()
 		execution.Fail(&ToolError{Err: errors.Join(errors.New("interrupted validation"), ctx.Err())})
 		return ToolSummary{}
@@ -140,7 +139,7 @@ func TestRunToolsDoesNotDuplicateReportedCancellation(t *testing.T) {
 }
 
 func TestRunToolsIgnoresSkipReasonAfterFindingsOrFailures(t *testing.T) {
-	results := RunTools(t.Context(), ToolList[Tool]{testTool{name: "findings"}, testTool{name: "ignored"}, testTool{name: "failed"}}, nil, ToolConfig{
+	results := RunTools(t.Context(), newTestExecutor(), ToolList[Tool]{testTool{name: "findings"}, testTool{name: "ignored"}, testTool{name: "failed"}}, nil, ToolConfig{
 		ValidationIgnores: []validation.ToolConfigIgnore{{Identifier: "ignored"}},
 	}, nil, func(tool Tool, execution *ToolExecution) ToolSummary {
 		switch tool.Name() {
@@ -164,7 +163,7 @@ func TestRunToolsIgnoresSkipReasonAfterFindingsOrFailures(t *testing.T) {
 
 func TestRunToolsSetsCommandTags(t *testing.T) {
 	// Only the counts matter here, so the extensions can stay empty.
-	RunTools(t.Context(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{
+	RunTools(t.Context(), newTestExecutor(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{
 		Extensions:        make([]extension.Extension, 2),
 		SourceDirectories: []string{"a", "b", "c"},
 		AdminDirectories:  []string{"a"},
@@ -181,10 +180,10 @@ func TestRunToolsSetsCommandTags(t *testing.T) {
 
 func TestRunToolsSetsCPUTags(t *testing.T) {
 	t.Setenv("DO_NOT_TRACK", "1")
-	RunTools(t.Context(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
+	RunTools(t.Context(), newTestExecutor(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
 		// A busy loop uses measurable CPU time, a process that cannot start adds none.
-		execution.Run(OperationCheck, exec.CommandContext(t.Context(), "/bin/sh", "-c", "i=0; while [ $i -lt 100000 ]; do i=$((i+1)); done"))
-		execution.Run(OperationCheck, exec.CommandContext(t.Context(), "/missing-executable"))
+		execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/bin/sh", "-c", "i=0; while [ $i -lt 100000 ]; do i=$((i+1)); done"))
+		execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/missing-executable"))
 		return ToolSummary{}
 	})
 
@@ -203,8 +202,8 @@ func TestRunToolsLeavesOutCPUTimeWithoutChildCPUTime(t *testing.T) {
 	// The collector is shared between tests, so a marker shows whether RunTools sets cpu_ms.
 	tracking.SetCommandTag(tracking.TagCPUMS, "marker")
 
-	RunTools(t.Context(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
-		execution.Run(OperationCheck, exec.CommandContext(t.Context(), "/bin/sh", "-c", "exit 0"))
+	RunTools(t.Context(), newTestExecutor(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
+		execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/bin/sh", "-c", "exit 0"))
 		return ToolSummary{}
 	})
 
@@ -219,7 +218,7 @@ func TestRunToolsCollectsChangedFiles(t *testing.T) {
 	require.NoError(t, os.Symlink(root, alias))
 	failure := errors.New("cannot clean up")
 	tools := ToolList[Tool]{testTool{name: "completed"}, testTool{name: "failed"}, testTool{name: "empty-failed"}, testTool{name: "skipped"}}
-	reports := RunTools(t.Context(), tools, nil, ToolConfig{
+	reports := RunTools(t.Context(), newTestExecutor(), tools, nil, ToolConfig{
 		RootDir:           alias,
 		ValidationIgnores: []validation.ToolConfigIgnore{{Identifier: "ignored"}},
 	}, nil, func(tool Tool, execution *ToolExecution) ToolSummary {

@@ -1,22 +1,19 @@
 package verifier
 
 import (
-	"os/exec"
-	"strconv"
 	"testing"
 
-	"github.com/stretchr/testify/require"
+	"github.com/shopware/shopware-cli/internal/orchestration/executor"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/local"
 )
 
-// testExitError runs a shell command to get a real process exit error.
+func newTestExecutor() *executor.Executor {
+	return executor.New(local.New())
+}
+
+// testExitError returns the error the executor reports for an unsuccessful exit.
 func testExitError(t *testing.T, code int) error {
 	t.Helper()
-
-	script := "exit " + strconv.Itoa(code)
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", script)
-	err := cmd.Run()
-
-	var exitErr *exec.ExitError
-	require.ErrorAs(t, err, &exitErr)
-	return err
+	return &runtime.ExitError{Code: code}
 }

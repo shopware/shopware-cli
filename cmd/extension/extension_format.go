@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/orchestration"
 	"github.com/shopware/shopware-cli/internal/validation"
 	"github.com/shopware/shopware-cli/internal/verifier"
 	"github.com/shopware/shopware-cli/logging"
@@ -37,6 +38,8 @@ changes already made.`,
 		return err
 	},
 	RunE: func(cmd *cobra.Command, args []string) error {
+		runner := orchestration.NewExecutor()
+
 		// Reporting format was validated in PreRunE.
 		reportingFormat, _ := extensionValidationFormat(cmd)
 		timeout, _ := cmd.Flags().GetString("timeout")
@@ -67,7 +70,7 @@ changes already made.`,
 		}
 
 		finishSetup := progress.Start("preparing tools")
-		setupErr := verifier.SetupTools(ctx, cmd.Root().Version)
+		setupErr := verifier.SetupTools(ctx, runner, cmd.Root().Version)
 		setupErr = verifier.QAPhaseError(ctx, verifier.QAPhaseToolSetup, setupErr)
 		finishSetup(setupErr)
 		if setupErr != nil {
@@ -83,7 +86,7 @@ changes already made.`,
 
 		logging.FromContext(ctx).Debugf("Running formatters for Shopware version: %s", toolCfg.MinShopwareVersion)
 
-		results := verifier.RunTools(ctx, tools, statuses, *toolCfg, progress, func(tool verifier.FormatTool, execution *verifier.ToolExecution) verifier.ToolSummary {
+		results := verifier.RunTools(ctx, runner, tools, statuses, *toolCfg, progress, func(tool verifier.FormatTool, execution *verifier.ToolExecution) verifier.ToolSummary {
 			return tool.Format(ctx, *toolCfg, execution, dryRun)
 		})
 		cancel()
