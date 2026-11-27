@@ -164,9 +164,9 @@ func (r Rector) process(
 		operation = OperationCheck
 	}
 
-	cmd := CommandContext(ctx, "php", args...)
-	cmd.Dir = path.Dir(path.Dir(autoloadFile))
-	subprocess := execution.Run(operation, cmd)
+	cmd := execution.Runner().PHP().Command(args...).
+		WithDir(path.Dir(path.Dir(autoloadFile)))
+	subprocess := execution.Run(ctx, operation, cmd)
 
 	expectedStatus := expectedExit(subprocess.Err, 1) || (dryRun && expectedExit(subprocess.Err, 2))
 	if !expectedStatus {
@@ -186,12 +186,12 @@ func (r Rector) process(
 	// dependency cache for extensions and the source root for projects.
 	for i := range report.FileDiffs {
 		if !filepath.IsAbs(report.FileDiffs[i].File) {
-			report.FileDiffs[i].File = filepath.Join(cmd.Dir, report.FileDiffs[i].File)
+			report.FileDiffs[i].File = filepath.Join(subprocess.Dir, report.FileDiffs[i].File)
 		}
 	}
 	for i := range report.Errors {
 		if report.Errors[i].File != "" && !filepath.IsAbs(report.Errors[i].File) {
-			report.Errors[i].File = filepath.Join(cmd.Dir, report.Errors[i].File)
+			report.Errors[i].File = filepath.Join(subprocess.Dir, report.Errors[i].File)
 		}
 	}
 

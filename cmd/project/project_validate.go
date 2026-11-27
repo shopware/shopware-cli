@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shopware/shopware-cli/internal/deprecation"
+	"github.com/shopware/shopware-cli/internal/orchestration"
 	"github.com/shopware/shopware-cli/internal/shop"
 	"github.com/shopware/shopware-cli/internal/validation"
 	"github.com/shopware/shopware-cli/internal/verifier"
@@ -59,6 +60,8 @@ If your PHPStan config already includes future-compatibility.neon, omit the flag
 		return err
 	},
 	RunE: func(cmd *cobra.Command, args []string) error {
+		runner := orchestration.NewExecutor()
+
 		// Reporting format was validated in PreRunE.
 		reportingFormat, _ := projectValidationFormat(cmd)
 		timeout, _ := cmd.Flags().GetString("timeout")
@@ -103,7 +106,7 @@ If your PHPStan config already includes future-compatibility.neon, omit the flag
 		}
 
 		finishSetup := progress.Start("preparing tools")
-		setupErr := verifier.SetupTools(ctx, cmd.Root().Version)
+		setupErr := verifier.SetupTools(ctx, runner, cmd.Root().Version)
 		setupErr = verifier.QAPhaseError(ctx, verifier.QAPhaseToolSetup, setupErr)
 		finishSetup(setupErr)
 		if setupErr != nil {
@@ -112,7 +115,7 @@ If your PHPStan config already includes future-compatibility.neon, omit the flag
 		toolCfg.ToolDirectory = verifier.GetToolDirectory()
 		toolCfg.CheckAgainst, _ = cmd.Flags().GetString("check-against")
 
-		results := verifier.RunTools(ctx, tools, statuses, *toolCfg, progress, func(tool verifier.CheckTool, execution *verifier.ToolExecution) verifier.ToolSummary {
+		results := verifier.RunTools(ctx, runner, tools, statuses, *toolCfg, progress, func(tool verifier.CheckTool, execution *verifier.ToolExecution) verifier.ToolSummary {
 			return tool.Check(ctx, *toolCfg, execution)
 		})
 		cancel()
