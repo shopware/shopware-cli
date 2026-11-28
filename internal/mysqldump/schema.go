@@ -433,11 +433,15 @@ func formatDefault(value string, colType string) string {
 	}
 
 	// MySQL only allows expression defaults on BLOB, TEXT, GEOMETRY and JSON columns, while
-	// MariaDB reports them as plain literals (e.g. '' or json_object()). INFORMATION_SCHEMA
-	// returns them escaped, so the unescaped value is wrapped in parentheses. Both MySQL
-	// 8.0.13+ and MariaDB accept this form.
+	// MariaDB reports them as plain literals (e.g. '' or json_object()). Both MySQL 8.0.13+
+	// and MariaDB accept the parenthesized form. MySQL returns the expression with all quotes
+	// escaped (e.g. _utf8mb4\'{}\'), which has to be unescaped. MariaDB returns valid SQL
+	// (e.g. concat('it\'s','')), which is kept as it is.
 	if isLOBType(lower) {
-		return "(" + unescape(value) + ")"
+		if hasOnlyEscapedQuotes(value) {
+			value = unescape(value)
+		}
+		return "(" + value + ")"
 	}
 
 	if hexLiteralRegex.MatchString(value) {
@@ -465,6 +469,19 @@ func formatDefault(value string, colType string) string {
 	}
 
 	return "'" + escapeString(value) + "'"
+}
+
+// hasOnlyEscapedQuotes reports whether every single quote in value is backslash-escaped.
+func hasOnlyEscapedQuotes(value string) bool {
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case '\\':
+			i++
+		case '\'':
+			return false
+		}
+	}
+	return true
 }
 
 // isLOBType reports whether a column type can only have an expression default in MySQL.
@@ -885,10 +902,16 @@ func (d *Dumper) fetchAllForeignKeys(ctx context.Context) error {
 var jsonValidCheckRegex = regexp.MustCompile("(?i)^json_valid\\(`([^`]+)`\\)$")
 
 // isMariaDBJSONColumn reports whether col is a MariaDB JSON column, i.e. a LONGTEXT
-// column guarded by a CHECK (json_valid(`col`)) on itself. Columns used in an index are
-// excluded, as MySQL cannot index JSON columns directly.
+// CHARACTER SET utf8mb4 COLLATE utf8mb4_bin column guarded by a CHECK (json_valid(`col`))
+// on itself. Other collations are excluded, as the JSON type would drop them on import and
+// change comparison semantics. Columns used in an index are excluded, as MySQL cannot index
+// JSON columns directly.
 func (schema *TableSchema) isMariaDBJSONColumn(col ColumnSchema, checkExpr string) bool {
 	if !strings.EqualFold(col.Type, "longtext") || col.IsGenerated() {
+		return false
+	}
+
+	if col.CharacterSet.String != "utf8mb4" || col.Collation.String != "utf8mb4_bin" {
 		return false
 	}
 

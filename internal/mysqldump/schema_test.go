@@ -772,6 +772,8 @@ func TestFormatDefault(t *testing.T) {
 		{"mariadb json_array default on json", "json_array()", "json", "(json_array())"},
 		{"hex literal default on blob", "x'00'", "blob", "(x'00')"},
 		{"mysql escaped text default", "_utf8mb4\\'\\'", "mediumtext", "(_utf8mb4'')"},
+		{"mariadb expression default with escaped quote on text", "concat('it\\'s','')", "text", "(concat('it\\'s',''))"},
+		{"mariadb expression default on text", "concat('a','b')", "text", "(concat('a','b'))"},
 	}
 
 	for _, tt := range tests {
@@ -971,18 +973,22 @@ func TestFetchCheckConstraintsMariaDBJSONColumns(t *testing.T) {
 
 func TestIsMariaDBJSONColumn(t *testing.T) {
 	schema := &TableSchema{}
+	utf8mb4 := sql.NullString{String: "utf8mb4", Valid: true}
+	bin := sql.NullString{String: "utf8mb4_bin", Valid: true}
 	tests := []struct {
 		name     string
 		col      ColumnSchema
 		expr     string
 		expected bool
 	}{
-		{"json column", ColumnSchema{Name: "data", Type: "longtext"}, "json_valid(`data`)", true},
-		{"upper case function", ColumnSchema{Name: "data", Type: "longtext"}, "JSON_VALID(`data`)", true},
-		{"check on other column", ColumnSchema{Name: "data", Type: "longtext"}, "json_valid(`other`)", false},
-		{"not longtext", ColumnSchema{Name: "data", Type: "text"}, "json_valid(`data`)", false},
-		{"combined expression", ColumnSchema{Name: "data", Type: "longtext"}, "json_valid(`data`) and `data` <> ''", false},
-		{"generated column", ColumnSchema{Name: "data", Type: "longtext", GenerationExpr: sql.NullString{String: "json_object()", Valid: true}}, "json_valid(`data`)", false},
+		{"json column", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: bin}, "json_valid(`data`)", true},
+		{"upper case function", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: bin}, "JSON_VALID(`data`)", true},
+		{"check on other column", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: bin}, "json_valid(`other`)", false},
+		{"not longtext", ColumnSchema{Name: "data", Type: "text", CharacterSet: utf8mb4, Collation: bin}, "json_valid(`data`)", false},
+		{"combined expression", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: bin}, "json_valid(`data`) and `data` <> ''", false},
+		{"other collation", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: sql.NullString{String: "utf8mb4_general_ci", Valid: true}}, "json_valid(`data`)", false},
+		{"no collation", ColumnSchema{Name: "data", Type: "longtext"}, "json_valid(`data`)", false},
+		{"generated column", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: bin, GenerationExpr: sql.NullString{String: "json_object()", Valid: true}}, "json_valid(`data`)", false},
 	}
 
 	for _, tt := range tests {
