@@ -51,7 +51,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up workflow tools
-        uses: jdx/mise-action@v5.2.10
+        uses: jdx/mise-action@v5.3.0
         with:
           install_args: --locked jactionlint shellcheck
 
