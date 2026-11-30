@@ -18,6 +18,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -28,6 +29,47 @@ var (
 	imageProxyExternalURL string
 	imageProxySkipConfig  bool
 )
+
+// Steps reported as failed_step when image-proxy stops before or while serving.
+const (
+	imageProxyStepFindProject  = "find_project"
+	imageProxyStepReadConfig   = "read_config"
+	imageProxyStepUpstreamURL  = "upstream_url"
+	imageProxyStepPublicFolder = "public_folder"
+	imageProxyStepCacheDir     = "cache_dir"
+	imageProxyStepWriteConfig  = "write_config"
+	imageProxyStepListen       = "listen"
+)
+
+// resolveImageProxySetup reads the project config and returns the upstream URL and the public folder to serve.
+func resolveImageProxySetup(ctx context.Context, projectRoot, configPath, flagURL string) (string, *url.URL, string, error) {
+	cfg, err := shop.ReadConfig(ctx, shop.SearchConfigPath(ctx, projectRoot, configPath), configPath == "")
+	if err != nil {
+		return "", nil, "", tracking.FailedAt(imageProxyStepReadConfig, err)
+	}
+
+	upstreamURL := flagURL
+	if upstreamURL == "" && cfg.ImageProxy != nil && cfg.ImageProxy.URL != "" {
+		upstreamURL = cfg.ImageProxy.URL
+	}
+
+	if upstreamURL == "" {
+		return "", nil, "", tracking.FailedAt(imageProxyStepUpstreamURL, errors.New("upstream URL must be provided either via --url flag or in "+cfg.GetStorageLocation()))
+	}
+
+	upstream, err := url.Parse(upstreamURL)
+	if err != nil {
+		return "", nil, "", tracking.FailedAt(imageProxyStepUpstreamURL, fmt.Errorf("invalid upstream URL: %w", err))
+	}
+
+	publicPath := filepath.Join(projectRoot, "public")
+	stat, err := os.Stat(publicPath)
+	if err != nil || !stat.IsDir() {
+		return "", nil, "", tracking.FailedAt(imageProxyStepPublicFolder, fmt.Errorf("public folder not found at %s", publicPath))
+	}
+
+	return upstreamURL, upstream, publicPath, nil
+}
 
 // newImageReverseProxy creates a reverse proxy for the image proxy upstream.
 func newImageReverseProxy(upstream *url.URL) *httputil.ReverseProxy {
@@ -81,36 +123,12 @@ If a file is not found locally, it proxies the request to the upstream server.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		path, err := shop.FindClosestShopwareProject(false)
 		if err != nil {
-			return err
+			return tracking.FailedAt(imageProxyStepFindProject, err)
 		}
 
-		actualProjectConfigPath := shop.SearchConfigPath(cmd.Context(), path, projectConfigPath)
-		cfg, err := shop.ReadConfig(cmd.Context(), actualProjectConfigPath, projectConfigPath == "")
+		upstreamURL, upstream, publicPath, err := resolveImageProxySetup(cmd.Context(), path, projectConfigPath, imageProxyURL)
 		if err != nil {
 			return err
-		}
-
-		// Determine upstream URL
-		upstreamURL := imageProxyURL
-		if upstreamURL == "" && cfg.ImageProxy != nil && cfg.ImageProxy.URL != "" {
-			upstreamURL = cfg.ImageProxy.URL
-		}
-
-		if upstreamURL == "" {
-			return errors.New("upstream URL must be provided either via --url flag or in " + cfg.GetStorageLocation())
-		}
-
-		// Parse upstream URL
-		upstream, err := url.Parse(upstreamURL)
-		if err != nil {
-			return fmt.Errorf("invalid upstream URL: %w", err)
-		}
-
-		// Determine public folder path
-		publicPath := filepath.Join(path, "public")
-		stat, err := os.Stat(publicPath)
-		if err != nil || !stat.IsDir() {
-			return fmt.Errorf("public folder not found at %s", publicPath)
 		}
 
 		// Create cache directory
@@ -124,7 +142,7 @@ If a file is not found locally, it proxies the request to the upstream server.`,
 
 		// Ensure cache directory exists
 		if err := os.MkdirAll(cacheDir, 0755); err != nil {
-			return fmt.Errorf("failed to create cache directory: %w", err)
+			return tracking.FailedAt(imageProxyStepCacheDir, fmt.Errorf("failed to create cache directory: %w", err))
 		}
 
 		// Create reverse proxy that captures response bodies for caching
@@ -230,7 +248,7 @@ If a file is not found locally, it proxies the request to the upstream server.`,
 
 			// Ensure config directory exists
 			if err := os.MkdirAll(configDir, 0755); err != nil {
-				return fmt.Errorf("failed to create config directory: %w", err)
+				return tracking.FailedAt(imageProxyStepWriteConfig, fmt.Errorf("failed to create config directory: %w", err))
 			}
 
 			// Determine the URL to use in Shopware config
@@ -250,7 +268,7 @@ If a file is not found locally, it proxies the request to the upstream server.`,
 `, configURL)
 
 			if err := os.WriteFile(configFile, []byte(configContent), 0644); err != nil {
-				return fmt.Errorf("failed to write Shopware config: %w", err)
+				return tracking.FailedAt(imageProxyStepWriteConfig, fmt.Errorf("failed to write Shopware config: %w", err))
 			}
 
 			logging.FromContext(cmd.Context()).Infof("Created Shopware config: %s (URL: %s)", configFile, configURL)
@@ -310,7 +328,7 @@ If a file is not found locally, it proxies the request to the upstream server.`,
 		select {
 		case err := <-errCh:
 			if err != nil && !errors.Is(err, http.ErrServerClosed) {
-				return err
+				return tracking.FailedAt(imageProxyStepListen, err)
 			}
 		case <-cmd.Context().Done():
 			logging.FromContext(cmd.Context()).Infof("Shutting down image proxy...")
