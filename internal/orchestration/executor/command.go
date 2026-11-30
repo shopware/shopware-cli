@@ -48,7 +48,7 @@ func (c *Command) WithEnv(env map[string]string) *Command {
 // A successful start returns a process whose Wait method observes completion.
 // It does not establish that the workload will exit successfully.
 // The runtime's own log events carry the execution ID for correlation.
-func (c *Command) Start(ctx context.Context, options runtime.Options) (_ runtime.Process, startErr error) {
+func (c *Command) Start(ctx context.Context, options Options) (_ *Process, startErr error) {
 	logger := logging.FromContext(ctx).With("execution_id", nextExecutionID.Add(1))
 	ctx = logging.WithLogger(ctx, logger)
 
@@ -63,27 +63,31 @@ func (c *Command) Start(ctx context.Context, options runtime.Options) (_ runtime
 		return nil, err
 	}
 
-	started, err := c.target.Start(ctx, c.Description(), options)
+	started, err := c.target.Start(ctx, c.Description(), options.runtimeOptions())
 	if err != nil {
 		return nil, err
 	}
 
-	return &process{Process: started, capture: output}, nil
+	return &Process{process: started, capture: output}, nil
 }
 
-// process adds captured output to the runtime's result and turns an
-// unsuccessful exit into a *runtime.ExitError. Runtimes report exits only
-// through Result.ExitCode. Termination requests go unchanged to the runtime.
-type process struct {
-	runtime.Process
+// Process is a started command. It adds captured output to the runtime's
+// result and turns an unsuccessful exit into a *runtime.ExitError. Runtimes
+// report exits only through Result.ExitCode. Its methods may be called
+// concurrently.
+type Process struct {
+	process runtime.Process
 	capture *capture // Nil without capture.
 }
 
-// Wait returns the runtime's failure, joined with ErrCaptureLimit when output
-// was cut off, or an ExitError when the workload exited unsuccessfully without
-// either. Each caller owns its output.
-func (p *process) Wait() (runtime.Result, error) {
-	result, err := p.Process.Wait()
+// Wait waits for exit, output forwarding and cleanup. It returns the runtime's
+// failure, joined with ErrCaptureLimit when output was cut off, or an ExitError
+// when the workload exited unsuccessfully without either. Repeated or
+// concurrent calls observe the same outcome and each caller owns its output.
+func (p *Process) Wait() (Result, error) {
+	outcome, err := p.process.Wait()
+	result := Result{Result: outcome}
+
 	if p.capture != nil {
 		var limitErr error
 		if result.Output, limitErr = p.capture.snapshot(); limitErr != nil {
@@ -98,14 +102,26 @@ func (p *process) Wait() (runtime.Result, error) {
 	return result, err
 }
 
+// Stop requests graceful termination without waiting for exit, as
+// runtime.Process.Stop does.
+func (p *Process) Stop(ctx context.Context) error {
+	return p.process.Stop(ctx)
+}
+
+// Kill requests forceful termination without waiting for exit, as
+// runtime.Process.Kill does.
+func (p *Process) Kill(ctx context.Context) error {
+	return p.process.Kill(ctx)
+}
+
 // Run starts the command and waits for exit, output forwarding and cleanup.
 // An error is either a *runtime.ExitError for an unsuccessful exit or a runtime
 // failure, never both. Results and captured output remain available on failure.
 // A startup failure has exit code -1.
-func (c *Command) Run(ctx context.Context, options runtime.Options) (runtime.Result, error) {
+func (c *Command) Run(ctx context.Context, options Options) (Result, error) {
 	process, err := c.Start(ctx, options)
 	if err != nil {
-		return runtime.Result{ExitCode: -1, Output: runtime.CapturedOutput{Mode: options.Capture}}, err
+		return Result{Result: runtime.Result{ExitCode: -1}, Output: CapturedOutput{Mode: options.Capture}}, err
 	}
 
 	return process.Wait()

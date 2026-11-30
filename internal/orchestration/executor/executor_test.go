@@ -53,7 +53,7 @@ func TestCommandCopiesDefaultsAndInputs(t *testing.T) {
 	otherRunner := runner.WithDir("/third").WithEnv(map[string]string{"BASE": "override"})
 
 	for _, cmd := range []*executor.Command{base, derived, otherRunner.Command("other"), base} {
-		_, err := cmd.Run(t.Context(), runtime.Options{})
+		_, err := cmd.Run(t.Context(), executor.Options{})
 		require.NoError(t, err)
 	}
 

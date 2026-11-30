@@ -25,7 +25,7 @@ type Runtime interface {
 	// Start returns a process once started, or a nil process and an error.
 	// Its context controls execution lifetime. Cancellation requests forceful
 	// termination. The runtime reaps the process even if Wait is never called.
-	// Runtimes forward streams, and the executor implements output capture.
+	// Runtimes only forward streams. Retaining output belongs to the executor.
 	Start(context.Context, Command, Options) (Process, error)
 }
 
@@ -38,25 +38,9 @@ type Options struct {
 	Stdout io.Writer
 	// Stderr receives standard error. Nil discards streamed output.
 	Stderr io.Writer
-	// Capture selects the output retained by the executor in Result.Output.
-	// The executor consumes it before dispatch, so runtimes receive CaptureNone.
-	Capture CaptureMode
 	// TTY requests terminal allocation. Unsupported settings return ErrUnsupported.
 	TTY bool
 }
-
-// CaptureMode selects which process output the executor retains.
-type CaptureMode uint8
-
-const (
-	// CaptureNone disables output retention.
-	CaptureNone CaptureMode = iota
-	// CaptureSeparate retains standard output and standard error separately.
-	CaptureSeparate
-	// CaptureCombined merges both streams. The write order is exact when both
-	// streams use the same writer or none. Otherwise it is approximate.
-	CaptureCombined
-)
 
 // SameWriter reports whether stdout and stderr use one writer, so a runtime can
 // forward both through one stream and keep their order. Writers that cannot be
@@ -75,7 +59,7 @@ func SameWriter(stdout, stderr io.Writer) (same bool) {
 // Its methods may be called concurrently.
 type Process interface {
 	// Wait waits for exit, output forwarding and cleanup. Repeated or concurrent
-	// calls observe the same outcome. Each result owns its output and usage data.
+	// calls observe the same outcome. Each result owns its usage data.
 	// The error reports only the runtime's own failures, such as forwarding,
 	// cleanup or cancellation. The workload's exit is reported only through
 	// Result.ExitCode, which is -1 when terminated without an exit code or when
@@ -106,8 +90,6 @@ type Result struct {
 	// SIGKILL. It is empty when the workload was not ended by a signal or when
 	// that is unknown.
 	Signal string
-	// Output contains the output retained according to Options.Capture.
-	Output CapturedOutput
 	// Usage describes workload resource use. Nil means unavailable.
 	Usage *ResourceUsage
 }
@@ -117,16 +99,4 @@ type Result struct {
 type ResourceUsage struct {
 	// CPUTime is the workload's accumulated CPU time.
 	CPUTime time.Duration
-}
-
-// CapturedOutput retains process output according to its capture mode.
-type CapturedOutput struct {
-	// Mode identifies the capture mode used for execution.
-	Mode CaptureMode
-	// Stdout contains standard output in separate mode.
-	Stdout []byte
-	// Stderr contains standard error in separate mode.
-	Stderr []byte
-	// Combined contains both streams in combined mode, see CaptureCombined.
-	Combined []byte
 }

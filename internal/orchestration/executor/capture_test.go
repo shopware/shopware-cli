@@ -18,12 +18,12 @@ import (
 func TestCaptureAndStreamingPreserveFailure(t *testing.T) {
 	for _, tt := range []struct {
 		name                     string
-		mode                     runtime.CaptureMode
+		mode                     executor.CaptureMode
 		stdout, stderr, combined string
 	}{
-		{name: "disabled", mode: runtime.CaptureNone},
-		{name: "separate", mode: runtime.CaptureSeparate, stdout: "outtail", stderr: "err"},
-		{name: "combined", mode: runtime.CaptureCombined, combined: "outerrtail"},
+		{name: "disabled", mode: executor.CaptureNone},
+		{name: "separate", mode: executor.CaptureSeparate, stdout: "outtail", stderr: "err"},
+		{name: "combined", mode: executor.CaptureCombined, combined: "outerrtail"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var streamed bytes.Buffer
@@ -33,8 +33,6 @@ func TestCaptureAndStreamingPreserveFailure(t *testing.T) {
 				_ runtime.Command,
 				opts runtime.Options,
 			) (runtime.Process, error) {
-				assert.Equal(t, runtime.CaptureNone, opts.Capture, "capture belongs to the executor")
-
 				if opts.Stdout != nil {
 					_, _ = io.WriteString(opts.Stdout, "out")
 				}
@@ -48,7 +46,7 @@ func TestCaptureAndStreamingPreserveFailure(t *testing.T) {
 				return completedProcess{result: runtime.Result{ExitCode: 2}}, nil
 			})
 
-			options := runtime.Options{Stdout: &streamed, Stderr: &streamed, Capture: tt.mode}
+			options := executor.Options{Stdout: &streamed, Stderr: &streamed, Capture: tt.mode}
 			result, err := executor.New(target).Command("tool").Run(t.Context(), options)
 
 			var exit *runtime.ExitError
@@ -77,7 +75,7 @@ func TestCaptureStopsAtLimitAndKeepsForwarding(t *testing.T) {
 		return completedProcess{result: runtime.Result{ExitCode: 2}}, nil
 	})
 
-	options := runtime.Options{Stdout: &streamed, Stderr: &streamed, Capture: runtime.CaptureSeparate}
+	options := executor.Options{Stdout: &streamed, Stderr: &streamed, Capture: executor.CaptureSeparate}
 	result, err := executor.New(target).Command("tool").Run(t.Context(), options)
 
 	require.ErrorIs(t, err, executor.ErrCaptureLimit)
@@ -95,7 +93,7 @@ func TestInvalidCaptureDoesNotStart(t *testing.T) {
 		return completedProcess{}, nil
 	})
 
-	_, err := executor.New(target).Command("tool").Start(t.Context(), runtime.Options{Capture: 255})
+	_, err := executor.New(target).Command("tool").Start(t.Context(), executor.Options{Capture: 255})
 	require.Error(t, err)
 }
 
@@ -115,7 +113,7 @@ func TestCaptureWithoutStreaming(t *testing.T) {
 
 	result, err := executor.New(target).Command("tool").Run(
 		t.Context(),
-		runtime.Options{Capture: runtime.CaptureSeparate},
+		executor.Options{Capture: executor.CaptureSeparate},
 	)
 
 	require.NoError(t, err)
@@ -135,8 +133,8 @@ func TestConcurrentCaptureAndWaitSnapshots(t *testing.T) {
 	})
 
 	var streamed bytes.Buffer
-	process, err := executor.New(target).Command("tool").Start(t.Context(), runtime.Options{
-		Stdout: &streamed, Stderr: &streamed, Capture: runtime.CaptureCombined,
+	process, err := executor.New(target).Command("tool").Start(t.Context(), executor.Options{
+		Stdout: &streamed, Stderr: &streamed, Capture: executor.CaptureCombined,
 	})
 	require.NoError(t, err)
 
@@ -167,7 +165,7 @@ func TestConcurrentCaptureAndWaitSnapshots(t *testing.T) {
 	assert.Equal(t, 100, bytes.Count(want, []byte("e")))
 
 	const waiters = 10
-	results := make([]runtime.Result, waiters)
+	results := make([]executor.Result, waiters)
 	errs := make([]error, waiters)
 	var group sync.WaitGroup
 	for i := range waiters {
@@ -201,7 +199,7 @@ func TestCapturePreservesOutputWhenForwardingFails(t *testing.T) {
 		return completedProcess{result: runtime.Result{ExitCode: 0}, err: err}, nil
 	})
 
-	options := runtime.Options{Stdout: failingWriter{failure}, Capture: runtime.CaptureSeparate}
+	options := executor.Options{Stdout: failingWriter{failure}, Capture: executor.CaptureSeparate}
 	result, err := executor.New(target).Command("tool").Run(t.Context(), options)
 
 	require.ErrorIs(t, err, failure)
@@ -257,7 +255,7 @@ func TestCapturePreservesResultsAndIndependentFailures(t *testing.T) {
 
 			result, err := executor.New(target).Command("tool").Run(
 				t.Context(),
-				runtime.Options{Capture: runtime.CaptureSeparate},
+				executor.Options{Capture: executor.CaptureSeparate},
 			)
 
 			require.Error(t, err)

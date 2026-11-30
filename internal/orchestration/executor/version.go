@@ -10,8 +10,6 @@ import (
 	"time"
 
 	"github.com/shyim/go-version"
-
-	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 )
 
 // versionProbeTimeout bounds a version probe, because a broken installation can
@@ -26,7 +24,7 @@ func probeVersion(ctx context.Context, cmd *Command, tool string, pattern *regex
 	ctx, cancel := context.WithTimeoutCause(ctx, versionProbeTimeout, errVersionProbeTimeout)
 	defer cancel()
 
-	result, err := cmd.Run(ctx, runtime.Options{Capture: runtime.CaptureSeparate})
+	result, err := cmd.Run(ctx, Options{Capture: CaptureSeparate})
 	stdout := strings.TrimSpace(string(result.Output.Stdout))
 
 	if err != nil {

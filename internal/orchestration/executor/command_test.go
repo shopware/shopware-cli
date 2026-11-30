@@ -76,8 +76,8 @@ func TestStartPreservesInputContextAndProcessControls(t *testing.T) {
 		return underlying, nil
 	})
 
-	process, err := executor.New(target).Command("tool").Start(ctx, runtime.Options{
-		Stdin: input, TTY: true, Capture: runtime.CaptureCombined,
+	process, err := executor.New(target).Command("tool").Start(ctx, executor.Options{
+		Stdin: input, TTY: true, Capture: executor.CaptureCombined,
 	})
 
 	require.NoError(t, err)
@@ -102,12 +102,12 @@ func TestStartFailureHasUnknownExitCode(t *testing.T) {
 
 	result, err := executor.New(target).Command("missing").Run(
 		t.Context(),
-		runtime.Options{Capture: runtime.CaptureSeparate},
+		executor.Options{Capture: executor.CaptureSeparate},
 	)
 
 	require.ErrorIs(t, err, failure)
 	assert.Equal(t, -1, result.ExitCode)
-	assert.Equal(t, runtime.CaptureSeparate, result.Output.Mode)
+	assert.Equal(t, executor.CaptureSeparate, result.Output.Mode)
 }
 
 func TestRunTurnsUnsuccessfulExitIntoExitError(t *testing.T) {
@@ -144,13 +144,13 @@ func TestRunTurnsUnsuccessfulExitIntoExitError(t *testing.T) {
 			wantErr:    context.Canceled,
 		},
 	} {
-		for _, capture := range []runtime.CaptureMode{runtime.CaptureNone, runtime.CaptureSeparate} {
+		for _, capture := range []executor.CaptureMode{executor.CaptureNone, executor.CaptureSeparate} {
 			t.Run(fmt.Sprintf("%s/capture %d", tt.name, capture), func(t *testing.T) {
 				target := runtimeFunc(func(context.Context, runtime.Command, runtime.Options) (runtime.Process, error) {
 					return completedProcess{result: tt.result, err: tt.runtimeErr}, nil
 				})
 
-				result, err := executor.New(target).Command("tool").Run(t.Context(), runtime.Options{Capture: capture})
+				result, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{Capture: capture})
 
 				assert.Equal(t, tt.exitCode, result.ExitCode)
 				var exit *runtime.ExitError
@@ -183,7 +183,7 @@ func TestExecutorLogsStartFailureWithoutSensitiveCommandData(t *testing.T) {
 		WithEnv(map[string]string{"SECRET": "secret environment"}).
 		Command("tool", "secret argument")
 
-	_, err := cmd.Start(ctx, runtime.Options{})
+	_, err := cmd.Start(ctx, executor.Options{})
 	require.ErrorIs(t, err, failure)
 
 	failures := observed.FilterField(zap.String("event", "executor_start_failed")).All()

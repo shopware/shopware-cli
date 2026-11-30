@@ -146,20 +146,11 @@ type Runtime interface {
 }
 
 type Options struct {
-    Stdin   io.Reader   // Input to the command. Nil means no input.
-    Stdout  io.Writer   // Streams stdout. Nil discards streamed output.
-    Stderr  io.Writer   // Streams stderr. Nil discards streamed output.
-    Capture CaptureMode // Selects the output retained in Result.Output.
-    TTY     bool        // Requests a terminal when supported.
+    Stdin  io.Reader // Input to the command. Nil means no input.
+    Stdout io.Writer // Streams stdout. Nil discards streamed output.
+    Stderr io.Writer // Streams stderr. Nil discards streamed output.
+    TTY    bool      // Requests a terminal when supported.
 }
-
-type CaptureMode uint8
-
-const (
-    CaptureNone CaptureMode = iota // Do not retain output (default).
-    CaptureSeparate                // Retain stdout and stderr separately.
-    CaptureCombined                // Merge both streams into one output.
-)
 
 type Process interface {
     // Wait observes completion, including output forwarding and cleanup.
@@ -177,19 +168,11 @@ type Process interface {
 type Result struct {
     ExitCode int            // Workload exit code, or -1 when unknown.
     Signal   string         // Name of the signal that ended the workload, such as SIGKILL.
-    Output   CapturedOutput // Output retained according to Capture.
     Usage    *ResourceUsage // Workload resource usage. Nil when unavailable.
 }
 
 type ResourceUsage struct {
     CPUTime time.Duration // CPU time used by the workload.
-}
-
-type CapturedOutput struct {
-    Mode     CaptureMode // Capture mode used for this execution.
-    Stdout   []byte      // Retained stdout in separate mode.
-    Stderr   []byte      // Retained stderr in separate mode.
-    Combined []byte      // Retained stdout and stderr in combined mode.
 }
 ```
 
@@ -233,12 +216,9 @@ Implementations that cannot terminate the command return
 the command's status unknown.
 
 `Stdin` supplies command input and defaults to no input. `Stdout` and `Stderr`
-receive output as it is produced. Output without a writer is discarded unless
-capture is enabled. Capture is disabled by default and can be combined with
-streaming. Separate capture retains stdout and stderr separately. Combined
-capture merges both streams. Their order is exact when both use the same writer
-or none, because the runtime then forwards them as one stream. The executor collects
-captured output through the supplied writers, so runtimes only forward streams.
+receive output as it is produced. Output without a writer is discarded. A
+runtime only forwards streams and does not retain output. When both streams use
+the same writer or none, it forwards them as one stream and keeps their order.
 Caller-owned streams must remain usable until completion. Blocked output writes
 can delay completion. Runtimes may bound that delay by discarding the remaining
 output and reporting an error. The local runtime waits one second after exit,
@@ -250,21 +230,17 @@ future SSH runtime must not start a `ControlPersist` master through forwarded
 pipes for that reason. The caller must unblock input readers that remain blocked
 after the command exits.
 
-Capture retains at most 128 MiB across both streams of one command. Output
-beyond the limit is still forwarded but no longer retained, and the executor
-returns `executor.ErrCaptureLimit` as a failure instead of an exit error.
-
 `ExitCode` describes the executed command, with -1 meaning unknown. `Signal`
 holds the name of the signal that ended the command, for example `SIGKILL`. It
 is empty when the command was not ended by a signal, and a runtime that cannot
 tell a signal from an exit code leaves it empty. `runtime.ExitError` carries
 both values. `Usage` contains resource measurements for that command when
-available, rather than measurements for a Docker or SSH client. Results retain
-captured output even when execution fails. A runtime reports the command's exit
-only through `ExitCode` and returns an error only for its own failures, such as
-starting, communicating, forwarding output, cleaning up or cancellation.
-Consumers interpret command output and exit codes for their specific tools.
-Unsupported capabilities or settings return explicit errors.
+available, rather than measurements for a Docker or SSH client. A runtime
+reports the command's exit only through `ExitCode` and returns an error only
+for its own failures, such as starting, communicating, forwarding output,
+cleaning up or cancellation. Consumers interpret command output and exit codes
+for their specific tools. Unsupported capabilities or settings return explicit
+errors.
 
 ### Executor and target wiring
 
@@ -278,13 +254,76 @@ executor or command. The executor returns `runtime.ExitError` for an
 unsuccessful exit when the runtime reported no failure, so an error is either
 an exit or a runtime failure, never both.
 
+The executor also owns output capture. Its options and result extend the
+runtime's types.
+
+```go
+package executor
+
+type Options struct {
+    Stdin   io.Reader   // As in runtime.Options.
+    Stdout  io.Writer   // As in runtime.Options.
+    Stderr  io.Writer   // As in runtime.Options.
+    TTY     bool        // As in runtime.Options.
+    Capture CaptureMode // Selects the output retained in Result.Output.
+}
+
+type CaptureMode uint8
+
+const (
+    CaptureNone CaptureMode = iota // Do not retain output (default).
+    CaptureSeparate                // Retain stdout and stderr separately.
+    CaptureCombined                // Merge both streams into one output.
+)
+
+type Result struct {
+    runtime.Result                // ExitCode, Signal and Usage.
+    Output         CapturedOutput // Output retained according to Capture.
+}
+
+type CapturedOutput struct {
+    Mode     CaptureMode // Capture mode used for this execution.
+    Stdout   []byte      // Retained stdout in separate mode.
+    Stderr   []byte      // Retained stderr in separate mode.
+    Combined []byte      // Retained stdout and stderr in combined mode.
+}
+
+func (c *Command) Start(ctx context.Context, options Options) (*Process, error)
+func (c *Command) Run(ctx context.Context, options Options) (Result, error)
+
+func (p *Process) Wait() (Result, error)
+func (p *Process) Stop(ctx context.Context) error
+func (p *Process) Kill(ctx context.Context) error
+```
+
+Capture is disabled by default and can be combined with streaming. Separate
+capture retains stdout and stderr separately. Combined capture merges both
+streams. Their order is exact when both use the same writer or none. The
+executor collects captured output through the writers it hands to the runtime.
+Results retain captured output even when execution fails. Capture retains at
+most 128 MiB across both streams of one command. Output beyond the limit is
+still forwarded but no longer retained, and the executor returns
+`executor.ErrCaptureLimit` as a failure instead of an exit error.
+
+The runtime contract does not know about capture, so no runtime has to reject
+or pass on a setting it never implements. `Options` is flat, so callers write
+`executor.Options{Stdout: w, Capture: executor.CaptureSeparate}`. `Result`
+embeds the runtime result, so `result.ExitCode`, `result.Signal` and
+`result.Usage` read as before. A runtime that is layered on an executor command
+builds `executor.Options` from the `runtime.Options` it received and returns
+`result.Result`. The executor turns a non-zero exit into a `runtime.ExitError`.
+A layered runtime must not return that error, because a runtime reports exits
+only through `ExitCode`. It drops the `ExitError` and maps the client's exit
+code itself. Where a layered runtime needs no capture, it starts the workload
+through the host runtime directly and so receives the plain exit code.
+
 `orchestration.NewExecutor` is the single place that selects the runtime for
 the CLI's workflows. Today it returns an executor on the local runtime. It gains
 parameters when selection between Docker, Podman or SSH arrives.
 
 ```go
 // Application code using orchestration/executor.
-streams := runtime.Options{Stdout: os.Stdout, Stderr: os.Stderr}
+streams := executor.Options{Stdout: os.Stdout, Stderr: os.Stderr}
 runner := orchestration.NewExecutor().WithDir(workspaceRoot)
 
 _, err := runner.PHP().Composer("install", "--no-interaction").Run(ctx, streams)
@@ -292,10 +331,10 @@ if err != nil {
     return err
 }
 
-process, err := runner.Command("git", "rev-parse", "HEAD").Start(ctx, runtime.Options{
+process, err := runner.Command("git", "rev-parse", "HEAD").Start(ctx, executor.Options{
     Stdout:  os.Stdout,
     Stderr:  os.Stderr,
-    Capture: runtime.CaptureSeparate,
+    Capture: executor.CaptureSeparate,
 })
 if err != nil {
     return err
@@ -771,10 +810,10 @@ remote runtime and supply JSON input through stdin:
 
 ```go
 runner := executor.New(remoteRuntime).WithDir(remoteDirectory)
-result, err := runner.PHP().Command("-r", phpCode).Run(ctx, runtime.Options{
+result, err := runner.PHP().Command("-r", phpCode).Run(ctx, executor.Options{
     Stdin:   bytes.NewReader(payload),
     Stderr:  os.Stderr,
-    Capture: runtime.CaptureSeparate,
+    Capture: executor.CaptureSeparate,
 })
 if err != nil {
     return err

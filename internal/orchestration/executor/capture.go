@@ -22,7 +22,7 @@ var ErrCaptureLimit = errors.New("captured output exceeds the limit")
 type capture struct {
 	// One lock preserves observed write order and protects shared stream writers.
 	mu       sync.Mutex
-	mode     runtime.CaptureMode
+	mode     CaptureMode
 	stdout   bytes.Buffer
 	stderr   bytes.Buffer
 	combined bytes.Buffer
@@ -32,11 +32,11 @@ type capture struct {
 
 // captureOptions routes both streams through capture writers, so the runtime
 // only forwards output. It returns a nil capture when capture is disabled.
-func captureOptions(options runtime.Options) (runtime.Options, *capture, error) {
+func captureOptions(options Options) (Options, *capture, error) {
 	switch options.Capture {
-	case runtime.CaptureNone:
+	case CaptureNone:
 		return options, nil, nil
-	case runtime.CaptureSeparate, runtime.CaptureCombined:
+	case CaptureSeparate, CaptureCombined:
 	default:
 		return options, nil, fmt.Errorf("cannot capture process output: invalid capture mode %d", options.Capture)
 	}
@@ -44,13 +44,11 @@ func captureOptions(options runtime.Options) (runtime.Options, *capture, error) 
 	output := &capture{mode: options.Capture}
 	stdout := &captureWriter{capture: output, target: options.Stdout}
 	stderr := &captureWriter{capture: output, target: options.Stderr, stderr: true}
-	if options.Capture == runtime.CaptureCombined && runtime.SameWriter(options.Stdout, options.Stderr) {
+	if options.Capture == CaptureCombined && runtime.SameWriter(options.Stdout, options.Stderr) {
 		// One writer for both streams lets the runtime keep their order.
 		stderr = stdout
 	}
 
-	// The writers capture the output, so the runtime only forwards the streams.
-	options.Capture = runtime.CaptureNone
 	options.Stdout, options.Stderr = stdout, stderr
 
 	return options, output, nil
@@ -78,7 +76,7 @@ func (w *captureWriter) Write(data []byte) (int, error) {
 	w.capture.exceeded = w.capture.exceeded || len(kept) < len(data)
 
 	switch {
-	case w.capture.mode == runtime.CaptureCombined:
+	case w.capture.mode == CaptureCombined:
 		_, _ = w.capture.combined.Write(kept)
 	case w.stderr:
 		_, _ = w.capture.stderr.Write(kept)
@@ -95,11 +93,11 @@ func (w *captureWriter) Write(data []byte) (int, error) {
 
 // snapshot returns an independent copy of the captured output, and
 // ErrCaptureLimit when output was cut off.
-func (c *capture) snapshot() (runtime.CapturedOutput, error) {
+func (c *capture) snapshot() (CapturedOutput, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	output := runtime.CapturedOutput{
+	output := CapturedOutput{
 		Mode:     c.mode,
 		Stdout:   bytes.Clone(c.stdout.Bytes()),
 		Stderr:   bytes.Clone(c.stderr.Bytes()),
