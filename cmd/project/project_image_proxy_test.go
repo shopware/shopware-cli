@@ -346,42 +346,28 @@ func TestImageProxySVG(t *testing.T) {
 }
 
 func TestResolveImageProxySetupReportsFailedStep(t *testing.T) {
-	writeConfig := func(t *testing.T, root, content string) {
-		t.Helper()
-		assert.NoError(t, os.MkdirAll(filepath.Join(root, ".config"), 0o755))
-		assert.NoError(t, os.WriteFile(filepath.Join(root, ".config", "shopware-project.yml"), []byte(content), 0o644))
-	}
-
 	cases := []struct {
-		name    string
-		setup   func(t *testing.T, root string)
-		flagURL string
-		step    string
+		name      string
+		config    string
+		hasPublic bool
+		flagURL   string
+		step      string
 	}{
-		{
-			name:  "unreadable config",
-			setup: func(t *testing.T, root string) { writeConfig(t, root, "image_proxy: [") },
-			step:  imageProxyStepReadConfig,
-		},
-		{
-			name: "missing upstream URL",
-			setup: func(t *testing.T, root string) {
-				assert.NoError(t, os.Mkdir(filepath.Join(root, "public"), 0o755))
-			},
-			step: imageProxyStepUpstreamURL,
-		},
-		{
-			name:    "missing public folder",
-			setup:   func(t *testing.T, root string) {},
-			flagURL: "https://example.com",
-			step:    imageProxyStepPublicFolder,
-		},
+		{name: "unreadable config", config: "image_proxy: [", step: imageProxyStepReadConfig},
+		{name: "missing upstream URL", hasPublic: true, step: imageProxyStepUpstreamURL},
+		{name: "missing public folder", flagURL: "https://example.com", step: imageProxyStepPublicFolder},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
-			tc.setup(t, root)
+			if tc.config != "" {
+				assert.NoError(t, os.MkdirAll(filepath.Join(root, ".config"), 0o755))
+				assert.NoError(t, os.WriteFile(filepath.Join(root, ".config", "shopware-project.yml"), []byte(tc.config), 0o644))
+			}
+			if tc.hasPublic {
+				assert.NoError(t, os.Mkdir(filepath.Join(root, "public"), 0o755))
+			}
 
 			_, _, _, err := resolveImageProxySetup(t.Context(), root, "", tc.flagURL)
 
