@@ -181,29 +181,16 @@ execution lifetime, so cancellation requests forceful termination. `Wait`
 returns after the command exits, output forwarding finishes and cleanup
 completes. Repeated or concurrent calls observe the same result. The runtime
 collects the process result and cleans up even if nobody calls `Wait`. If the
-context ends before the runtime observed completion, `Wait` returns an error
-that wraps the context's error, also when the command then exited successfully.
+context ends before the command completes, `Wait` returns the context's error,
+even if the command then exits successfully.
 
-`Stop` sends a graceful shutdown request. `Kill` sends a forceful termination
-request. On Unix these use `SIGTERM` and `SIGKILL` for local processes. Other
-runtimes use the corresponding mechanism in their environment. Both methods
-return after sending the termination request without waiting for command exit.
-Their context can cancel communication with a container engine or remote host.
-Local signaling normally returns immediately. An already canceled context
-prevents sending the termination request. Cancellation during communication
-does not guarantee that termination was prevented. After the command completed,
-both send nothing and return nil whatever their context, so shutdown code can
-call them without checking for completion first. If the command ignores `Stop`,
-the caller can use `Kill`. There is no automatic escalation.
-
-Graceful cancellation is designed but not built. The runtime contract stays
-"a cancelled context means forceful termination". An opt-in grace period on a
-command makes the executor start the runtime with a derived context that does
-not inherit cancellation. When the caller's context ends, the executor calls
-`Stop`. After the grace period it cancels the derived context, so the runtime
-kills as usual. If `Stop` returns `runtime.ErrUnsupported`, it cancels at once.
-`Wait` reports the caller's context error even after a clean exit. The feature
-is built with its first consumer.
+`Stop` sends a graceful shutdown request and `Kill` a forceful one. On Unix the
+local runtime uses `SIGTERM` and `SIGKILL`. Other runtimes use the corresponding
+mechanism of their environment. Both return after sending the request and do not
+wait for the command to exit. Their context limits communication with a
+container engine or remote host. Once the command has completed, both do nothing
+and return nil, so shutdown code can call them at any time. `Stop` never
+escalates to `Kill` on its own.
 
 Closing a Docker or SSH connection does not guarantee that the command stopped.
 Implementations that cannot terminate the command return
@@ -211,25 +198,25 @@ Implementations that cannot terminate the command return
 the command's status unknown.
 
 `Stdin` supplies command input and defaults to no input. `Stdout` and `Stderr`
-receive output as it is produced. Output without a writer is discarded. A
-runtime only forwards streams and does not retain output. When both streams use
-the same writer or none, it forwards them as one stream and keeps their order.
-Caller-owned streams must remain usable until completion. Blocked output writes
-can delay completion. Runtimes may bound that delay by discarding the remaining
-output and reporting an error. The caller must unblock input readers that
-remain blocked after the command exits.
+receive output as it is produced. Output without a writer is discarded.
+Runtimes only forward output and never retain it. When both streams use the
+same writer, the runtime forwards them as one stream and keeps their order.
+Caller-owned streams must remain usable until completion. Blocked output
+writes can delay completion. Runtimes may bound that delay by discarding the
+remaining output and reporting an error. The caller must unblock input readers
+that remain blocked after the command exits.
 
-`ExitCode` describes the executed command, with -1 meaning unknown. `Signal`
-holds the name of the signal that ended the command, for example `SIGKILL`. It
-is empty when the command was not ended by a signal, and a runtime that cannot
-tell a signal from an exit code leaves it empty. `runtime.ExitError` carries
-both values. `Usage` contains resource measurements for that command when
-available, rather than measurements for a Docker or SSH client. A runtime
-reports the command's exit only through `ExitCode` and returns an error only
-for its own failures, such as starting, communicating, forwarding output,
-cleaning up or cancellation. Consumers interpret command output and exit codes
-for their specific tools. Unsupported capabilities or settings return explicit
-errors.
+`ExitCode` is the command's exit code, or -1 when it is unknown. `Signal` names
+the signal that ended the command, for example `SIGKILL`. It is empty when no
+signal ended the command or when the runtime cannot tell. `runtime.ExitError`
+carries both values. `Usage` holds the resource use of the command itself when
+the runtime can measure it.
+
+A runtime reports the command's exit only through `ExitCode`. It returns an
+error only for its own failures, such as a failed start or cleanup, broken
+communication, failed output forwarding or cancellation. Consumers decide what
+output and exit codes mean for their tools. Unsupported capabilities or
+settings return an explicit error.
 
 ### Executor and target wiring
 
@@ -240,21 +227,23 @@ Node.js version, so callers only decide which version they need. Tool
 installation and environment selection remain with application wiring. Changing
 defaults or command options returns a copy without modifying the original
 executor or command. The executor returns `runtime.ExitError` for an
-unsuccessful exit when neither the runtime nor the executor failed, so an error
-is either an exit or such a failure, never both.
+unsuccessful exit when nothing else failed, so an error is either an exit or a
+failure, never both.
 
-The executor also owns output capture. Its options and result extend the
-runtime's types.
+The executor also owns output capture. It captures through the writers it
+passes to the runtime, so runtimes need no capture setting. Its options and
+result extend the runtime's types.
 
 ```go
 package executor
 
 type Options struct {
-    Stdin   io.Reader   // As in runtime.Options.
-    Stdout  io.Writer   // As in runtime.Options.
-    Stderr  io.Writer   // As in runtime.Options.
-    TTY     bool        // As in runtime.Options.
-    Capture CaptureMode // Selects the output retained in Result.Output.
+    Stdin        io.Reader   // As in runtime.Options.
+    Stdout       io.Writer   // As in runtime.Options.
+    Stderr       io.Writer   // As in runtime.Options.
+    TTY          bool        // As in runtime.Options.
+    Capture      CaptureMode // Selects the output retained in Result.Output.
+    CaptureLimit int         // Retained bytes across both streams. Zero means 128 MiB.
 }
 
 type CaptureMode uint8
@@ -276,42 +265,23 @@ type CapturedOutput struct {
     Stderr   []byte      // Retained stderr in separate mode.
     Combined []byte      // Retained stdout and stderr in combined mode.
 }
-
-func (c *Command) Start(ctx context.Context, options Options) (*Process, error)
-func (c *Command) Run(ctx context.Context, options Options) (Result, error)
-
-func (p *Process) Wait() (Result, error)
-func (p *Process) Stop(ctx context.Context) error
-func (p *Process) Kill(ctx context.Context) error
 ```
+
+`Command.Start` and `Command.Run` take these options. The executor's `Process`
+has the same methods as `runtime.Process` and returns the executor's result.
 
 Capture is disabled by default and can be combined with streaming. Separate
 capture retains stdout and stderr separately. Combined capture merges both
-streams. Their order is exact when both use the same writer or none. The
-executor collects captured output through the writers it hands to the runtime.
-Results retain captured output even when execution fails. Output that arrives
-after `Wait` returned, because a runtime gave up on a blocked writer, is still
-forwarded but no longer retained. Capture retains at most 128 MiB across both
-streams of one command, and `Options.CaptureLimit` can set another limit for
-commands whose output is known to be small or large. Output beyond the limit is still forwarded but no longer
-retained, and the executor returns `executor.ErrCaptureLimit` as a failure
-instead of an exit error.
+streams. It keeps the exact order when both streams share one writer or are not
+streamed at all. Results keep the captured output even when execution fails.
+Output beyond the capture limit is still forwarded, and the executor returns
+`executor.ErrCaptureLimit` instead of an exit error.
 
-The runtime contract does not know about capture, so no runtime has to reject
-or pass on a setting it never implements. `Options` is flat, so callers write
-`executor.Options{Stdout: w, Capture: executor.CaptureSeparate}`. `Result`
-embeds the runtime result, so `result.ExitCode`, `result.Signal` and
-`result.Usage` read as before. A runtime that is layered on an executor command
-builds `executor.Options` from the `runtime.Options` it received and returns
-`result.Result`. The executor turns a non-zero exit into a `runtime.ExitError`.
-A layered runtime must not return that error, because a runtime reports exits
-only through `ExitCode`. It drops the `ExitError` and maps the client's exit
-code itself. Where a layered runtime needs no capture, it starts the workload
-through the host runtime directly and so receives the plain exit code.
-
-`orchestration.NewExecutor` becomes the single place that selects the runtime
-for the CLI's workflows. It gains parameters when selection between Docker,
-Podman or SSH arrives.
+`orchestration.NewExecutor` is the default way to get an executor for the CLI's
+workflows. It selects the runtime that matches the project's environment, such
+as the local host, a Docker container or an SSH host. Consumers that need a
+different target, for example a specific service container, create their own
+executor with `executor.New`.
 
 ```go
 // Application code using orchestration/executor.
