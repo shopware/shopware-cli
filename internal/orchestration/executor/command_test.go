@@ -196,3 +196,25 @@ func TestExecutorLogsStartFailureWithoutSensitiveCommandData(t *testing.T) {
 		assert.NotContains(t, string(encoded), secret)
 	}
 }
+
+func TestRuntimeLogEventsCarryAnExecutionIDPerStart(t *testing.T) {
+	core, observed := observer.New(zap.DebugLevel)
+	ctx := logging.WithLogger(t.Context(), zap.New(core).Sugar())
+	target := runtimeFunc(func(ctx context.Context, _ runtime.Command, _ runtime.Options) (runtime.Process, error) {
+		logging.FromContext(ctx).Debugw("Runtime event", "event", "runtime_event")
+		return completedProcess{}, nil
+	})
+	cmd := executor.New(target).Command("tool")
+
+	for range 2 {
+		_, err := cmd.Run(ctx, executor.Options{})
+		require.NoError(t, err)
+	}
+
+	events := observed.FilterField(zap.String("event", "runtime_event")).All()
+	require.Len(t, events, 2)
+	first, second := events[0].ContextMap()["execution_id"], events[1].ContextMap()["execution_id"]
+	assert.NotNil(t, first)
+	assert.NotNil(t, second)
+	assert.NotEqual(t, first, second, "repeated runs of one command need distinct execution IDs")
+}

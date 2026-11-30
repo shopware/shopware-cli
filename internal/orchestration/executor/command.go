@@ -44,7 +44,8 @@ func (c *Command) WithEnv(env map[string]string) *Command {
 }
 
 // Start starts the command. The context controls execution lifetime, including
-// after Start returns. Capture is implemented using the runtime's output writers.
+// after Start returns. With capture, the runtime receives writers that retain
+// the output and forward it to the caller's writers.
 // A successful start returns a process whose Wait method observes completion.
 // It does not establish that the workload will exit successfully.
 // The runtime's own log events carry the execution ID for correlation.
@@ -84,6 +85,8 @@ type Process struct {
 // failure, joined with ErrCaptureLimit when output was cut off, or an ExitError
 // when the workload exited unsuccessfully without either. Repeated or
 // concurrent calls observe the same outcome and each caller owns its output.
+// Output that arrives after the first call, from forwarding the runtime gave
+// up on, is forwarded but not retained.
 func (p *Process) Wait() (Result, error) {
 	outcome, err := p.process.Wait()
 	result := Result{Result: outcome}

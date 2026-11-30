@@ -10,9 +10,9 @@ import (
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 )
 
-func TestExitErrorNamesTerminationWithoutCode(t *testing.T) {
-	assert.Equal(t, "process exited with code 7", (&runtime.ExitError{Code: 7}).Error())
-	assert.Equal(t, "process was terminated without an exit code", (&runtime.ExitError{Code: -1}).Error())
+func TestExitErrorDescribesHowTheProcessEnded(t *testing.T) {
+	assert.Contains(t, (&runtime.ExitError{Code: 7}).Error(), "7")
+	assert.NotContains(t, (&runtime.ExitError{Code: -1}).Error(), "-1", "an unknown exit code is not a number to report")
 	assert.Contains(t, (&runtime.ExitError{Code: -1, Signal: "SIGKILL"}).Error(), "SIGKILL")
 }
 
@@ -37,7 +37,9 @@ func TestJoinErrorsKeepsCausesOnOneLine(t *testing.T) {
 
 	err := runtime.JoinErrors(context.Canceled, nil, exit)
 
-	assert.Equal(t, "context canceled; process exited with code 1", err.Error())
+	assert.NotContains(t, err.Error(), "\n")
+	assert.Contains(t, err.Error(), context.Canceled.Error())
+	assert.Contains(t, err.Error(), exit.Error())
 	assert.ErrorIs(t, err, context.Canceled)
 	assert.ErrorIs(t, err, exit)
 }

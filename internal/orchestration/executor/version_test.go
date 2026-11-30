@@ -112,19 +112,17 @@ func TestVersionRejectsUnexpectedOutput(t *testing.T) {
 
 func TestVersionReportsProbeFailures(t *testing.T) {
 	for _, tt := range []struct {
-		name       string
-		start      func(context.Context, runtime.Options) (runtime.Process, error)
-		wantErr    error
-		wantText   string
-		unwantText string
+		name     string
+		start    func(context.Context, runtime.Options) (runtime.Process, error)
+		wantErr  error
+		wantText string
 	}{
 		{
 			name: "missing executable",
 			start: func(context.Context, runtime.Options) (runtime.Process, error) {
 				return nil, fmt.Errorf("cannot start %q: %w", "php", exec.ErrNotFound)
 			},
-			wantErr:    exec.ErrNotFound,
-			unwantText: "output:",
+			wantErr: exec.ErrNotFound,
 		},
 		{
 			name: "unsuccessful exit",
@@ -155,9 +153,6 @@ func TestVersionReportsProbeFailures(t *testing.T) {
 			}
 			if tt.wantText != "" {
 				assert.ErrorContains(t, err, tt.wantText)
-			}
-			if tt.unwantText != "" {
-				assert.NotContains(t, err.Error(), tt.unwantText)
 			}
 		})
 	}

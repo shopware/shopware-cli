@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -270,6 +273,214 @@ func TestCapturePreservesResultsAndIndependentFailures(t *testing.T) {
 			assert.False(t, errors.As(err, &exit), "a runtime failure is never reported as an exit")
 		})
 	}
+}
+
+func TestCombinedCaptureKeepsEachStreamOnItsOwnWriter(t *testing.T) {
+	target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
+		_, _ = io.WriteString(opts.Stdout, "out")
+		_, _ = io.WriteString(opts.Stderr, "err")
+
+		return completedProcess{}, nil
+	})
+	var stdout, stderr bytes.Buffer
+
+	result, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{
+		Stdout: &stdout, Stderr: &stderr, Capture: executor.CaptureCombined,
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "out", stdout.String())
+	assert.Equal(t, "err", stderr.String())
+	assert.Equal(t, "outerr", string(result.Output.Combined))
+}
+
+func TestCombinedCaptureWithOneWriterGivesTheRuntimeOneStream(t *testing.T) {
+	// A runtime keeps the order of both streams only when it gets one writer.
+	for name, shared := range map[string]io.Writer{"shared writer": &bytes.Buffer{}, "no writer": nil} {
+		t.Run(name, func(t *testing.T) {
+			var oneStream bool
+			target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
+				oneStream = runtime.SameWriter(opts.Stdout, opts.Stderr)
+				return completedProcess{}, nil
+			})
+
+			_, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{
+				Stdout: shared, Stderr: shared, Capture: executor.CaptureCombined,
+			})
+
+			require.NoError(t, err)
+			assert.True(t, oneStream)
+		})
+	}
+}
+
+func TestCaptureLimitKeepsTheRuntimeFailure(t *testing.T) {
+	executor.SetCaptureLimit(t, 3)
+	target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
+		_, _ = io.WriteString(opts.Stdout, "too much output")
+
+		return completedProcess{result: runtime.Result{ExitCode: -1}, err: context.Canceled}, nil
+	})
+
+	_, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{Capture: executor.CaptureSeparate})
+
+	require.ErrorIs(t, err, context.Canceled)
+	require.ErrorIs(t, err, executor.ErrCaptureLimit)
+	var exit *runtime.ExitError
+	assert.NotErrorAs(t, err, &exit)
+}
+
+func TestWaitResultsOwnTheirOutput(t *testing.T) {
+	for _, tt := range []struct {
+		mode                     executor.CaptureMode
+		stdout, stderr, combined string
+	}{
+		{mode: executor.CaptureSeparate, stdout: "out", stderr: "err"},
+		{mode: executor.CaptureCombined, combined: "outerr"},
+	} {
+		t.Run(fmt.Sprintf("capture %d", tt.mode), func(t *testing.T) {
+			target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
+				_, _ = io.WriteString(opts.Stdout, "out")
+				_, _ = io.WriteString(opts.Stderr, "err")
+
+				return completedProcess{}, nil
+			})
+			process, err := executor.New(target).Command("tool").Start(t.Context(), executor.Options{Capture: tt.mode})
+			require.NoError(t, err)
+			first, err := process.Wait()
+			require.NoError(t, err)
+
+			for _, output := range [][]byte{first.Output.Stdout, first.Output.Stderr, first.Output.Combined} {
+				for i := range output {
+					output[i] = 'X'
+				}
+			}
+
+			later, err := process.Wait()
+			require.NoError(t, err)
+			assert.Equal(t, tt.stdout, string(later.Output.Stdout))
+			assert.Equal(t, tt.stderr, string(later.Output.Stderr))
+			assert.Equal(t, tt.combined, string(later.Output.Combined))
+		})
+	}
+}
+
+func TestWaitDoesNotWaitForForwardingTheRuntimeAbandoned(t *testing.T) {
+	// A runtime may stop waiting for a blocked caller writer and report an
+	// error, as os/exec does after its wait delay.
+	abandoned := errors.New("output forwarding abandoned")
+	stuck := newBlockingWriter()
+	t.Cleanup(stuck.release)
+	lateWritten := make(chan struct{})
+	target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
+		go func() {
+			defer close(lateWritten)
+			_, _ = io.WriteString(opts.Stdout, "before")
+			_, _ = io.WriteString(opts.Stdout, "late")
+		}()
+		<-stuck.entered
+
+		return completedProcess{result: runtime.Result{ExitCode: -1}, err: abandoned}, nil
+	})
+	process, err := executor.New(target).Command("tool").Start(t.Context(), executor.Options{
+		Stdout: stuck, Capture: executor.CaptureSeparate,
+	})
+	require.NoError(t, err)
+
+	result, err := waitWithin(t, process, 5*time.Second)
+
+	require.ErrorIs(t, err, abandoned)
+	assert.Equal(t, "before", string(result.Output.Stdout))
+
+	stuck.release()
+	<-lateWritten
+	again, err := process.Wait()
+	require.ErrorIs(t, err, abandoned)
+	assert.Equal(t, "before", string(again.Output.Stdout), "output written after Wait must not change the result")
+}
+
+func TestSeparateCaptureNeverWritesASharedWriterConcurrently(t *testing.T) {
+	shared := &exclusiveWriter{}
+	target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
+		var writes sync.WaitGroup
+		for _, stream := range []io.Writer{opts.Stdout, opts.Stderr} {
+			writes.Go(func() {
+				for range 20 {
+					_, _ = io.WriteString(stream, "x")
+				}
+			})
+		}
+		writes.Wait()
+
+		return completedProcess{}, nil
+	})
+
+	_, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{
+		Stdout: shared, Stderr: shared, Capture: executor.CaptureSeparate,
+	})
+
+	require.NoError(t, err)
+	assert.Zero(t, shared.overlaps.Load(), "both streams wrote to the caller's writer at the same time")
+}
+
+// waitWithin fails the test when Wait does not return within limit.
+func waitWithin(t *testing.T, process *executor.Process, limit time.Duration) (executor.Result, error) {
+	t.Helper()
+
+	type outcome struct {
+		result executor.Result
+		err    error
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		result, err := process.Wait()
+		done <- outcome{result, err}
+	}()
+
+	select {
+	case waited := <-done:
+		return waited.result, waited.err
+	case <-time.After(limit):
+		require.FailNow(t, "Wait did not return")
+		return executor.Result{}, nil
+	}
+}
+
+// blockingWriter blocks every write until it is released.
+type blockingWriter struct {
+	entered  chan struct{}
+	released chan struct{}
+	enter    sync.Once
+	unblock  sync.Once
+}
+
+func newBlockingWriter() *blockingWriter {
+	return &blockingWriter{entered: make(chan struct{}), released: make(chan struct{})}
+}
+
+func (w *blockingWriter) Write(data []byte) (int, error) {
+	w.enter.Do(func() { close(w.entered) })
+	<-w.released
+
+	return len(data), nil
+}
+
+func (w *blockingWriter) release() { w.unblock.Do(func() { close(w.released) }) }
+
+// exclusiveWriter counts writes that overlap with another write.
+type exclusiveWriter struct {
+	active   atomic.Int32
+	overlaps atomic.Int32
+}
+
+func (w *exclusiveWriter) Write(data []byte) (int, error) {
+	if w.active.Add(1) > 1 {
+		w.overlaps.Add(1)
+	}
+	time.Sleep(time.Millisecond)
+	w.active.Add(-1)
+
+	return len(data), nil
 }
 
 type failingWriter struct{ err error }
