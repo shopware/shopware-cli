@@ -61,23 +61,28 @@ type Process interface {
 	// Wait waits for exit, output forwarding and cleanup. Repeated or concurrent
 	// calls observe the same outcome. Each result owns its usage data.
 	// The error reports only the runtime's own failures, such as forwarding,
-	// cleanup or cancellation. The workload's exit is reported only through
+	// cleanup or cancellation. If the context ends before the runtime observed
+	// completion, the error wraps the context's error, also when the workload
+	// then exited successfully. The workload's exit is reported only through
 	// Result.ExitCode, which is -1 when terminated without an exit code or when
-	// the status is unknown. The executor turns an unsuccessful exit into an
-	// ExitError. On error, the result still contains all available data.
+	// the status is unknown. On error, the result still contains all available
+	// data.
 	// Caller-owned streams must remain usable until completion. Blocked output
 	// writes can delay completion. A runtime may bound that delay by discarding
 	// the remaining output and reporting an error.
 	Wait() (Result, error)
-	// Stop requests graceful termination without waiting for exit. A canceled
-	// context prevents sending the request. There is no automatic escalation.
-	// Its context bounds communication with the runtime, not process lifetime.
-	// Unsupported termination returns ErrUnsupported. Use Wait to observe exit.
+	// Stop requests graceful termination without waiting for exit. There is no
+	// automatic escalation. After completion it sends nothing and returns nil,
+	// whatever the context. Before completion, a canceled context prevents
+	// sending the request. Its context bounds communication with the runtime,
+	// not process lifetime. Unsupported termination returns ErrUnsupported. Use
+	// Wait to observe exit.
 	Stop(context.Context) error
-	// Kill requests forceful termination without waiting for exit. Its context
-	// bounds communication, not process lifetime. A canceled context prevents
-	// sending the request. Unsupported termination returns ErrUnsupported.
-	// Use Wait to observe exit and cleanup.
+	// Kill requests forceful termination without waiting for exit. After
+	// completion it sends nothing and returns nil, whatever the context. Before
+	// completion, a canceled context prevents sending the request. Its context
+	// bounds communication, not process lifetime. Unsupported termination
+	// returns ErrUnsupported. Use Wait to observe exit and cleanup.
 	Kill(context.Context) error
 }
 

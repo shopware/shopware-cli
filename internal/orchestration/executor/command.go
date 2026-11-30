@@ -118,8 +118,8 @@ func (p *Process) Kill(ctx context.Context) error {
 }
 
 // Run starts the command and waits for exit, output forwarding and cleanup.
-// An error is either a *runtime.ExitError for an unsuccessful exit or a runtime
-// failure, never both. Results and captured output remain available on failure.
+// An error is either a *runtime.ExitError for an unsuccessful exit or a failure
+// of the runtime or the executor, such as ErrCaptureLimit, never both. Results and captured output remain available on failure.
 // A startup failure has exit code -1.
 func (c *Command) Run(ctx context.Context, options Options) (Result, error) {
 	process, err := c.Start(ctx, options)

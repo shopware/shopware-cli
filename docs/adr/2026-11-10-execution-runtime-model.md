@@ -180,7 +180,9 @@ type ResourceUsage struct {
 execution lifetime, so cancellation requests forceful termination. `Wait`
 returns after the command exits, output forwarding finishes and cleanup
 completes. Repeated or concurrent calls observe the same result. The runtime
-collects the process result and cleans up even if nobody calls `Wait`.
+collects the process result and cleans up even if nobody calls `Wait`. If the
+context ends before the runtime observed completion, `Wait` returns an error
+that wraps the context's error, also when the command then exited successfully.
 
 `Stop` sends a graceful shutdown request. `Kill` sends a forceful termination
 request. On Unix these use `SIGTERM` and `SIGKILL` for local processes. Other
@@ -189,17 +191,10 @@ return after sending the termination request without waiting for command exit.
 Their context can cancel communication with a container engine or remote host.
 Local signaling normally returns immediately. An already canceled context
 prevents sending the termination request. Cancellation during communication
-does not guarantee that termination was prevented. If the command ignores
-`Stop`, the caller can use `Kill`. There is no automatic escalation.
-
-The local runtime starts each command in its own process group, so termination
-also reaches the workers a command starts. The CLI cancels its context on
-`SIGINT`, `SIGTERM` and `SIGHUP`. If the CLI itself dies without a catchable
-signal, the group keeps running. The group runs in the background of the
-terminal, so the local runtime rejects a terminal as `Stdin` with
-`runtime.ErrUnsupported`. A later interactive mode will use `TTY: true` to run
-the command in the CLI's foreground group. Its first expected consumer is a
-MySQL client.
+does not guarantee that termination was prevented. After the command completed,
+both send nothing and return nil whatever their context, so shutdown code can
+call them without checking for completion first. If the command ignores `Stop`,
+the caller can use `Kill`. There is no automatic escalation.
 
 Graceful cancellation is designed but not built. The runtime contract stays
 "a cancelled context means forceful termination". An opt-in grace period on a
@@ -221,14 +216,8 @@ runtime only forwards streams and does not retain output. When both streams use
 the same writer or none, it forwards them as one stream and keeps their order.
 Caller-owned streams must remain usable until completion. Blocked output writes
 can delay completion. Runtimes may bound that delay by discarding the remaining
-output and reporting an error. The local runtime waits one second after exit,
-which keeps commands from hanging on background processes that hold output open
-and costs nothing for the CLI's commands, which write to terminals or in-memory
-buffers. A command that exits while another process still holds its output
-therefore returns `exec.ErrWaitDelay` as a runtime failure after one second. A
-future SSH runtime must not start a `ControlPersist` master through forwarded
-pipes for that reason. The caller must unblock input readers that remain blocked
-after the command exits.
+output and reporting an error. The caller must unblock input readers that
+remain blocked after the command exits.
 
 `ExitCode` describes the executed command, with -1 meaning unknown. `Signal`
 holds the name of the signal that ended the command, for example `SIGKILL`. It
@@ -251,8 +240,8 @@ Node.js version, so callers only decide which version they need. Tool
 installation and environment selection remain with application wiring. Changing
 defaults or command options returns a copy without modifying the original
 executor or command. The executor returns `runtime.ExitError` for an
-unsuccessful exit when the runtime reported no failure, so an error is either
-an exit or a runtime failure, never both.
+unsuccessful exit when neither the runtime nor the executor failed, so an error
+is either an exit or such a failure, never both.
 
 The executor also owns output capture. Its options and result extend the
 runtime's types.
@@ -300,10 +289,12 @@ Capture is disabled by default and can be combined with streaming. Separate
 capture retains stdout and stderr separately. Combined capture merges both
 streams. Their order is exact when both use the same writer or none. The
 executor collects captured output through the writers it hands to the runtime.
-Results retain captured output even when execution fails. Capture retains at
-most 128 MiB across both streams of one command. Output beyond the limit is
-still forwarded but no longer retained, and the executor returns
-`executor.ErrCaptureLimit` as a failure instead of an exit error.
+Results retain captured output even when execution fails. Output that arrives
+after `Wait` returned, because a runtime gave up on a blocked writer, is still
+forwarded but no longer retained. Capture retains at most 128 MiB across both
+streams of one command. Output beyond the limit is still forwarded but no longer
+retained, and the executor returns `executor.ErrCaptureLimit` as a failure
+instead of an exit error.
 
 The runtime contract does not know about capture, so no runtime has to reject
 or pass on a setting it never implements. `Options` is flat, so callers write
@@ -317,9 +308,9 @@ only through `ExitCode`. It drops the `ExitError` and maps the client's exit
 code itself. Where a layered runtime needs no capture, it starts the workload
 through the host runtime directly and so receives the plain exit code.
 
-`orchestration.NewExecutor` is the single place that selects the runtime for
-the CLI's workflows. Today it returns an executor on the local runtime. It gains
-parameters when selection between Docker, Podman or SSH arrives.
+`orchestration.NewExecutor` becomes the single place that selects the runtime
+for the CLI's workflows. It gains parameters when selection between Docker,
+Podman or SSH arrives.
 
 ```go
 // Application code using orchestration/executor.

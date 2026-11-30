@@ -10,8 +10,8 @@ import (
 var ErrUnsupported = errors.New("unsupported runtime capability")
 
 // ExitError reports an unsuccessful workload exit. The executor returns it only
-// when the runtime reported no failure of its own, so an error is either an
-// ExitError or a runtime failure. A consumer applies its own exit-code policy.
+// when neither the runtime nor the executor failed, so an error is either an
+// ExitError or such a failure. A consumer applies its own exit-code policy.
 type ExitError struct {
 	// Code is the workload exit code, or -1 when terminated without an exit code.
 	Code int
