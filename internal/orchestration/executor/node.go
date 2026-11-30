@@ -33,7 +33,8 @@ func (n Node) NPM(args ...string) *Command {
 	return n.executor.Command("npm", args...)
 }
 
-// Version returns the version of the node executable that Command runs.
+// Version returns the version of the node executable that Command runs. The
+// probe gives up after ten seconds, or earlier when ctx ends.
 func (n Node) Version(ctx context.Context) (*version.Version, error) {
 	return probeVersion(ctx, n.Command("-v"), "Node.js", nodeVersionOutput)
 }

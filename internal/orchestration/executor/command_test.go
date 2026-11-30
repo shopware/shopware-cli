@@ -33,6 +33,23 @@ func TestDescriptionDoesNotExposeCommandData(t *testing.T) {
 	assert.Equal(t, map[string]string{"KEY": "value"}, cmd.Description().Env)
 }
 
+type contextKey struct{}
+
+// recordingProcess makes swapped, skipped or repeated termination requests observable.
+type recordingProcess struct {
+	completedProcess
+	onStop func(context.Context) error
+	onKill func(context.Context) error
+}
+
+func (p *recordingProcess) Stop(ctx context.Context) error {
+	return p.onStop(ctx)
+}
+
+func (p *recordingProcess) Kill(ctx context.Context) error {
+	return p.onKill(ctx)
+}
+
 func TestStartPreservesInputContextAndProcessControls(t *testing.T) {
 	input := bytes.NewBufferString("input")
 	ctx, cancelExecution := context.WithCancel(context.WithValue(t.Context(), contextKey{}, "execution"))
@@ -130,6 +147,12 @@ func TestRunTurnsUnsuccessfulExitIntoExitError(t *testing.T) {
 			wantExit: true,
 		},
 		{
+			name:       "runtime failure after a successful exit",
+			result:     runtime.Result{ExitCode: 0},
+			runtimeErr: failure,
+			wantErr:    failure,
+		},
+		{
 			name:       "runtime failure keeps the exit code in the result",
 			result:     runtime.Result{ExitCode: 7},
 			runtimeErr: failure,
@@ -146,13 +169,20 @@ func TestRunTurnsUnsuccessfulExitIntoExitError(t *testing.T) {
 	} {
 		for _, capture := range []executor.CaptureMode{executor.CaptureNone, executor.CaptureSeparate} {
 			t.Run(fmt.Sprintf("%s/capture %d", tt.name, capture), func(t *testing.T) {
-				target := runtimeFunc(func(context.Context, runtime.Command, runtime.Options) (runtime.Process, error) {
+				target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
+					if opts.Stdout != nil {
+						_, _ = io.WriteString(opts.Stdout, "partial report")
+					}
+
 					return completedProcess{result: tt.result, err: tt.runtimeErr}, nil
 				})
 
 				result, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{Capture: capture})
 
 				assert.Equal(t, tt.exitCode, result.ExitCode)
+				if capture == executor.CaptureSeparate {
+					assert.Equal(t, "partial report", string(result.Output.Stdout), "captured output survives every outcome")
+				}
 				var exit *runtime.ExitError
 				assert.Equal(t, tt.wantExit, errors.As(err, &exit))
 				if tt.wantExit {

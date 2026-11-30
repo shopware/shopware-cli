@@ -3,7 +3,6 @@ package runtime
 import (
 	"errors"
 	"fmt"
-	"strings"
 )
 
 // ErrUnsupported reports a capability or setting the runtime cannot provide.
@@ -33,35 +32,3 @@ func (e *ExitError) Error() string {
 
 	return fmt.Sprintf("process exited with code %d", e.Code)
 }
-
-// JoinErrors joins independent failures like errors.Join, but on one line,
-// because tool reports embed the message. It returns nil without failures.
-func JoinErrors(errs ...error) error {
-	joined := &joinedError{}
-	for _, err := range errs {
-		if err != nil {
-			joined.errs = append(joined.errs, err)
-		}
-	}
-
-	if len(joined.errs) == 0 {
-		return nil
-	}
-
-	return joined
-}
-
-type joinedError struct {
-	errs []error
-}
-
-func (e *joinedError) Error() string {
-	messages := make([]string, len(e.errs))
-	for i, err := range e.errs {
-		messages[i] = err.Error()
-	}
-
-	return strings.Join(messages, "; ")
-}
-
-func (e *joinedError) Unwrap() []error { return e.errs }

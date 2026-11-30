@@ -33,7 +33,8 @@ func (p PHP) Composer(args ...string) *Command {
 	return p.executor.Command("composer", args...)
 }
 
-// Version returns the version of the php executable that Command runs.
+// Version returns the version of the php executable that Command runs. The
+// probe gives up after ten seconds, or earlier when ctx ends.
 func (p PHP) Version(ctx context.Context) (*version.Version, error) {
 	return probeVersion(ctx, p.Command("-v"), "PHP", phpVersionBanner)
 }

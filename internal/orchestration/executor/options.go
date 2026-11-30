@@ -9,18 +9,20 @@ import (
 // Options configures process input, output, terminal handling and capture.
 // It mirrors runtime.Options and adds Capture, which the executor implements.
 type Options struct {
-	// Stdin supplies input. Nil means no input. The caller must unblock a reader
-	// that remains blocked after the process exits.
+	// Stdin supplies input, as runtime.Options.Stdin does.
 	Stdin io.Reader
-	// Stdout receives standard output. Nil discards streamed output.
+	// Stdout receives standard output, as runtime.Options.Stdout does.
 	Stdout io.Writer
-	// Stderr receives standard error. Nil discards streamed output.
+	// Stderr receives standard error, as runtime.Options.Stderr does.
 	Stderr io.Writer
-	// TTY requests terminal allocation. Unsupported settings return
-	// runtime.ErrUnsupported.
+	// TTY requests terminal allocation, as runtime.Options.TTY does.
 	TTY bool
 	// Capture selects the output retained in Result.Output.
 	Capture CaptureMode
+	// CaptureLimit bounds the bytes retained across both streams. Zero means
+	// 128 MiB. Output beyond the limit is still forwarded, and Wait reports
+	// ErrCaptureLimit.
+	CaptureLimit int
 }
 
 // runtimeOptions returns the stream and terminal settings the runtime receives.

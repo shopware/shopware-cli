@@ -27,8 +27,8 @@ type completedProcess struct {
 }
 
 func (p completedProcess) Wait() (runtime.Result, error) { return p.result, p.err }
-func (completedProcess) Stop(ctx context.Context) error  { return ctx.Err() }
-func (completedProcess) Kill(ctx context.Context) error  { return ctx.Err() }
+func (completedProcess) Stop(context.Context) error      { return nil }
+func (completedProcess) Kill(context.Context) error      { return nil }
 
 func TestCommandCopiesDefaultsAndInputs(t *testing.T) {
 	var commands []runtime.Command
@@ -70,21 +70,4 @@ func TestCommandCopiesDefaultsAndInputs(t *testing.T) {
 	assert.Equal(t, map[string]string{"BASE": "override"}, commands[2].Env)
 	assert.Equal(t, "/third", commands[2].Dir)
 	assert.Equal(t, commands[0], commands[3])
-}
-
-type contextKey struct{}
-
-// recordingProcess makes swapped, skipped or repeated termination requests observable.
-type recordingProcess struct {
-	completedProcess
-	onStop func(context.Context) error
-	onKill func(context.Context) error
-}
-
-func (p *recordingProcess) Stop(ctx context.Context) error {
-	return p.onStop(ctx)
-}
-
-func (p *recordingProcess) Kill(ctx context.Context) error {
-	return p.onKill(ctx)
 }

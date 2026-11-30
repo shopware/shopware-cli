@@ -34,6 +34,9 @@ func TestIsVerbose(t *testing.T) {
 	})
 }
 
+// TestFromContextConcurrentFallback reliably catches an unsynchronized fallback
+// only with -race. Without it, the identity check fails only when two callers
+// happen to create the logger at the same moment.
 func TestFromContextConcurrentFallback(t *testing.T) {
 	const callers = 32
 	loggers := make([]*zap.SugaredLogger, callers)

@@ -13,10 +13,15 @@ import (
 )
 
 // versionProbeTimeout bounds a version probe, because a broken installation can
-// hang. It is a variable so tests can shorten it.
+// hang. A caller's context can shorten it. It is a variable so tests can
+// shorten it too.
 var versionProbeTimeout = 10 * time.Second
 
 var errVersionProbeTimeout = errors.New("the version command did not answer in time")
+
+// probeOutputLimit bounds the tool output a failed probe reports. The end of
+// the output is kept, because it usually names the actual failure.
+const probeOutputLimit = 512
 
 // probeVersion runs a tool's version command and returns the version that the
 // first group of pattern captures from its standard output.
@@ -33,7 +38,7 @@ func probeVersion(ctx context.Context, cmd *Command, tool string, pattern *regex
 		}
 
 		if output := cmp.Or(strings.TrimSpace(string(result.Output.Stderr)), stdout); output != "" {
-			err = fmt.Errorf("%w, output: %s", err, output)
+			err = fmt.Errorf("%w, output: %s", err, outputTail(output))
 		}
 
 		return nil, fmt.Errorf("cannot check installed %s version: %w", tool, err)
@@ -50,4 +55,13 @@ func probeVersion(ctx context.Context, cmd *Command, tool string, pattern *regex
 	}
 
 	return installed, nil
+}
+
+// outputTail returns at most probeOutputLimit bytes from the end of output.
+func outputTail(output string) string {
+	if len(output) <= probeOutputLimit {
+		return output
+	}
+
+	return "..." + strings.ToValidUTF8(output[len(output)-probeOutputLimit:], "")
 }

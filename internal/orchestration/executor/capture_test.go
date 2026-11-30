@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"sync"
 	"sync/atomic"
@@ -18,7 +17,7 @@ import (
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 )
 
-func TestCaptureAndStreamingPreserveFailure(t *testing.T) {
+func TestCaptureModesRetainOutputWhileForwarding(t *testing.T) {
 	for _, tt := range []struct {
 		name                     string
 		mode                     executor.CaptureMode
@@ -67,8 +66,6 @@ func TestCaptureAndStreamingPreserveFailure(t *testing.T) {
 }
 
 func TestCaptureStopsAtLimitAndKeepsForwarding(t *testing.T) {
-	executor.SetCaptureLimit(t, 5)
-
 	var streamed bytes.Buffer
 	target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
 		_, _ = io.WriteString(opts.Stdout, "out")
@@ -78,8 +75,9 @@ func TestCaptureStopsAtLimitAndKeepsForwarding(t *testing.T) {
 		return completedProcess{result: runtime.Result{ExitCode: 2}}, nil
 	})
 
-	options := executor.Options{Stdout: &streamed, Stderr: &streamed, Capture: executor.CaptureSeparate}
-	result, err := executor.New(target).Command("tool").Run(t.Context(), options)
+	result, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{
+		Stdout: &streamed, Stderr: &streamed, Capture: executor.CaptureSeparate, CaptureLimit: 5,
+	})
 
 	require.ErrorIs(t, err, executor.ErrCaptureLimit)
 	var exit *runtime.ExitError
@@ -96,35 +94,16 @@ func TestInvalidCaptureDoesNotStart(t *testing.T) {
 		return completedProcess{}, nil
 	})
 
-	_, err := executor.New(target).Command("tool").Start(t.Context(), executor.Options{Capture: 255})
-	require.Error(t, err)
+	for _, options := range []executor.Options{
+		{Capture: 255},
+		{Capture: executor.CaptureSeparate, CaptureLimit: -1},
+	} {
+		_, err := executor.New(target).Command("tool").Start(t.Context(), options)
+		require.Error(t, err)
+	}
 }
 
-func TestCaptureWithoutStreaming(t *testing.T) {
-	target := runtimeFunc(func(
-		_ context.Context,
-		_ runtime.Command,
-		opts runtime.Options,
-	) (runtime.Process, error) {
-		_, err := io.WriteString(opts.Stdout, "out")
-		require.NoError(t, err)
-		_, err = io.WriteString(opts.Stderr, "err")
-		require.NoError(t, err)
-
-		return completedProcess{}, nil
-	})
-
-	result, err := executor.New(target).Command("tool").Run(
-		t.Context(),
-		executor.Options{Capture: executor.CaptureSeparate},
-	)
-
-	require.NoError(t, err)
-	assert.Equal(t, "out", string(result.Output.Stdout))
-	assert.Equal(t, "err", string(result.Output.Stderr))
-}
-
-func TestConcurrentCaptureAndWaitSnapshots(t *testing.T) {
+func TestConcurrentWaitersObserveTheCapturedOutput(t *testing.T) {
 	var outputs runtime.Options
 	target := runtimeFunc(func(
 		_ context.Context,
@@ -181,11 +160,6 @@ func TestConcurrentCaptureAndWaitSnapshots(t *testing.T) {
 		require.Equal(t, want, results[i].Output.Combined)
 	}
 
-	results[0].Output.Combined[0] = 'X'
-	for _, result := range results[1:] {
-		assert.Equal(t, want, result.Output.Combined, "Wait results must own their captured bytes")
-	}
-
 	later, err := process.Wait()
 	require.NoError(t, err)
 	assert.Equal(t, want, later.Output.Combined)
@@ -207,72 +181,6 @@ func TestCapturePreservesOutputWhenForwardingFails(t *testing.T) {
 
 	require.ErrorIs(t, err, failure)
 	assert.Equal(t, "partial output", string(result.Output.Stdout))
-}
-
-func TestCapturePreservesResultsAndIndependentFailures(t *testing.T) {
-	forwarding := errors.New("cannot forward output")
-	cleanup := errors.New("cannot clean up execution")
-
-	for _, tt := range []struct {
-		name   string
-		code   int
-		err    error
-		causes []error
-	}{
-		{
-			name:   "successful workload with forwarding failure",
-			code:   0,
-			err:    forwarding,
-			causes: []error{forwarding},
-		},
-		{
-			name:   "exit and forwarding failure",
-			code:   1,
-			err:    forwarding,
-			causes: []error{forwarding},
-		},
-		{
-			name:   "exit and cleanup failure",
-			code:   1,
-			err:    cleanup,
-			causes: []error{cleanup},
-		},
-		{
-			name:   "unknown status with cancellation",
-			code:   -1,
-			err:    context.Canceled,
-			causes: []error{context.Canceled},
-		},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			target := runtimeFunc(func(
-				_ context.Context,
-				_ runtime.Command,
-				opts runtime.Options,
-			) (runtime.Process, error) {
-				_, err := io.WriteString(opts.Stdout, "partial report")
-				require.NoError(t, err)
-
-				return completedProcess{result: runtime.Result{ExitCode: tt.code}, err: tt.err}, nil
-			})
-
-			result, err := executor.New(target).Command("tool").Run(
-				t.Context(),
-				executor.Options{Capture: executor.CaptureSeparate},
-			)
-
-			require.Error(t, err)
-			for _, cause := range tt.causes {
-				assert.ErrorIs(t, err, cause)
-			}
-
-			assert.Equal(t, tt.code, result.ExitCode)
-			assert.Equal(t, "partial report", string(result.Output.Stdout))
-
-			var exit *runtime.ExitError
-			assert.False(t, errors.As(err, &exit), "a runtime failure is never reported as an exit")
-		})
-	}
 }
 
 func TestCombinedCaptureKeepsEachStreamOnItsOwnWriter(t *testing.T) {
@@ -315,14 +223,16 @@ func TestCombinedCaptureWithOneWriterGivesTheRuntimeOneStream(t *testing.T) {
 }
 
 func TestCaptureLimitKeepsTheRuntimeFailure(t *testing.T) {
-	executor.SetCaptureLimit(t, 3)
 	target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
 		_, _ = io.WriteString(opts.Stdout, "too much output")
 
 		return completedProcess{result: runtime.Result{ExitCode: -1}, err: context.Canceled}, nil
 	})
 
-	_, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{Capture: executor.CaptureSeparate})
+	_, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{
+		Capture:      executor.CaptureSeparate,
+		CaptureLimit: 3,
+	})
 
 	require.ErrorIs(t, err, context.Canceled)
 	require.ErrorIs(t, err, executor.ErrCaptureLimit)
@@ -332,13 +242,14 @@ func TestCaptureLimitKeepsTheRuntimeFailure(t *testing.T) {
 
 func TestWaitResultsOwnTheirOutput(t *testing.T) {
 	for _, tt := range []struct {
+		name                     string
 		mode                     executor.CaptureMode
 		stdout, stderr, combined string
 	}{
-		{mode: executor.CaptureSeparate, stdout: "out", stderr: "err"},
-		{mode: executor.CaptureCombined, combined: "outerr"},
+		{name: "separate", mode: executor.CaptureSeparate, stdout: "out", stderr: "err"},
+		{name: "combined", mode: executor.CaptureCombined, combined: "outerr"},
 	} {
-		t.Run(fmt.Sprintf("capture %d", tt.mode), func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
 				_, _ = io.WriteString(opts.Stdout, "out")
 				_, _ = io.WriteString(opts.Stderr, "err")
@@ -365,7 +276,7 @@ func TestWaitResultsOwnTheirOutput(t *testing.T) {
 	}
 }
 
-func TestWaitDoesNotWaitForForwardingTheRuntimeAbandoned(t *testing.T) {
+func TestWaitIgnoresOutputAfterTheRuntimeAbandonsForwarding(t *testing.T) {
 	// A runtime may stop waiting for a blocked caller writer and report an
 	// error, as os/exec does after its wait delay.
 	abandoned := errors.New("output forwarding abandoned")
@@ -399,28 +310,51 @@ func TestWaitDoesNotWaitForForwardingTheRuntimeAbandoned(t *testing.T) {
 	assert.Equal(t, "before", string(again.Output.Stdout), "output written after Wait must not change the result")
 }
 
-func TestSeparateCaptureNeverWritesASharedWriterConcurrently(t *testing.T) {
-	shared := &exclusiveWriter{}
-	target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
-		var writes sync.WaitGroup
-		for _, stream := range []io.Writer{opts.Stdout, opts.Stderr} {
-			writes.Go(func() {
-				for range 20 {
-					_, _ = io.WriteString(stream, "x")
+func TestCaptureFromConcurrentStreams(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		mode         executor.CaptureMode
+		sharedWriter bool
+	}{
+		{name: "separate capture, one writer", mode: executor.CaptureSeparate, sharedWriter: true},
+		{name: "separate capture, two writers", mode: executor.CaptureSeparate},
+		{name: "combined capture, two writers", mode: executor.CaptureCombined},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			stdout, stderr := &overlapDetector{}, &overlapDetector{}
+			if tt.sharedWriter {
+				stderr = stdout
+			}
+			target := runtimeFunc(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
+				var writes sync.WaitGroup
+				for _, stream := range []io.Writer{opts.Stdout, opts.Stderr} {
+					writes.Go(func() {
+						for range 20 {
+							_, _ = io.WriteString(stream, "x")
+						}
+					})
 				}
+				writes.Wait()
+
+				return completedProcess{}, nil
 			})
-		}
-		writes.Wait()
 
-		return completedProcess{}, nil
-	})
+			result, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{
+				Stdout: stdout, Stderr: stderr, Capture: tt.mode,
+			})
 
-	_, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{
-		Stdout: shared, Stderr: shared, Capture: executor.CaptureSeparate,
-	})
-
-	require.NoError(t, err)
-	assert.Zero(t, shared.overlaps.Load(), "both streams wrote to the caller's writer at the same time")
+			require.NoError(t, err)
+			captured := len(result.Output.Stdout) + len(result.Output.Stderr) + len(result.Output.Combined)
+			assert.Equal(t, 40, captured, "every byte of both streams is retained")
+			forwarded := stdout.written.Load()
+			if !tt.sharedWriter {
+				forwarded += stderr.written.Load()
+			}
+			assert.Equal(t, int32(40), forwarded, "every byte reaches the caller's writers")
+			assert.Zero(t, stdout.overlaps.Load(), "a caller writer was written by both streams at once")
+			assert.Zero(t, stderr.overlaps.Load(), "a caller writer was written by both streams at once")
+		})
+	}
 }
 
 // waitWithin fails the test when Wait does not return within limit.
@@ -448,10 +382,10 @@ func waitWithin(t *testing.T, process *executor.Process, limit time.Duration) (e
 
 // blockingWriter blocks every write until it is released.
 type blockingWriter struct {
-	entered  chan struct{}
-	released chan struct{}
-	enter    sync.Once
-	unblock  sync.Once
+	entered      chan struct{}
+	released     chan struct{}
+	enteredOnce  sync.Once
+	releasedOnce sync.Once
 }
 
 func newBlockingWriter() *blockingWriter {
@@ -459,25 +393,29 @@ func newBlockingWriter() *blockingWriter {
 }
 
 func (w *blockingWriter) Write(data []byte) (int, error) {
-	w.enter.Do(func() { close(w.entered) })
+	w.enteredOnce.Do(func() { close(w.entered) })
 	<-w.released
 
 	return len(data), nil
 }
 
-func (w *blockingWriter) release() { w.unblock.Do(func() { close(w.released) }) }
+func (w *blockingWriter) release() { w.releasedOnce.Do(func() { close(w.released) }) }
 
-// exclusiveWriter counts writes that overlap with another write.
-type exclusiveWriter struct {
+// overlapDetector counts the bytes written to it and writes that overlap with
+// another write. Each write sleeps briefly, so overlapping writes are likely to
+// be seen when the caller does not serialize them.
+type overlapDetector struct {
 	active   atomic.Int32
 	overlaps atomic.Int32
+	written  atomic.Int32
 }
 
-func (w *exclusiveWriter) Write(data []byte) (int, error) {
+func (w *overlapDetector) Write(data []byte) (int, error) {
 	if w.active.Add(1) > 1 {
 		w.overlaps.Add(1)
 	}
 	time.Sleep(time.Millisecond)
+	w.written.Add(int32(len(data)))
 	w.active.Add(-1)
 
 	return len(data), nil

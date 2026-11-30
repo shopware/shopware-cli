@@ -292,7 +292,8 @@ executor collects captured output through the writers it hands to the runtime.
 Results retain captured output even when execution fails. Output that arrives
 after `Wait` returned, because a runtime gave up on a blocked writer, is still
 forwarded but no longer retained. Capture retains at most 128 MiB across both
-streams of one command. Output beyond the limit is still forwarded but no longer
+streams of one command, and `Options.CaptureLimit` can set another limit for
+commands whose output is known to be small or large. Output beyond the limit is still forwarded but no longer
 retained, and the executor returns `executor.ErrCaptureLimit` as a failure
 instead of an exit error.
 

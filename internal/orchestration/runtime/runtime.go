@@ -25,7 +25,8 @@ type Runtime interface {
 	// Start returns a process once started, or a nil process and an error.
 	// Its context controls execution lifetime. Cancellation requests forceful
 	// termination. The runtime reaps the process even if Wait is never called.
-	// Runtimes only forward streams. Retaining output belongs to the executor.
+	// Runtimes only forward streams. Retaining output belongs to the caller,
+	// such as the executor.
 	Start(context.Context, Command, Options) (Process, error)
 }
 
