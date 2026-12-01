@@ -30,7 +30,7 @@ var (
 var extensionPackageCmd = &cobra.Command{
 	Use:   "package path [branch]",
 	Short: "Build a distributable extension ZIP",
-	Long:  "Build a ZIP of an extension. By default, files come from a clean Git checkout of the current tag or branch, so uncommitted changes are not included; use --disable-git to package the working copy. A folder outside a Git repository is packaged from the working copy. The build runs in a temporary folder and leaves the extension folder unchanged. The ZIP is named <name>-<tag-or-branch>.zip when a tag or branch is available, or <name>.zip otherwise, unless --filename is set.",
+	Long:  "Build a ZIP of an extension. By default, files come from a clean Git checkout of the current tag or branch, so uncommitted changes are not included; use --disable-git to package the working copy. A folder outside a Git repository is packaged from the working copy. The build runs in a temporary folder and leaves the extension folder unchanged. The ZIP is named <name>-<tag-or-branch>.zip when a tag or branch is available, or <name>.zip otherwise, unless --filename is set. A CycloneDX SBOM of the packaged files is added to the extension as sbom.cdx.json; use --no-sbom to leave it out.",
 	Args:  cobra.RangeArgs(1, 2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		extPath, err := filepath.Abs(args[0])
@@ -219,7 +219,8 @@ var extensionPackageCmd = &cobra.Command{
 		}
 
 		writeSBOM, _ := cmd.Flags().GetBool("sbom")
-		embedSBOM, _ := cmd.Flags().GetBool("sbom-embed")
+		noSBOM, _ := cmd.Flags().GetBool("no-sbom")
+		embedSBOM := !noSBOM
 
 		// The sidecar is staged and only moved next to the ZIP once the ZIP was
 		// written, so a failed run never pairs an old ZIP with a new SBOM.
@@ -232,29 +233,26 @@ var extensionPackageCmd = &cobra.Command{
 		}()
 
 		if writeSBOM || embedSBOM {
-			// Reload, because BuildModifier may have written a new version to
-			// manifest.xml after tempExt was read.
-			sbomExt, err := extension.GetExtensionByFolder(cmd.Context(), extDir)
-			if err != nil {
-				return fmt.Errorf("cannot generate SBOM: %w", err)
-			}
-
-			bom, err := extension.GenerateSBOM(cmd.Context(), sbomExt, extDir, extension.SBOMOptions{ToolVersion: cliversion.Version})
-			if err != nil {
-				return fmt.Errorf("cannot generate SBOM: %w", err)
-			}
-			sbomComponents = len(bom.Components)
-
-			data, err := extension.MarshalSBOM(bom)
-			if err != nil {
-				return fmt.Errorf("cannot generate SBOM: %w", err)
-			}
-
 			embeddedPath := filepath.Join(extDir, extension.DefaultExtensionSBOMOutput)
-			if embedSBOM {
-				if err := extension.WriteSBOMFile(embeddedPath, data); err != nil {
+
+			var data []byte
+			data, sbomComponents, err = generatePackageSBOM(cmd.Context(), extDir)
+			if err == nil && embedSBOM {
+				err = extension.WriteSBOMFile(embeddedPath, data)
+			}
+
+			if err != nil {
+				// Only an SBOM the user asked for may fail the build. The
+				// default one must not break packaging that worked before.
+				if writeSBOM {
 					return fmt.Errorf("cannot generate SBOM: %w", err)
 				}
+
+				logging.FromContext(cmd.Context()).Warnf("Packaging without an SBOM: %v. Use --no-sbom to skip the SBOM.", err)
+				embedSBOM = false
+			}
+
+			if embedSBOM {
 				logging.FromContext(cmd.Context()).Infof("Wrote SBOM with %d components to %s", sbomComponents, embeddedPath)
 			} else if err := os.Remove(embeddedPath); err != nil && !os.IsNotExist(err) {
 				// An SBOM left over from extension sbom would describe another build.
@@ -305,8 +303,8 @@ func init() {
 	extensionPackageCmd.Flags().String("output-directory", "", "Directory for the ZIP file (created if missing)")
 	extensionPackageCmd.Flags().String("git-commit", "", "Git commit hash, tag, or branch to package (default: the current tag or branch)")
 	extensionPackageCmd.Flags().String("filename", "", "Name of the ZIP file (default: <name>-<tag>.zip when tagged, otherwise <name>.zip)")
-	extensionPackageCmd.Flags().Bool("sbom", false, "Write a CycloneDX SBOM of the packaged files next to the ZIP (<zip name>.cdx.json)")
-	extensionPackageCmd.Flags().Bool("sbom-embed", false, "Add the CycloneDX SBOM as sbom.cdx.json to the root of the extension inside the ZIP")
+	extensionPackageCmd.Flags().Bool("sbom", false, "Also write the CycloneDX SBOM next to the ZIP (<zip name>.cdx.json)")
+	extensionPackageCmd.Flags().Bool("no-sbom", false, "Do not add a CycloneDX SBOM (sbom.cdx.json) to the extension inside the ZIP")
 
 	extensionZipCmd := &cobra.Command{
 		Use:        "zip path [branch]",
@@ -318,6 +316,29 @@ func init() {
 	}
 	extensionZipCmd.Flags().AddFlagSet(extensionPackageCmd.Flags())
 	extensionRootCmd.AddCommand(extensionZipCmd)
+}
+
+// generatePackageSBOM returns the serialized SBOM of the packaged files and its
+// number of components.
+func generatePackageSBOM(ctx context.Context, extDir string) ([]byte, int, error) {
+	// Reload, because BuildModifier may have written a new version to
+	// manifest.xml after the extension was first read.
+	ext, err := extension.GetExtensionByFolder(ctx, extDir)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	bom, err := extension.GenerateSBOM(ctx, ext, extDir, extension.SBOMOptions{ToolVersion: cliversion.Version})
+	if err != nil {
+		return nil, 0, err
+	}
+
+	data, err := extension.MarshalSBOM(bom)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	return data, len(bom.Components), nil
 }
 
 func getStringOnStringError(val string, _ error) string {

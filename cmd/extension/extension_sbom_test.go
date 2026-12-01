@@ -88,7 +88,6 @@ func TestPackageWritesAndEmbedsSBOM(t *testing.T) {
 		"output-directory":  outputDir,
 		"overwrite-version": "1.4.2",
 		"sbom":              "true",
-		"sbom-embed":        "true",
 	} {
 		require.NoError(t, extensionPackageCmd.Flags().Set(flag, value))
 	}
@@ -96,7 +95,6 @@ func TestPackageWritesAndEmbedsSBOM(t *testing.T) {
 		_ = extensionPackageCmd.Flags().Set("output-directory", "")
 		_ = extensionPackageCmd.Flags().Set("overwrite-version", "")
 		_ = extensionPackageCmd.Flags().Set("sbom", "false")
-		_ = extensionPackageCmd.Flags().Set("sbom-embed", "false")
 	})
 
 	require.NoError(t, extensionPackageCmd.RunE(extensionPackageCmd, []string{extDir}))
@@ -221,9 +219,11 @@ func TestPackageSidecarOnlyDropsStaleEmbeddedSBOM(t *testing.T) {
 	extensionPackageCmd.SetContext(t.Context())
 	require.NoError(t, extensionPackageCmd.Flags().Set("output-directory", outputDir))
 	require.NoError(t, extensionPackageCmd.Flags().Set("sbom", "true"))
+	require.NoError(t, extensionPackageCmd.Flags().Set("no-sbom", "true"))
 	t.Cleanup(func() {
 		_ = extensionPackageCmd.Flags().Set("output-directory", "")
 		_ = extensionPackageCmd.Flags().Set("sbom", "false")
+		_ = extensionPackageCmd.Flags().Set("no-sbom", "false")
 	})
 
 	require.NoError(t, extensionPackageCmd.RunE(extensionPackageCmd, []string{extDir}))
@@ -239,4 +239,107 @@ func TestPackageSidecarOnlyDropsStaleEmbeddedSBOM(t *testing.T) {
 	// The source file stays.
 	assert.FileExists(t, filepath.Join(extDir, "sbom.cdx.json"))
 	assert.FileExists(t, filepath.Join(outputDir, "FroshTest.cdx.json"))
+}
+
+// packageSBOMTestPlugin runs extension package for the test plugin with the
+// given flags and returns the output directory.
+func packageSBOMTestPlugin(t *testing.T, extDir string, flags ...string) (string, error) {
+	t.Helper()
+
+	workDir := t.TempDir()
+	t.Chdir(workDir)
+
+	disableGit = true
+	t.Cleanup(func() { disableGit = false })
+
+	outputDir := filepath.Join(workDir, "dist")
+	extensionPackageCmd.SetContext(t.Context())
+	require.NoError(t, extensionPackageCmd.Flags().Set("output-directory", outputDir))
+	t.Cleanup(func() { _ = extensionPackageCmd.Flags().Set("output-directory", "") })
+
+	for _, flag := range flags {
+		require.NoError(t, extensionPackageCmd.Flags().Set(flag, "true"))
+		t.Cleanup(func() { _ = extensionPackageCmd.Flags().Set(flag, "false") })
+	}
+
+	return outputDir, extensionPackageCmd.RunE(extensionPackageCmd, []string{extDir})
+}
+
+func zipFileNames(t *testing.T, path string) []string {
+	t.Helper()
+
+	reader, err := zip.OpenReader(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = reader.Close() })
+
+	names := make([]string, 0, len(reader.File))
+	for _, file := range reader.File {
+		names = append(names, file.Name)
+	}
+
+	return names
+}
+
+func TestPackageEmbedsSBOMByDefault(t *testing.T) {
+	extDir := writeSBOMCommandTestPlugin(t)
+
+	outputDir, err := packageSBOMTestPlugin(t, extDir)
+	require.NoError(t, err)
+
+	assert.Contains(t, zipFileNames(t, filepath.Join(outputDir, "FroshTest.zip")), "FroshTest/sbom.cdx.json")
+	// No sidecar unless --sbom is set.
+	assert.NoFileExists(t, filepath.Join(outputDir, "FroshTest.cdx.json"))
+	assert.NoFileExists(t, filepath.Join(extDir, "sbom.cdx.json"))
+}
+
+func TestPackageNoSBOMLeavesPackageUntouched(t *testing.T) {
+	extDir := writeSBOMCommandTestPlugin(t)
+
+	outputDir, err := packageSBOMTestPlugin(t, extDir, "no-sbom")
+	require.NoError(t, err)
+
+	assert.NotContains(t, zipFileNames(t, filepath.Join(outputDir, "FroshTest.zip")), "FroshTest/sbom.cdx.json")
+	assert.NoFileExists(t, filepath.Join(outputDir, "FroshTest.cdx.json"))
+}
+
+func TestPackageNoSBOMKeepsOwnSBOMFile(t *testing.T) {
+	extDir := writeSBOMCommandTestPlugin(t)
+	// A file the vendor ships on purpose, for example from another tool.
+	testhelper.WriteFile(t, filepath.Join(extDir, "sbom.cdx.json"), `{"own": true}`)
+
+	outputDir, err := packageSBOMTestPlugin(t, extDir, "no-sbom")
+	require.NoError(t, err)
+
+	assert.Contains(t, zipFileNames(t, filepath.Join(outputDir, "FroshTest.zip")), "FroshTest/sbom.cdx.json")
+}
+
+func writeNpmLockfileVersion1(t *testing.T, extDir string) {
+	t.Helper()
+
+	testhelper.WriteFile(t, filepath.Join(extDir, "src", "Resources", "app", "administration", "package-lock.json"), `{"lockfileVersion": 1, "dependencies": {}}`)
+}
+
+func TestPackageDefaultSBOMFailureIsAWarning(t *testing.T) {
+	extDir := writeSBOMCommandTestPlugin(t)
+	writeNpmLockfileVersion1(t, extDir)
+	// Would describe another build, so it must not be shipped instead.
+	testhelper.WriteFile(t, filepath.Join(extDir, "sbom.cdx.json"), `{"stale": true}`)
+
+	outputDir, err := packageSBOMTestPlugin(t, extDir)
+	require.NoError(t, err)
+
+	names := zipFileNames(t, filepath.Join(outputDir, "FroshTest.zip"))
+	assert.Contains(t, names, "FroshTest/composer.json")
+	assert.NotContains(t, names, "FroshTest/sbom.cdx.json")
+}
+
+func TestPackageRequestedSBOMFailureIsAnError(t *testing.T) {
+	extDir := writeSBOMCommandTestPlugin(t)
+	writeNpmLockfileVersion1(t, extDir)
+
+	outputDir, err := packageSBOMTestPlugin(t, extDir, "sbom")
+	require.ErrorContains(t, err, "cannot generate SBOM:")
+
+	assert.NoFileExists(t, filepath.Join(outputDir, "FroshTest.zip"))
+	assert.NoFileExists(t, filepath.Join(outputDir, "FroshTest.cdx.json"))
 }
