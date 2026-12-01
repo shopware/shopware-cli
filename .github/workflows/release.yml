@@ -59,10 +59,10 @@ jobs:
         uses: docker/setup-buildx-action@v4.4.1
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@v4.1.3
+        uses: sigstore/cosign-installer@v4.1.4
 
       - name: Install Syft
-        uses: anchore/sbom-action/download-syft@v0.24.3
+        uses: anchore/sbom-action/download-syft@v0.24.4
 
       - name: Gather Homebrew Token
         uses: octo-sts/action@v1.1.1
