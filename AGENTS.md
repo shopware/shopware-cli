@@ -1,7 +1,10 @@
 # AGENTS.md
 
 This file provides guidance to AI coding agents when working with code in this
-repository.
+repository, referred to as the "CLI" or "Shopware CLI".
+
+Shopware CLI is a command line companion for common Shopware account, project,
+and extension workflows.
 
 ## Development Commands
 
@@ -20,6 +23,7 @@ repository.
 - **Check Go modules**: `go mod tidy`
 - **Format code**: `go fmt ./...`
 - **Run static analysis**: `go vet ./...`
+- **Introduce constants for values / strings used repeatedly**
 
 ## Architecture Overview
 
@@ -41,10 +45,19 @@ repository.
 - **`internal/html/`** - Twig + HTML parsing and formatting
 - **`internal/git/`** - Git operations
 - **`internal/ci/`** - CI/CD configuration generation
+- **`internal/deployment/`** - Defines backend capabilities and initialization
+  inputs
+  - **`internal/deployment/backend/`** Selects an implementation from project
+  configuration
+  - **`internal/deployment/ssh/`** owns SSH transport, release layout,
+  and multi-host coordination.
 
-### Extension System
+The experimental `project deploy` commands require the `deployment` build tag
+(for now).
 
-The CLI supports three extension types:
+### Shopware Extension System
+
+The CLI supports three Shopware extension types:
 
 - **Platform Plugins**: Standard Shopware 6 plugins with `composer.json`
 - **Shopware Apps**: App system extensions with `manifest.xml`
@@ -68,40 +81,12 @@ build, validation, and packaging rules.
   `.shopware-project.yml`** - Project-specific settings (schema:
   `internal/shop/config_schema.json`, embedded and exposed via
   `shopware-cli project config-schema`). Shop URL and Admin API credentials
-  belong under `environments`; empty `-e` defaults to `environments.local`.
-  Top-level `url` / `admin_api` are deprecated. An environment's `type` is
-  `local`, `docker`, or `ssh`; `ssh` targets point at a remote host via
-  `ssh.host`/`ssh.user`/`ssh.directory` and run commands through a multiplexed
-  SSH connection (database connections are tunneled automatically). Only one
-  file is loaded and the first is preferred / used for new projects, the others
-  are legacy and still supported
-
-### Deployment
-
-- The `deployment` package defines backend capabilities and initialization
-  inputs. `internal/deployment/backend` selects an implementation from project
-  configuration. `internal/deployment/ssh` owns SSH transport, release layout,
-  and multi-host coordination. The experimental `project deploy` commands
-  require the `deployment` build tag.
-- Keep remote entrypoints under `internal/deployment/ssh/php/commands`. Put
-  shared functions in `php/lib` and load them through `php/bootstrap.php` with
-  relative `require_once` paths. Go packages the PHP files with `internal/phar`.
-  Reuse `runDeploymentCommand` for one-shot commands and
-  `openDeploymentSession` for interactive rollouts.
-- Send the PHAR first on stdin. The loader reads exactly the archive length,
-  leaving stdin available for initialization JSON or the rollout's artifact
-  bytes and protocol messages. Pass only non-sensitive JSON in remote command
-  arguments. Keep diagnostics on stderr and command output on stdout. The
-  remote PHP needs the `phar` extension and a writable temporary directory.
-- Validate `project deploy init --init-config` before remote inspection or
-  writes. Keep initialization idempotent and preserve an existing `APP_SECRET`
-  unless an explicit replacement is supplied before initialization completes.
-  For named-host groups, write on the migration host and verify that every
-  host sees the same shared runtime configuration. Use `--init-config -` to
-  supply unattended initialization JSON on stdin.
-- Keep PHP available locally to run the payload tests, which cover
-  initialization, rollout, rollback, and prune. Run deployment checks with
-  `mise run test -- -tags deployment ./cmd/project ./internal/deployment/... ./internal/phar`.
+  belong under `environments`; empty `-e` defaults to `environments.local`. An
+  environment's `type` is `local`, `docker`, or `ssh`; `ssh` targets point at a
+  remote host via `ssh.host`/`ssh.user`/`ssh.directory` and run commands through
+  a multiplexed SSH connection (database connections are tunneled
+  automatically). Only one file is loaded and the first is preferred / used for
+  new projects, the others are legacy and still supported
 
 ## Development Patterns
 
@@ -129,89 +114,21 @@ Commands follow Cobra CLI patterns with:
 - Context-based logging: `logging.FromContext(ctx)`
 - Graceful error reporting to users
 
-### Command Conventions
+### Conventions
 
-Follow `docs/COMMAND_CONVENTIONS.md` for every command, flag and message. The
-short version:
+- Follow `docs/COMMAND_CONVENTIONS.md` for every command, flag and message.
+- Follow `docs/TELEMETRY.md` for implementing telemetry around newly implemented
+  or existing features.
 
-- Short texts are imperative, capitalised, no period; a parent command describes
-  the group
-- `Use` shows required arguments bare and optional ones in brackets, no angle
-  brackets; every leaf command declares `Args`
-- Errors are lowercase `cannot <verb> ...: %w` without Go identifiers, hints in
-  quotes; log lines are capitalised sentences
-- Any failure exits non-zero in every output format; never log success after a
-  failed step
-- Test the invoked `internal/` function, never the cobra layer, and test
-  behaviour, not message wording
+### Documentation
 
-### AI Integration
-
-The CLI includes AI-powered features for:
-
-- Twig template upgrades (`extension ai twig-upgrade`)
-- Code quality suggestions
-- Automated fixes for common issues
-
-LLM providers are configurable (OpenAI, Gemini, OpenRouter) with API key
-management.
-
-## Extension Development Workflow
-
-### Building Extensions
-
-```bash
-# Build extension (auto-detects type)
-shopware-cli extension build
-
-# Watch mode for development
-shopware-cli extension admin-watch
-
-# Validate extension
-shopware-cli extension validate
-
-# Create distribution package
-shopware-cli extension package
-```
-
-### Project Management
-
-```bash
-# Create new project
-shopware-cli project create
-
-# Build assets
-shopware-cli project admin-build
-shopware-cli project storefront-build
-
-# Development servers
-shopware-cli project admin-watch
-shopware-cli project storefront-watch
-```
-
-## Code Quality Integration
-
-The verifier registers tools through the name-only `Tool` interface.
-`CheckTool`, `FixTool`, and `FormatTool` add capabilities; commands select the
-relevant capability before applying `--only` or `--exclude`. An unsupported tool
-name is an error, and `ToolList[T]` preserves the capability type through
-filtering.
-
-- **Checkers**: `builtin` (legacy alias: `sw-cli`), PHPStan, ESLint, Stylelint,
-  Storefront Twig, PHP-CS-Fixer, Prettier
-- **Fixers**: Rector, ESLint, Stylelint, Symfony XML conversion
-- **Formatters**: PHP-CS-Fixer, Prettier
-
-`extension validate` and `project validate` run all checkers by default,
-including formatting dry runs. These findings can fail previously passing CI
-jobs; use `--exclude-formatters` to skip formatting checks and
-`format` to apply formatting. Rector remains a fixer and is not run by
-validation. The deprecated `--full` flag remains accepted but has no effect;
-use `--only` or
-`--exclude` to select checkers. Tools report findings and failures through a
-`ToolExecution` helper and return a `ToolResult` with an optional note or skip
-reason; the shared runner (`RunTools`) filters and collects findings, and
-reports show completed, failed, or skipped outcomes (see
-`docs/adr/2026-10-22-unified-tool-results.md`). Structured report schemas stay
-compatible; JSON only adds fields. A completed tool can still report source
-errors; invocation does not guarantee that files were analyzed or changed.
+- Developer docs for contributors to the CLI belong into this repos `./docs`
+  directory, either as an ADR (following `./docs/adr/YYYY-MM-DD-template.md`) or
+  a dedicated Markdown file. Only important things should be documented here and
+  not every small change. Ask if unsure.
+- User docs for end-users of the CLI belong into a separate repository, found
+  under <https://github.com/shopware/docs>
+  - Suggest to update the docs based on the changes you made, when they are user
+    facing
+  - Ask for an existing local checkout of that docs repository or if you are
+    allowed to clone it next to the current CLI repo
