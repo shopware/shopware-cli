@@ -14,6 +14,8 @@ import (
 
 	"github.com/NYTimes/gziphandler"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/shopware/shopware-cli/internal/tracking"
 )
 
 func TestImageReverseProxyPreservesRawQuery(t *testing.T) {
@@ -341,4 +343,51 @@ func TestImageProxySVG(t *testing.T) {
 		decompressed, _ := io.ReadAll(gr)
 		assert.Equal(t, svgContent, string(decompressed))
 	})
+}
+
+func TestResolveImageProxySetupReportsFailedStep(t *testing.T) {
+	cases := []struct {
+		name      string
+		config    string
+		hasPublic bool
+		flagURL   string
+		step      string
+	}{
+		{name: "unreadable config", config: "image_proxy: [", step: imageProxyStepReadConfig},
+		{name: "missing upstream URL", hasPublic: true, step: imageProxyStepUpstreamURL},
+		{name: "missing public folder", flagURL: "https://example.com", step: imageProxyStepPublicFolder},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			if tc.config != "" {
+				assert.NoError(t, os.MkdirAll(filepath.Join(root, ".config"), 0o755))
+				assert.NoError(t, os.WriteFile(filepath.Join(root, ".config", "shopware-project.yml"), []byte(tc.config), 0o644))
+			}
+			if tc.hasPublic {
+				assert.NoError(t, os.Mkdir(filepath.Join(root, "public"), 0o755))
+			}
+
+			_, _, _, err := resolveImageProxySetup(t.Context(), root, "", tc.flagURL)
+
+			var failed *tracking.FailedStepError
+			assert.ErrorAs(t, err, &failed)
+			assert.Equal(t, tc.step, failed.Step)
+		})
+	}
+}
+
+func TestResolveImageProxySetupUsesConfigURL(t *testing.T) {
+	root := t.TempDir()
+	assert.NoError(t, os.Mkdir(filepath.Join(root, "public"), 0o755))
+	assert.NoError(t, os.MkdirAll(filepath.Join(root, ".config"), 0o755))
+	assert.NoError(t, os.WriteFile(filepath.Join(root, ".config", "shopware-project.yml"), []byte("image_proxy:\n  url: https://shop.example.com\n"), 0o644))
+
+	upstreamURL, upstream, publicPath, err := resolveImageProxySetup(t.Context(), root, "", "")
+
+	assert.NoError(t, err)
+	assert.Equal(t, "https://shop.example.com", upstreamURL)
+	assert.Equal(t, "shop.example.com", upstream.Host)
+	assert.Equal(t, filepath.Join(root, "public"), publicPath)
 }
