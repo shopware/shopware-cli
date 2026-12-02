@@ -39,7 +39,9 @@ the reference.
   If `gh` isn't available, use WebFetch one page at a time, because fetching
   several GitHub pages at once gets rate limited.
 - In each description, look for sections named **Breaking changes**,
-  **Deprecations**, **Migration**, or **Upgrade notes**.
+  **Deprecations**, **Migration**, or **Upgrade notes**. A section counts only
+  when it describes an actual change. One that says "None", "N/A" or is empty
+  doesn't count.
 - Treat a change as breaking when any of these is true: the commit has a `!`
   (e.g. `fix(proxy)!:`), the PR has a `breaking` label, or the description has a
   breaking-changes section.
