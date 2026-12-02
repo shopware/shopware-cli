@@ -192,6 +192,14 @@ container engine or remote host. Once the command has completed, both do nothing
 and return nil, so shutdown code can call them at any time. `Stop` never
 escalates to `Kill` on its own.
 
+The local runtime starts each command in its own process group, so termination
+also reaches the workers the command starts. The CLI cancels its context on
+`SIGINT`, `SIGTERM` and `SIGHUP`. If the CLI dies without a signal it can
+handle, the group keeps running. Without `TTY`, a command runs in the
+background of the terminal, so the local runtime rejects a terminal as `Stdin`
+with `runtime.ErrUnsupported`. Interactive commands, such as a MySQL client,
+set `TTY: true` and run in the foreground of the terminal.
+
 Closing a Docker or SSH connection does not guarantee that the command stopped.
 Implementations that cannot terminate the command return
 `runtime.ErrUnsupported` from `Stop` and `Kill`. Losing the connection can leave
@@ -202,9 +210,14 @@ receive output as it is produced. Output without a writer is discarded.
 Runtimes only forward output and never retain it. When both streams use the
 same writer, the runtime forwards them as one stream and keeps their order.
 Caller-owned streams must remain usable until completion. Blocked output
-writes can delay completion. Runtimes may bound that delay by discarding the
-remaining output and reporting an error. The caller must unblock input readers
-that remain blocked after the command exits.
+writes delay completion. Output still pending after the command exited, for
+example held open by a background process, may be discarded and reported as
+`runtime.ErrOutputDiscarded`. The caller must unblock input readers that remain
+blocked after the command exits.
+
+The local runtime waits at most five seconds for output after the command exits.
+A background process that keeps the output open therefore cannot block the CLI.
+The local runtime then reports `runtime.ErrOutputDiscarded` as its own failure.
 
 `ExitCode` is the command's exit code, or -1 when it is unknown. `Signal` names
 the signal that ended the command, for example `SIGKILL`. It is empty when no
