@@ -30,7 +30,7 @@ func trackCommandExecution(ctx context.Context, args []string, duration time.Dur
 		return
 	}
 
-	// Ctrl+C counts as cancelled, also when a child process or a prompt reported it, and so does a declined prompt.
+	// Ctrl+C, SIGTERM or a terminal hangup counts as cancelled, also when a child process or a prompt reported it, and so does a declined prompt.
 	var declined tracking.Cancelled
 	result := tracking.ResultSuccess
 	switch {

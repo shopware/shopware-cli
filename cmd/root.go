@@ -41,11 +41,23 @@ var rootCmd = &cobra.Command{
 	Annotations: map[string]string{agent.RecommendedSkillAnnotation: "shopware-cli"},
 }
 
+// cancelSignals returns the signals that cancel the running command. Commands
+// run in their own process group, so the CLI has to pass a terminal hangup on
+// itself. An ignored SIGHUP, as under nohup, stays ignored.
+func cancelSignals() []os.Signal {
+	signals := []os.Signal{syscall.SIGINT, syscall.SIGTERM}
+	if !signal.Ignored(syscall.SIGHUP) {
+		signals = append(signals, syscall.SIGHUP)
+	}
+
+	return signals
+}
+
 // Execute runs the root command and returns the process exit code after cleanup.
 func Execute(ctx context.Context) int {
 	rootCmd.Use = commandNameFromArgs(os.Args)
 	args := mapAliasArgs(os.Args)
-	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(ctx, cancelSignals()...)
 	defer stop()
 
 	verbose := slices.Contains(args, "--verbose")
