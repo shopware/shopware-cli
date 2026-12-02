@@ -69,8 +69,9 @@ type Process interface {
 	// the status is unknown. On error, the result still contains all available
 	// data.
 	// Caller-owned streams must remain usable until completion. Blocked output
-	// writes can delay completion. A runtime may bound that delay by discarding
-	// the remaining output and reporting an error.
+	// writes delay completion. Output still pending after the command exited,
+	// for example held open by a background process, may be discarded and
+	// reported as ErrOutputDiscarded.
 	Wait() (Result, error)
 	// Stop requests graceful termination without waiting for exit. There is no
 	// automatic escalation. After completion it sends nothing and returns nil,
