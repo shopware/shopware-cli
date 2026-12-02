@@ -160,10 +160,7 @@ func copyPackageSource(ctx context.Context, root, stage, temp string, exclude fu
 			if exclude(filepath.ToSlash(rel)) {
 				return true, nil
 			}
-			if info.Mode()&os.ModeSymlink != 0 {
-				return false, nil
-			}
-			if !info.IsDir() && !info.Mode().IsRegular() {
+			if system.IsSpecialFile(info.Mode()) {
 				return false, fmt.Errorf("cannot copy special file %q", rel)
 			}
 			return false, nil

@@ -290,7 +290,9 @@ func copyOptions() cp.Options {
 			return cp.Skip
 		},
 		Skip: func(info os.FileInfo, _, _ string) (bool, error) {
-			return system.IsSkippedCopyEntry(info.Name()), nil
+			// cp.Copy fails on sockets and recreates named pipes, which
+			// would block the checksum and ZIP steps when they open them.
+			return system.IsSkippedCopyEntry(info.Name()) || system.IsSpecialFile(info.Mode()), nil
 		},
 	}
 }

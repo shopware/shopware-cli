@@ -199,6 +199,13 @@ func IsSkippedCopyEntry(name string) bool {
 	return name == ".devenv" || name == ".direnv" || name == ".git"
 }
 
+// IsSpecialFile reports whether mode is neither a regular file, a directory
+// nor a symlink, e.g. a socket, named pipe or device. Such entries have no
+// content to copy, and opening a named pipe blocks until a writer appears.
+func IsSpecialFile(mode fs.FileMode) bool {
+	return !mode.IsRegular() && !mode.IsDir() && mode&fs.ModeSymlink == 0
+}
+
 func ensureCopyTargetDir(targetFilePath string) error {
 	// The walk has already created the parent. Avoid MkdirAll's
 	// extra stat calls for the usual case of a fresh destination.
@@ -268,7 +275,7 @@ func copyFile(ctx context.Context, src, dst string, info fs.FileInfo) error {
 	}
 	// Sockets, named pipes and devices have no content to copy and are
 	// runtime state (e.g. PHP-FPM or devenv sockets), so leave them out.
-	if !info.Mode().IsRegular() {
+	if IsSpecialFile(info.Mode()) {
 		logging.FromContext(ctx).Debugf("Skipping %s %s", describeFileType(info.Mode()), src)
 		return nil
 	}
