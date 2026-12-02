@@ -109,3 +109,12 @@ Style rules:
 
 - Give the release notes in one Markdown code block, ready to paste into the GitHub release.
 - After the code block, list only the details still left open after the wizard (placeholders, or details left out because the user skipped a question). If nothing is open, say nothing more.
+
+## 6. Optionally update the GitHub release
+
+Updating the release is optional. Offer it once, and never do it without the user's explicit yes.
+
+- **Offer it only when** nothing is left open (no placeholders, no skipped details) and the user has accepted the notes without further changes or objections. If they ask for changes, apply them and deliver again before offering.
+- **If the user gave a release link in step 0:** ask whether to replace that release's description with these notes. Name the tag.
+- **If the user pasted a list of changes:** say that you can update the release description if they give you the release link. If they don't, stop there.
+- **On a yes:** write the notes to a temporary file and run `gh release edit <tag> --repo shopware/shopware-cli --notes-file <file>`. Then confirm the update with `gh release view <tag> --repo shopware/shopware-cli` and give the user the release link. If `gh` isn't available or the edit fails, say so and leave the update to the user. Don't try another way.
