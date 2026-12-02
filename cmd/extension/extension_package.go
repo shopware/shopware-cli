@@ -17,6 +17,7 @@ import (
 	"github.com/shopware/shopware-cli/internal/deprecation"
 	"github.com/shopware/shopware-cli/internal/executor"
 	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/validation"
 	"github.com/shopware/shopware-cli/logging"
 )
@@ -287,6 +288,9 @@ func copyOptions() cp.Options {
 	return cp.Options{
 		OnSymlink: func(string) cp.SymlinkAction {
 			return cp.Skip
+		},
+		Skip: func(info os.FileInfo, _, _ string) (bool, error) {
+			return info.IsDir() && system.IsSkippedCopyDir(info.Name()), nil
 		},
 	}
 }

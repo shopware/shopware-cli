@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/evanw/esbuild/pkg/api"
+
+	"github.com/shopware/shopware-cli/internal/system"
 )
 
 type AssetCompileResult struct {
@@ -163,7 +165,8 @@ func CompileExtensionAsset(ctx context.Context, options AssetCompileOptions) (*A
 	}
 
 	if options.StaticSourceDir != "" && options.StaticTargetDir != "" {
-		if err := copyStaticFiles(ctx, path.Join(options.Path, options.StaticSourceDir), path.Join(options.Path, options.StaticTargetDir)); err != nil {
+		// Follow symlinks so static files land in the output as real files.
+		if err := system.CopyFilesFollowingSymlinks(ctx, path.Join(options.Path, options.StaticSourceDir), path.Join(options.Path, options.StaticTargetDir)); err != nil {
 			return nil, err
 		}
 	}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/zeebo/xxh3"
 
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -84,8 +85,8 @@ func GenerateChecksumJSON(ctx context.Context, baseFolder string, ext Extension)
 
 		// Skip directories and hidden files
 		if info.IsDir() {
-			// Skip vendor, vendor-bin and node_modules directories
-			if info.Name() == "vendor" || info.Name() == "vendor-bin" || info.Name() == "node_modules" {
+			// Skip dependency directories and VCS / dev environment state
+			if info.Name() == "vendor" || info.Name() == "vendor-bin" || info.Name() == "node_modules" || system.IsSkippedCopyDir(info.Name()) {
 				return filepath.SkipDir
 			}
 			return nil

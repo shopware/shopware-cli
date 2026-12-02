@@ -125,3 +125,25 @@ func TestGenerateChecksumJSONIgnoresDanglingSymlinkInSkippedPath(t *testing.T) {
 	assert.Contains(t, checksums.Hashes, "src/Resources/app.js")
 	assert.NotContains(t, checksums.Hashes, "src/ignored-link")
 }
+
+func TestGenerateChecksumJSONSkipsGitMetadata(t *testing.T) {
+	extensionDir := testhelper.ExtensionDir(t, testhelper.ComposerJSON{Name: "test/test-ext", Version: "1.0.0"})
+	testhelper.WriteFile(t, filepath.Join(extensionDir, "src", "Resources", "app.js"), "content")
+	testhelper.WriteFile(t, filepath.Join(extensionDir, ".git", "HEAD"), "ref: refs/heads/main")
+
+	mockExt := &mockExtension{
+		name:       "TestExt",
+		extVersion: version.Must(version.NewVersion("1.0.0")),
+		config:     &Config{},
+	}
+
+	require.NoError(t, GenerateChecksumJSON(t.Context(), extensionDir, mockExt))
+
+	content, err := os.ReadFile(filepath.Join(extensionDir, "checksum.json"))
+	require.NoError(t, err)
+
+	var checksums ChecksumJSON
+	require.NoError(t, json.Unmarshal(content, &checksums))
+	assert.Contains(t, checksums.Hashes, "src/Resources/app.js")
+	assert.NotContains(t, checksums.Hashes, ".git/HEAD")
+}

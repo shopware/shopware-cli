@@ -365,3 +365,40 @@ func TestCopyFilesSymlinks(t *testing.T) {
 		assert.Equal(t, target, actual)
 	}
 }
+
+func TestCopyFilesFollowingSymlinks(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix symlinks")
+	}
+
+	t.Run("copies symlinked files as regular files", func(t *testing.T) {
+		t.Parallel()
+		base := t.TempDir()
+		src, dst := filepath.Join(base, "source"), filepath.Join(base, "target")
+		require.NoError(t, os.Mkdir(src, 0o755))
+		outside := filepath.Join(base, "outside.svg")
+		require.NoError(t, os.WriteFile(outside, []byte("<svg/>"), 0o640))
+		require.NoError(t, os.Symlink("../outside.svg", filepath.Join(src, "icon.svg")))
+
+		require.NoError(t, CopyFilesFollowingSymlinks(t.Context(), src, dst))
+
+		info, err := os.Lstat(filepath.Join(dst, "icon.svg"))
+		require.NoError(t, err)
+		assert.True(t, info.Mode().IsRegular())
+		assert.Equal(t, os.FileMode(0o640), info.Mode().Perm())
+		content, err := os.ReadFile(filepath.Join(dst, "icon.svg"))
+		require.NoError(t, err)
+		assert.Equal(t, "<svg/>", string(content))
+	})
+
+	t.Run("rejects symlinked directories", func(t *testing.T) {
+		t.Parallel()
+		base := t.TempDir()
+		src := filepath.Join(base, "source")
+		require.NoError(t, os.Mkdir(src, 0o755))
+		require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(src, "linked")))
+
+		assert.ErrorContains(t, CopyFilesFollowingSymlinks(t.Context(), src, filepath.Join(base, "target")), "symlinked directory")
+	})
+}

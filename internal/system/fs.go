@@ -24,7 +24,19 @@ type copyJob struct {
 	entry    fs.DirEntry
 }
 
+// CopyFiles copies the directory currentPath into targetPath. Symlinks are
+// copied as links and directories matched by IsSkippedCopyDir are left out.
 func CopyFiles(ctx context.Context, currentPath string, targetPath string) error {
+	return copyFiles(ctx, currentPath, targetPath, false)
+}
+
+// CopyFilesFollowingSymlinks works like CopyFiles, but copies the contents of
+// symlinked files instead of the links. Symlinked directories are rejected.
+func CopyFilesFollowingSymlinks(ctx context.Context, currentPath string, targetPath string) error {
+	return copyFiles(ctx, currentPath, targetPath, true)
+}
+
+func copyFiles(ctx context.Context, currentPath string, targetPath string, followSymlinks bool) error {
 	currentPath, err := prepareCopySource(currentPath)
 	if err != nil {
 		return err
@@ -45,7 +57,7 @@ func CopyFiles(ctx context.Context, currentPath string, targetPath string) error
 		return fmt.Errorf("failed to create target directory: %w", err)
 	}
 
-	return copyDirectoryTree(ctx, currentPath, targetPath)
+	return copyDirectoryTree(ctx, currentPath, targetPath, followSymlinks)
 }
 
 func prepareCopySource(currentPath string) (string, error) {
@@ -72,12 +84,12 @@ func prepareCopySource(currentPath string) (string, error) {
 	return currentPath, nil
 }
 
-func copyDirectoryTree(ctx context.Context, currentPath string, targetPath string) error {
+func copyDirectoryTree(ctx context.Context, currentPath string, targetPath string, followSymlinks bool) error {
 	jobs := make(chan copyJob, copyFileWorkers)
 	group, ctx := errgroup.WithContext(ctx)
 	for range copyFileWorkers {
 		group.Go(func() error {
-			return runCopyJobs(ctx, jobs)
+			return runCopyJobs(ctx, jobs, followSymlinks)
 		})
 	}
 
@@ -94,20 +106,43 @@ func copyDirectoryTree(ctx context.Context, currentPath string, targetPath strin
 	return walkErr
 }
 
-func runCopyJobs(ctx context.Context, jobs <-chan copyJob) error {
+func runCopyJobs(ctx context.Context, jobs <-chan copyJob, followSymlinks bool) error {
 	for job := range jobs {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		src := job.src
 		info, err := job.entry.Info()
 		if err != nil {
 			return fmt.Errorf("failed to access path %q: %w", job.src, err)
 		}
-		if err := copyFile(ctx, job.src, job.dst, info); err != nil {
+		if followSymlinks && info.Mode()&os.ModeSymlink != 0 {
+			if src, info, err = resolveSymlinkedFile(job.src); err != nil {
+				return err
+			}
+		}
+		if err := copyFile(ctx, src, job.dst, info); err != nil {
 			return fmt.Errorf("failed to copy %q to %q: %w", job.src, job.dst, err)
 		}
 	}
 	return nil
+}
+
+// resolveSymlinkedFile returns the final target of a symlink. Copying the
+// resolved path matters on macOS, where clonefile would clone the link itself.
+func resolveSymlinkedFile(path string) (string, fs.FileInfo, error) {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to resolve symlink %q: %w", path, err)
+	}
+	info, err := os.Stat(resolved)
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to access symlink target %q: %w", resolved, err)
+	}
+	if info.IsDir() {
+		return "", nil, fmt.Errorf("cannot copy symlinked directory %q", path)
+	}
+	return resolved, info, nil
 }
 
 func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, ctx context.Context) fs.WalkDirFunc {
@@ -126,7 +161,7 @@ func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, 
 		}
 
 		// Skip VCS and dev environment folders at any depth, but never the source root
-		if relPath != "." && entry.IsDir() && isSkippedCopyDir(entry.Name()) {
+		if relPath != "." && entry.IsDir() && IsSkippedCopyDir(entry.Name()) {
 			return filepath.SkipDir
 		}
 
@@ -150,7 +185,10 @@ func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, 
 	}
 }
 
-func isSkippedCopyDir(name string) bool {
+// IsSkippedCopyDir reports whether a directory holds VCS or local development
+// environment state. Such directories never belong in copies, archives or
+// checksums, and may contain sockets (e.g. the Git fsmonitor daemon).
+func IsSkippedCopyDir(name string) bool {
 	return name == ".devenv" || name == ".direnv" || name == ".git"
 }
 
