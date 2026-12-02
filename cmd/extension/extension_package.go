@@ -290,7 +290,7 @@ func copyOptions() cp.Options {
 			return cp.Skip
 		},
 		Skip: func(info os.FileInfo, _, _ string) (bool, error) {
-			return info.IsDir() && system.IsSkippedCopyDir(info.Name()), nil
+			return system.IsSkippedCopyEntry(info.Name()), nil
 		},
 	}
 }

@@ -83,10 +83,18 @@ func GenerateChecksumJSON(ctx context.Context, baseFolder string, ext Extension)
 			return err
 		}
 
+		// Skip VCS / dev environment state, whether it is a directory or a file
+		if system.IsSkippedCopyEntry(info.Name()) {
+			if info.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+
 		// Skip directories and hidden files
 		if info.IsDir() {
-			// Skip dependency directories and VCS / dev environment state
-			if info.Name() == "vendor" || info.Name() == "vendor-bin" || info.Name() == "node_modules" || system.IsSkippedCopyDir(info.Name()) {
+			// Skip dependency directories
+			if info.Name() == "vendor" || info.Name() == "vendor-bin" || info.Name() == "node_modules" {
 				return filepath.SkipDir
 			}
 			return nil

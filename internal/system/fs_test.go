@@ -130,6 +130,9 @@ func TestCopyFilesTree(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(src, name), []byte(name), 0o640))
 	}
 	require.NoError(t, os.WriteFile(filepath.Join(src, "nested/.git/keep"), []byte("nested metadata"), 0o644))
+	// Submodules and worktrees use a .git file pointing to the real Git directory
+	require.NoError(t, os.MkdirAll(filepath.Join(src, "submodule"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(src, "submodule/.git"), []byte("gitdir: ../.git/modules/submodule"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(dst, "unrelated"), []byte("keep"), 0o644))
 
 	// Copying twice exercises merging existing directories and overwriting files.
@@ -142,7 +145,7 @@ func TestCopyFilesTree(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, name, string(content))
 	}
-	for _, name := range []string{".git", ".devenv", ".direnv", "nested/.git", "nested/.devenv"} {
+	for _, name := range []string{".git", ".devenv", ".direnv", "nested/.git", "nested/.devenv", "submodule/.git"} {
 		_, err := os.Lstat(filepath.Join(dst, name))
 		assert.ErrorIs(t, err, os.ErrNotExist)
 	}
@@ -399,6 +402,9 @@ func TestCopyFilesFollowingSymlinks(t *testing.T) {
 		require.NoError(t, os.Mkdir(src, 0o755))
 		require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(src, "linked")))
 
-		assert.ErrorContains(t, CopyFilesFollowingSymlinks(t.Context(), src, filepath.Join(base, "target")), "symlinked directory")
+		dst := filepath.Join(base, "target")
+		assert.Error(t, CopyFilesFollowingSymlinks(t.Context(), src, dst))
+		_, err := os.Lstat(filepath.Join(dst, "linked"))
+		assert.ErrorIs(t, err, os.ErrNotExist)
 	})
 }

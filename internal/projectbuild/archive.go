@@ -191,7 +191,7 @@ func validateBuildSymlinks(ctx context.Context, root string) error {
 // new runtime files. Composer auth is available only in the private build tree.
 func archiveExcluded(name string, final bool) bool {
 	base := filepath.Base(name)
-	if system.IsSkippedCopyDir(base) || base == ".shopware-cli" {
+	if system.IsSkippedCopyEntry(base) || base == ".shopware-cli" {
 		return true
 	}
 	if (base == ".env" || strings.HasPrefix(base, ".env.")) && base != ".env.dist" && base != ".env.example" {

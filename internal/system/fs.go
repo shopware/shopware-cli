@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"golang.org/x/sync/errgroup"
+
+	"github.com/shopware/shopware-cli/logging"
 )
 
 // More workers increase filesystem contention, especially when copying many
@@ -25,7 +27,7 @@ type copyJob struct {
 }
 
 // CopyFiles copies the directory currentPath into targetPath. Symlinks are
-// copied as links and directories matched by IsSkippedCopyDir are left out.
+// copied as links and entries matched by IsSkippedCopyEntry are left out.
 func CopyFiles(ctx context.Context, currentPath string, targetPath string) error {
 	return copyFiles(ctx, currentPath, targetPath, false)
 }
@@ -133,11 +135,11 @@ func runCopyJobs(ctx context.Context, jobs <-chan copyJob, followSymlinks bool) 
 func resolveSymlinkedFile(path string) (string, fs.FileInfo, error) {
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return "", nil, fmt.Errorf("failed to resolve symlink %q: %w", path, err)
+		return "", nil, fmt.Errorf("cannot resolve symlink %q: %w", path, err)
 	}
 	info, err := os.Stat(resolved)
 	if err != nil {
-		return "", nil, fmt.Errorf("failed to access symlink target %q: %w", resolved, err)
+		return "", nil, fmt.Errorf("cannot access symlink target %q: %w", resolved, err)
 	}
 	if info.IsDir() {
 		return "", nil, fmt.Errorf("cannot copy symlinked directory %q", path)
@@ -160,9 +162,12 @@ func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, 
 			return fmt.Errorf("failed to get relative path for %q: %w", path, err)
 		}
 
-		// Skip VCS and dev environment folders at any depth, but never the source root
-		if relPath != "." && entry.IsDir() && IsSkippedCopyDir(entry.Name()) {
-			return filepath.SkipDir
+		// Skip VCS and dev environment state at any depth, but never the source root
+		if relPath != "." && IsSkippedCopyEntry(entry.Name()) {
+			if entry.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
 		}
 
 		// Construct target path
@@ -185,10 +190,12 @@ func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, 
 	}
 }
 
-// IsSkippedCopyDir reports whether a directory holds VCS or local development
-// environment state. Such directories never belong in copies, archives or
-// checksums, and may contain sockets (e.g. the Git fsmonitor daemon).
-func IsSkippedCopyDir(name string) bool {
+// IsSkippedCopyEntry reports whether a file or directory holds VCS or local
+// development environment state. It matches by name only, so the `.git` file
+// of submodules and worktrees is skipped as well. Such entries never belong in
+// copies, archives or checksums, and may contain sockets (e.g. the Git
+// fsmonitor daemon).
+func IsSkippedCopyEntry(name string) bool {
 	return name == ".devenv" || name == ".direnv" || name == ".git"
 }
 
@@ -259,8 +266,11 @@ func copyFile(ctx context.Context, src, dst string, info fs.FileInfo) error {
 		}
 		return err
 	}
+	// Sockets, named pipes and devices have no content to copy and are
+	// runtime state (e.g. PHP-FPM or devenv sockets), so leave them out.
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("unsupported file type: %s", describeFileType(info.Mode()))
+		logging.FromContext(ctx).Debugf("Skipping %s %s", describeFileType(info.Mode()), src)
+		return nil
 	}
 
 	// Try a copy-on-write clone first (macOS/APFS), falling back to io.Copy
@@ -283,7 +293,7 @@ func copyFile(ctx context.Context, src, dst string, info fs.FileInfo) error {
 	return copyFileFallback(ctx, src, dst, info)
 }
 
-// describeFileType names special files for errors instead of printing raw mode bits.
+// describeFileType names special files for logs instead of printing raw mode bits.
 func describeFileType(mode fs.FileMode) string {
 	switch {
 	case mode&os.ModeNamedPipe != 0:

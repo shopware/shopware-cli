@@ -130,6 +130,7 @@ func TestGenerateChecksumJSONSkipsGitMetadata(t *testing.T) {
 	extensionDir := testhelper.ExtensionDir(t, testhelper.ComposerJSON{Name: "test/test-ext", Version: "1.0.0"})
 	testhelper.WriteFile(t, filepath.Join(extensionDir, "src", "Resources", "app.js"), "content")
 	testhelper.WriteFile(t, filepath.Join(extensionDir, ".git", "HEAD"), "ref: refs/heads/main")
+	testhelper.WriteFile(t, filepath.Join(extensionDir, "submodule", ".git"), "gitdir: ../.git/modules/submodule")
 
 	mockExt := &mockExtension{
 		name:       "TestExt",
@@ -146,4 +147,5 @@ func TestGenerateChecksumJSONSkipsGitMetadata(t *testing.T) {
 	require.NoError(t, json.Unmarshal(content, &checksums))
 	assert.Contains(t, checksums.Hashes, "src/Resources/app.js")
 	assert.NotContains(t, checksums.Hashes, ".git/HEAD")
+	assert.NotContains(t, checksums.Hashes, "submodule/.git")
 }
