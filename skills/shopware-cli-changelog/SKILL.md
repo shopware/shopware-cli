@@ -1,3 +1,8 @@
+---
+name: shopware-cli-changelog
+description: Use when writing release notes for a shopware-cli release from a GitHub release link or pasted release-drafter output. Reads every PR, classifies changes into breaking, added, changed, deprecated, fixed and maintenance, asks about open details, and drafts notes from a fixed template.
+---
+
 # shopware-cli release notes
 
 **Only write what you can verify.** Every statement must come from the release,
@@ -43,14 +48,21 @@ the reference.
   adds deprecation warnings or notices.
 - **Removal date for a deprecation:** we don't announce removals by version. We
   use a date.
-  - Usually there's a separate issue labelled `deprecation` with a due date,
-    linked from the PR description. Open that issue
-    (`gh issue view <n> --repo shopware/shopware-cli`) and take the date from
-    its due date.
-  - If there's no linked issue, use the removal date written in the PR
-    description.
-  - If you find no date in either place, ask the user in the wizard. Never give
-    a removal version.
+  - Every deprecation has a sub-issue of
+    [#1859](https://github.com/shopware/shopware-cli/issues/1859), labelled
+    `deprecation` and usually linked from the PR description. Its **Target
+    date** issue field is the source of truth for the removal date, because a
+    date can be extended later. Read it the same way the deprecation reminder
+    does:
+
+    ```bash
+    gh api /repos/shopware/shopware-cli/issues/<n>/issue-field-values \
+      --jq '.[] | select(.issue_field_name == "Target date") | .value'
+    ```
+
+  - A date written in the PR description can be out of date, so never take it
+    from there. If there's no linked sub-issue or its Target date is empty, ask
+    the user in the wizard. Never give a removal version.
 - Note the affected command (e.g. `project proxy`, `extension zip`) and any
   flag, config key, port, or path that changed, along with old and new values.
 - As you go, write down every open question. For example:
@@ -174,6 +186,8 @@ user's explicit yes.
   release's description with these notes. Name the tag.
 - **If the user pasted a list of changes:** say that you can update the release
   description if they give you the release link. If they don't, stop there.
+  Take the tag from that link, not the version from step 3. If the two differ,
+  ask which release to update before editing.
 - **On a yes:** write the notes to a temporary file and run
   `gh release edit <tag> --repo shopware/shopware-cli --notes-file <file>`. Then
   confirm the update with `gh release view <tag> --repo shopware/shopware-cli`
