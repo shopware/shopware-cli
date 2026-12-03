@@ -68,11 +68,12 @@ their files; prefix a task with `GOFLAGS=-tags=deployment` to include them, e.g.
 - **Extension config** (schema in `internal/extension/config_schema.json`) -
   Exactly one of `.config/shopware-extension.yml`, `.shopware-extension.yml` or
   `.shopware-extension.yaml` is loaded
-- **Project config** (schema in `internal/shop/config_schema.json`) - Exactly
-  one of `.config/shopware-project.yml`, `.shopware-project.yml` or
-  `.shopware-project.yaml` is loaded and deep-merged with its sibling `.local`
-  override (e.g. `.config/shopware-project.local.yml`). Shop URL and Admin API
-  credentials belong under `environments`; empty `-e` defaults to
+- **Project config** (schema in `internal/shop/config_schema.json`) - An
+  explicit `--project-config` path always wins; otherwise exactly one of
+  `.config/shopware-project.yml`, `.shopware-project.yml` or
+  `.shopware-project.yaml` is loaded. The file is deep-merged with its sibling
+  `.local` override (e.g. `.config/shopware-project.local.yml`). Shop URL and
+  Admin API credentials belong under `environments`; empty `-e` defaults to
   `environments.local`
 - For both, the `.config/` file wins and is used for new projects; the
   root-level names are legacy and still supported, see
