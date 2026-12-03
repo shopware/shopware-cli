@@ -318,8 +318,8 @@ If a file is not found locally, it proxies the request to the upstream server.`,
 		}
 
 		// ListenAndServe blocks and does not observe context cancellation from
-		// signal.NotifyContext in root. Run it in a goroutine so Ctrl+C/SIGTERM
-		// can shut the server down and run deferred cleanup.
+		// signal.NotifyContext in root. Run it in a goroutine so Ctrl+C, SIGTERM
+		// or a hangup can shut the server down and run deferred cleanup.
 		errCh := make(chan error, 1)
 		go func() {
 			errCh <- server.ListenAndServe()

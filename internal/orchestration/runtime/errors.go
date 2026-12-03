@@ -8,6 +8,10 @@ import (
 // ErrUnsupported reports a capability or setting the runtime cannot provide.
 var ErrUnsupported = errors.New("unsupported runtime capability")
 
+// ErrOutputDiscarded reports that a runtime gave up forwarding the remaining
+// output after the command exited, so output may have been lost.
+var ErrOutputDiscarded = errors.New("output was discarded")
+
 // ExitError reports an unsuccessful workload exit. The executor returns it only
 // when neither the runtime nor the executor failed, so an error is either an
 // ExitError or such a failure. A consumer applies its own exit-code policy.
