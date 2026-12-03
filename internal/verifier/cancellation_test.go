@@ -17,7 +17,7 @@ import (
 func TestCanceledToolsDoNotStartWork(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	results := RunTools(ctx, ToolList[Tool]{testTool{name: "one"}, testTool{name: "two"}}, nil, ToolConfig{}, nil, func(Tool, *ToolExecution) ToolSummary {
+	results := RunTools(ctx, newTestExecutor(), ToolList[Tool]{testTool{name: "one"}, testTool{name: "two"}}, nil, ToolConfig{}, nil, func(Tool, *ToolExecution) ToolSummary {
 		t.Error("started a tool after cancellation")
 		return ToolSummary{}
 	})
@@ -55,7 +55,7 @@ func TestCanceledXMLFixPreservesFiles(t *testing.T) {
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	execution := NewToolExecution(nil)
+	execution := NewToolExecution(newTestExecutor(), nil)
 	SymfonyXMLConverter{}.Fix(ctx, ToolConfig{Extensions: []extension.Extension{ext}}, execution, false)
 	assert.FileExists(t, xmlPath)
 	assert.NoFileExists(t, filepath.Join(filepath.Dir(xmlPath), "services.yaml"))
@@ -83,7 +83,7 @@ fi`,
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- SetupTools(ctx, "cancellation-test") }()
+	go func() { done <- SetupTools(ctx, newTestExecutor(), "cancellation-test") }()
 	require.Eventually(t, func() bool {
 		_, err := os.Stat(ready)
 		return err == nil
@@ -99,7 +99,7 @@ fi`,
 	assert.NoDirExists(t, installed)
 
 	t.Setenv("CANCEL_INSTALL", "")
-	require.NoError(t, SetupTools(t.Context(), "cancellation-test"))
+	require.NoError(t, SetupTools(t.Context(), newTestExecutor(), "cancellation-test"))
 	assert.FileExists(t, filepath.Join(installed, "js", "installed"))
 	assert.Equal(t, installed, GetToolDirectory())
 }
@@ -122,7 +122,7 @@ func TestTimedOutInstallationIsNotPublished(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(t.Context())
 	defer cancel(nil)
 	done := make(chan error, 1)
-	go func() { done <- SetupTools(ctx, "timeout-test") }()
+	go func() { done <- SetupTools(ctx, newTestExecutor(), "timeout-test") }()
 	require.Eventually(t, func() bool {
 		_, err := os.Stat(ready)
 		return err == nil

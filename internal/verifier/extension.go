@@ -9,11 +9,17 @@ import (
 	"github.com/shyim/go-version"
 
 	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/orchestration/executor"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
 
-func SetupExtensionToolConfig(ctx context.Context, version string, ext extension.Extension) (*ToolConfig, error) {
-	if err := SetupTools(ctx, version); err != nil {
+func SetupExtensionToolConfig(
+	ctx context.Context,
+	runner *executor.Executor,
+	version string,
+	ext extension.Extension,
+) (*ToolConfig, error) {
+	if err := SetupTools(ctx, runner, version); err != nil {
 		return nil, err
 	}
 	return ConvertExtensionToToolConfig(ctx, ext)

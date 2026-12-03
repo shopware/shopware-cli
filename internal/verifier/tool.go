@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"slices"
 	"strings"
 
 	"github.com/shopware/shopware-cli/internal/deprecation"
 	"github.com/shopware/shopware-cli/internal/extension"
-	"github.com/shopware/shopware-cli/internal/system"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/internal/validation"
 	"github.com/shopware/shopware-cli/logging"
 )
@@ -299,18 +298,12 @@ func (tl ToolList[T]) CompleteNames(toComplete string) []string {
 	return completions
 }
 
-// CommandContext logs the command and applies system process cancellation behavior.
-func CommandContext(ctx context.Context, name string, arg ...string) *exec.Cmd {
-	logging.FromContext(ctx).Debugf("Executing command: %s %s", name, strings.Join(arg, " "))
-	return system.CommandContext(ctx, name, arg...)
-}
-
 func expectedExit(err error, codes ...int) bool {
 	if err == nil {
 		return true
 	}
-	var exitErr *exec.ExitError
-	return errors.As(err, &exitErr) && slices.Contains(codes, exitErr.ExitCode())
+	var exitErr *runtime.ExitError
+	return errors.As(err, &exitErr) && slices.Contains(codes, exitErr.Code)
 }
 
 // commandOutputOrError prefers stderr, then stdout, and falls back to the process error.

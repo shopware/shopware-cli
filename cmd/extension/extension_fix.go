@@ -8,6 +8,7 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/deprecation"
 	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/orchestration"
 	"github.com/shopware/shopware-cli/internal/validation"
 	"github.com/shopware/shopware-cli/internal/verifier"
 	"github.com/shopware/shopware-cli/logging"
@@ -41,6 +42,8 @@ does not undo changes already made.`,
 		return err
 	},
 	RunE: func(cmd *cobra.Command, args []string) error {
+		runner := orchestration.NewExecutor()
+
 		// Reporting format was validated in PreRunE.
 		reportingFormat, _ := extensionValidationFormat(cmd)
 		timeout, _ := cmd.Flags().GetString("timeout")
@@ -70,7 +73,7 @@ does not undo changes already made.`,
 		}
 
 		finishSetup := progress.Start("preparing tools and discovering extension configuration")
-		toolCfg, err := verifier.SetupExtensionToolConfig(ctx, cmd.Root().Version, ext)
+		toolCfg, err := verifier.SetupExtensionToolConfig(ctx, runner, cmd.Root().Version, ext)
 		err = verifier.QAPhaseError(ctx, verifier.QAPhaseSetupAndDiscovery, err)
 		finishSetup(err)
 		if err != nil {
@@ -80,7 +83,7 @@ does not undo changes already made.`,
 		logging.FromContext(ctx).Debugf("Running fixes for Shopware version: %s", toolCfg.MinShopwareVersion)
 
 		results := verifier.RunTools(
-			ctx, tools, statuses, *toolCfg, progress,
+			ctx, runner, tools, statuses, *toolCfg, progress,
 			func(tool verifier.FixTool, execution *verifier.ToolExecution) verifier.ToolSummary {
 				return tool.Fix(ctx, *toolCfg, execution, dryRun)
 			},
