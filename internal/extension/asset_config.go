@@ -2,8 +2,10 @@ package extension
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -12,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/cespare/xxhash/v2"
 	"github.com/shyim/go-version"
@@ -330,7 +333,7 @@ func (e *ExtensionAssetConfigEntry) collectFilesForHashing() ([]string, error) {
 	// Collect administration files
 	if e.Administration.EntryFilePath != nil {
 		adminPath := path.Join(e.BasePath, e.Administration.Path)
-		if err := e.collectFilesFromDir(adminPath, &files); err != nil {
+		if err := collectFiles(adminPath, &files, nil); err != nil {
 			return nil, fmt.Errorf("failed to collect admin files: %w", err)
 		}
 
@@ -343,7 +346,7 @@ func (e *ExtensionAssetConfigEntry) collectFilesForHashing() ([]string, error) {
 	// Collect storefront files
 	if e.Storefront.EntryFilePath != nil {
 		storefrontPath := path.Join(e.BasePath, e.Storefront.Path)
-		if err := e.collectFilesFromDir(storefrontPath, &files); err != nil {
+		if err := collectFiles(storefrontPath, &files, nil); err != nil {
 			return nil, fmt.Errorf("failed to collect storefront files: %w", err)
 		}
 
@@ -362,7 +365,7 @@ func (e *ExtensionAssetConfigEntry) collectFilesForHashing() ([]string, error) {
 	for _, cachePath := range e.AdditionalCaches {
 		for _, sourcePath := range cachePath.SourcePaths {
 			absSourcePath := path.Join(e.BasePath, sourcePath)
-			if err := e.collectFilesFromDir(absSourcePath, &files); err != nil {
+			if err := collectFiles(absSourcePath, &files, nil); err != nil {
 				return nil, fmt.Errorf("failed to collect custom cache source files from %s: %w", sourcePath, err)
 			}
 		}
@@ -374,38 +377,45 @@ func (e *ExtensionAssetConfigEntry) collectFilesForHashing() ([]string, error) {
 	return files, nil
 }
 
-// collectFilesFromDir recursively collects all JS, TS, CSS, SCSS files from a directory
-func (e *ExtensionAssetConfigEntry) collectFilesFromDir(dir string, files *[]string) error {
-	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		return nil
-	}
-
-	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-
-		// Skip node_modules directories entirely
-		if info.IsDir() && info.Name() == "node_modules" {
-			return filepath.SkipDir
-		}
-
-		if info.IsDir() {
+// collectFiles recursively collects all regular files below p, except those in
+// node_modules. Symlinks are followed and files behind them are collected under
+// their path through the link.
+func collectFiles(p string, files *[]string, ancestors []os.FileInfo) error {
+	info, err := os.Stat(p)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || errors.Is(err, syscall.ELOOP) {
 			return nil
 		}
 
-		// Only include relevant file types
-		ext := strings.ToLower(filepath.Ext(path))
-		if ext == ".js" || ext == ".ts" || ext == ".jsx" || ext == ".tsx" ||
-			ext == ".css" || ext == ".scss" || ext == ".sass" || ext == ".less" ||
-			ext == ".vue" || ext == ".json" {
-			*files = append(*files, path)
-		}
+		return err
+	}
 
+	if info.Mode().IsRegular() {
+		*files = append(*files, p)
 		return nil
-	})
+	}
 
-	return err
+	if !info.IsDir() || info.Name() == "node_modules" {
+		return nil
+	}
+
+	if slices.ContainsFunc(ancestors, func(a os.FileInfo) bool { return os.SameFile(a, info) }) {
+		return nil
+	}
+
+	entries, err := os.ReadDir(p)
+	if err != nil {
+		return err
+	}
+
+	ancestors = append(ancestors, info)
+	for _, entry := range entries {
+		if err := collectFiles(filepath.Join(p, entry.Name()), files, ancestors); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // hashSingleFile hashes a single file and returns its hash
