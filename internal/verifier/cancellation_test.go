@@ -14,6 +14,17 @@ import (
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
+// fakeTools puts shell scripts with the given names on PATH, for tests that
+// need a real process to stop.
+func fakeTools(t *testing.T, scripts map[string]string) {
+	t.Helper()
+	directory := t.TempDir()
+	for name, script := range scripts {
+		require.NoError(t, os.WriteFile(filepath.Join(directory, name), []byte("#!/bin/sh\n"+script), 0o755))
+	}
+	t.Setenv("PATH", directory)
+}
+
 func TestCanceledToolsDoNotStartWork(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

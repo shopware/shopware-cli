@@ -3,43 +3,28 @@ package verifier
 import (
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
-
-// fakeTool runs without external tool installations or network access.
-func fakeTool(t *testing.T, name, script string) {
-	t.Helper()
-	fakeTools(t, map[string]string{name: script})
-}
-
-func fakeTools(t *testing.T, scripts map[string]string) {
-	t.Helper()
-	directory := t.TempDir()
-	for name, script := range scripts {
-		require.NoError(t, os.WriteFile(filepath.Join(directory, name), []byte("#!/bin/sh\n"+script), 0o755))
-	}
-	t.Setenv("PATH", directory)
-}
 
 func TestPrettierInvocation(t *testing.T) {
 	for _, mode := range []string{"write", "dry run", "check"} {
 		t.Run(mode, func(t *testing.T) {
 			dryRun := mode != "write"
-			script := "printf 'file.js 1ms\\n'; exit 0\n"
-			if dryRun {
-				script = "printf 'file.js\\n'; exit 1\n"
-			}
-			fakeTool(t, "node", "printf '%s\\n' \"$@\" > \"$TOOL_ARGS\"\n"+script)
+			fake := useFakeRuntime(t, func(runtime.Command) fakeReply {
+				if dryRun {
+					return fakeReply{Stdout: "file.js\n", ExitCode: 1}
+				}
+				return fakeReply{Stdout: "file.js 1ms\n"}
+			})
 			root := t.TempDir()
-			argsPath := filepath.Join(t.TempDir(), "arguments")
-			t.Setenv("TOOL_ARGS", argsPath)
 			ignorePath := filepath.Join(root, ".prettierignore")
 			require.NoError(t, os.WriteFile(ignorePath, []byte("user ignore rules"), 0o644))
 			config := ToolConfig{RootDir: root, SourceDirectories: []string{root}}
@@ -50,15 +35,13 @@ func TestPrettierInvocation(t *testing.T) {
 				result = runFormatTool(t, Prettier{}, config, dryRun)
 			}
 			require.Empty(t, result.Errors)
-			arguments, err := os.ReadFile(argsPath)
-			require.NoError(t, err)
-			assert.Contains(t, string(arguments), "--ignore-path\n.gitignore\n")
-			assert.Contains(t, string(arguments), "--ignore-path\n.prettierignore\n")
+			arguments := fake.only(t, "node").Args
+			assert.Subset(t, options(arguments, "--ignore-path"), []string{".gitignore", ".prettierignore"})
 			if dryRun {
 				require.Len(t, result.Findings, 1)
 				assert.Empty(t, result.ChangedFiles)
-				assert.Contains(t, string(arguments), "--list-different\n")
-				assert.NotContains(t, string(arguments), "--write")
+				assert.Contains(t, arguments, "--list-different")
+				assert.NotContains(t, arguments, "--write")
 			} else {
 				assert.Empty(t, result.Findings)
 				assert.Equal(t, ChangeActionFormatted, result.ChangeAction)
@@ -75,17 +58,18 @@ func TestPrettierInvocation(t *testing.T) {
 }
 
 func TestPrettierCheckOutcomes(t *testing.T) {
-	fakeTool(t, "node", "printf '%s' \"$TOOL_STDOUT\"\nexit \"$TOOL_EXIT\"\n")
 	for _, scenario := range []struct {
-		name, output, code string
-		failed             bool
+		name, output string
+		code         int
+		failed       bool
 	}{
-		{name: "clean", code: "0"},
-		{name: "execution failure", output: "diagnostic", code: "2", failed: true},
+		{name: "clean"},
+		{name: "execution failure", output: "diagnostic", code: 2, failed: true},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			t.Setenv("TOOL_STDOUT", scenario.output)
-			t.Setenv("TOOL_EXIT", scenario.code)
+			useFakeRuntime(t, func(runtime.Command) fakeReply {
+				return fakeReply{Stdout: scenario.output, ExitCode: scenario.code}
+			})
 			root := t.TempDir()
 			result := runCheckTool(t, Prettier{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}})
 			assert.Equal(t, scenario.failed, len(result.Errors) > 0)
@@ -98,20 +82,20 @@ func TestPrettierCheckOutcomes(t *testing.T) {
 }
 
 func TestPHPStanInvocation(t *testing.T) {
-	fakeTool(t, "php", "printf '%s' \"$TOOL_STDOUT\"\nprintf '%s' \"$TOOL_STDERR\" >&2\nexit \"$TOOL_EXIT\"\n")
 	for _, scenario := range []struct {
-		name, stdout, stderr, code string
-		failed, skipped            bool
-		findings                   int
+		name, stdout, stderr string
+		code                 int
+		failed, skipped      bool
+		findings             int
 	}{
-		{"findings", `{"files":{"file.php":{"messages":[{"line":2,"message":"problem","identifier":"test"}]}},"errors":[]}`, "progress", "1", false, false, 1},
-		{"configuration error", `{"files":{},"errors":["invalid configuration"]}`, "", "1", true, false, 0},
-		{"no matching files", "No files found to analyse", "", "1", false, true, 0},
+		{"findings", `{"files":{"file.php":{"messages":[{"line":2,"message":"problem","identifier":"test"}]}},"errors":[]}`, "progress", 1, false, false, 1},
+		{"configuration error", `{"files":{},"errors":["invalid configuration"]}`, "", 1, true, false, 0},
+		{"no matching files", "No files found to analyse", "", 1, false, true, 0},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			t.Setenv("TOOL_STDOUT", scenario.stdout)
-			t.Setenv("TOOL_STDERR", scenario.stderr)
-			t.Setenv("TOOL_EXIT", scenario.code)
+			useFakeRuntime(t, func(runtime.Command) fakeReply {
+				return fakeReply{Stdout: scenario.stdout, Stderr: scenario.stderr, ExitCode: scenario.code}
+			})
 			root := t.TempDir()
 			require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte("{}"), 0o644))
 			installedDir := filepath.Join(root, "vendor", "composer")
@@ -129,16 +113,12 @@ func TestPHPStanInvocation(t *testing.T) {
 
 func TestPHPStanExtensionBaseline(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("BASELINE_ROOT", root)
-	fakeTools(t, map[string]string{
-		"composer": `/bin/mkdir -p vendor/composer
-printf '{"packages":[{"name":"shopware/core","version":"6.6.0.0"}]}' > vendor/composer/installed.json
-: > vendor/autoload.php
-`,
-		"php": `printf '%s\n' "$@" > "$BASELINE_ROOT/php-args"
-printf '%s' "$PWD" > "$BASELINE_ROOT/php-cwd"
-printf '{"files":{},"errors":[]}'
-`,
+	fake := useFakeRuntime(t, func(command runtime.Command) fakeReply {
+		if command.Name == "composer" {
+			fakeComposerInstall(t, command.Dir, "6.6.0.0")
+			return fakeReply{}
+		}
+		return fakeReply{Stdout: `{"files":{},"errors":[]}`}
 	})
 	require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"require":{"shopware/core":"^6.6"}}`), 0o644))
 	localVendor := filepath.Join(root, "vendor", "composer")
@@ -154,15 +134,10 @@ printf '{"files":{},"errors":[]}'
 	assert.Equal(t, "6.6.0.0", tracking.CommandTags()[tracking.TagCheckedShopwareVersion])
 	assert.Equal(t, CheckAgainstLowest, tracking.CommandTags()[tracking.TagCheckAgainst])
 	workDir := filepath.Join(root, "var/cache/shopware-cli", "composer-lowest")
-	arguments, err := os.ReadFile(filepath.Join(root, "php-args"))
-	require.NoError(t, err)
-	assert.Contains(t, string(arguments), "--autoload-file\n"+filepath.Join(workDir, "vendor/autoload.php")+"\n")
-	assert.Contains(t, string(arguments), "--configuration\n"+configFile+"\n")
-	workingDir, err := os.ReadFile(filepath.Join(root, "php-cwd"))
-	require.NoError(t, err)
-	// The working directory is passed on unchanged, also through a symlink
-	// such as /var on macOS.
-	assert.Equal(t, workDir, string(workingDir))
+	phpstan := fake.only(t, "php")
+	assert.Equal(t, []string{filepath.Join(workDir, "vendor/autoload.php")}, options(phpstan.Args, "--autoload-file"))
+	assert.Equal(t, []string{configFile}, options(phpstan.Args, "--configuration"))
+	assert.Equal(t, workDir, phpstan.Dir)
 }
 
 func TestPHPStanNextMajor(t *testing.T) {
@@ -171,20 +146,24 @@ func TestPHPStanNextMajor(t *testing.T) {
 			root := t.TempDir()
 			tools := filepath.Join(t.TempDir(), "tools with spaces")
 			isProject := scenario == "project custom config"
-			t.Setenv("TEST_ROOT", root)
-			fakeTools(t, map[string]string{
-				"composer": `case " $* " in *' --prefer-lowest '*) exit 99 ;; esac
-: > "$TEST_ROOT/composer-ran"
-/bin/mkdir -p vendor/composer
-printf '{"packages":[{"name":"shopware/core","version":"6.7.14.0"}]}' > vendor/composer/installed.json
-: > vendor/autoload.php
-`,
-				"php": `printf '%s\n' "$PWD" "$@" > "$TEST_ROOT/php-invocation"
-while [ "$1" != "--configuration" ]; do shift || exit 99; done
-printf '%s\n' "$2" "$SHOPWARE_CLI_PHPSTAN_BASE_CONFIG" "$PHP_DIR" > "$TEST_ROOT/php-config"
-/bin/cat "$2" > "$TEST_ROOT/php-includes" || exit 99
-printf '{"files":{},"errors":[]}'
-`,
+			var includes string
+			fake := useFakeRuntime(t, func(command runtime.Command) fakeReply {
+				if command.Name == "composer" {
+					if slices.Contains(command.Args, "--prefer-lowest") {
+						return fakeReply{ExitCode: 99}
+					}
+					fakeComposerInstall(t, command.Dir, "6.7.14.0")
+					return fakeReply{}
+				}
+				// The generated configuration only exists while PHPStan runs.
+				for _, config := range options(command.Args, "--configuration") {
+					content, err := os.ReadFile(config)
+					if err != nil {
+						return fakeReply{ExitCode: 99}
+					}
+					includes = string(content)
+				}
+				return fakeReply{Stdout: `{"files":{},"errors":[]}`}
 			})
 			require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{}`), 0o644))
 			if isProject {
@@ -215,33 +194,27 @@ printf '{"files":{},"errors":[]}'
 			if scenario == "missing ruleset" {
 				require.Len(t, result.Errors, 1)
 				assert.ErrorIs(t, result.Errors[0].Err, os.ErrNotExist)
-				assert.NoFileExists(t, filepath.Join(root, "php-config"))
+				assert.Empty(t, fake.started("php"))
 				return
 			}
 			require.Empty(t, result.Errors)
 			assert.Equal(t, "Shopware 6.7.14.0 (next-major)", result.Note)
 			assert.Equal(t, CheckAgainstNextMajor, tracking.CommandTags()[tracking.TagCheckAgainst])
+			phpstan := fake.only(t, "php")
 			if isProject {
-				assert.NoFileExists(t, filepath.Join(root, "composer-ran"))
-				invocation, err := os.ReadFile(filepath.Join(root, "php-invocation"))
-				require.NoError(t, err)
-				workingDir, _, _ := strings.Cut(string(invocation), "\n")
-				expectedDir, err := filepath.EvalSymlinks(root)
-				require.NoError(t, err)
-				assert.Equal(t, expectedDir, workingDir)
-				assert.Contains(t, string(invocation), "--autoload-file\n"+filepath.Join(root, "vendor", "autoload.php")+"\n")
+				assert.Empty(t, fake.started("composer"))
+				assert.Equal(t, root, phpstan.Dir)
+				assert.Equal(t, []string{filepath.Join(root, "vendor", "autoload.php")}, options(phpstan.Args, "--autoload-file"))
 			} else {
 				assert.FileExists(t, filepath.Join(root, "var/cache/shopware-cli/composer-highest/vendor/autoload.php"))
 			}
-			config, err := os.ReadFile(filepath.Join(root, "php-config"))
-			require.NoError(t, err)
-			wrapper, arguments, _ := strings.Cut(string(config), "\n")
-			assert.Equal(t, baseConfig+"\n"+filepath.Join(tools, "php")+"\n", arguments)
-			includes, err := os.ReadFile(filepath.Join(root, "php-includes"))
-			require.NoError(t, err)
-			assert.Contains(t, string(includes), "%env.SHOPWARE_CLI_PHPSTAN_BASE_CONFIG%")
-			assert.Contains(t, string(includes), "%env.PHP_DIR%/vendor/shopwarelabs/phpstan-shopware/future-compatibility.neon")
-			assert.NoFileExists(t, wrapper)
+			assert.Equal(t, baseConfig, phpstan.Env["SHOPWARE_CLI_PHPSTAN_BASE_CONFIG"])
+			assert.Equal(t, filepath.Join(tools, "php"), phpstan.Env["PHP_DIR"])
+			assert.Contains(t, includes, "%env.SHOPWARE_CLI_PHPSTAN_BASE_CONFIG%")
+			assert.Contains(t, includes, "%env.PHP_DIR%/vendor/shopwarelabs/phpstan-shopware/future-compatibility.neon")
+			wrapper := options(phpstan.Args, "--configuration")
+			require.Len(t, wrapper, 1)
+			assert.NoFileExists(t, wrapper[0])
 			original, err := os.ReadFile(baseConfig)
 			require.NoError(t, err)
 			assert.Equal(t, baseContents, string(original))
@@ -251,10 +224,11 @@ printf '{"files":{},"errors":[]}'
 
 func TestPHPStanSkipsAnalysisAfterFailedDependencyRefresh(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("BASELINE_ROOT", root)
-	fakeTools(t, map[string]string{
-		"composer": "exit 1\n",
-		"php":      `: > "$BASELINE_ROOT/php-invoked"`,
+	fake := useFakeRuntime(t, func(command runtime.Command) fakeReply {
+		if command.Name == "composer" {
+			return fakeReply{ExitCode: 1}
+		}
+		return fakeReply{}
 	})
 	require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{}`), 0o644))
 	// An existing cache must not be used when refreshing its dependencies fails.
@@ -266,37 +240,33 @@ func TestPHPStanSkipsAnalysisAfterFailedDependencyRefresh(t *testing.T) {
 
 	require.NotEmpty(t, result.Errors)
 	assert.Empty(t, result.Note)
-	assert.NoFileExists(t, filepath.Join(root, "php-invoked"))
+	assert.Empty(t, fake.started("php"))
 }
 
 func TestPHPCSFixerInvocation(t *testing.T) {
 	tools := t.TempDir()
-	binDir := filepath.Join(tools, "php", "vendor", "bin")
-	require.NoError(t, os.MkdirAll(binDir, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(binDir, "php-cs-fixer"), []byte("#!/bin/sh\ncase \" $* \" in *' --dry-run '*) actual_dry_run=true ;; *) actual_dry_run=false ;; esac\n[ \"$actual_dry_run\" = \"$TOOL_DRY_RUN\" ] || exit 99\nprintf '%s' \"$TOOL_STDOUT\"\nprintf '%s' \"$TOOL_STDERR\" >&2\nexit \"$TOOL_EXIT\"\n"), 0o755))
-	// PHP-CS-Fixer is started through php, which here hands the script to the shell.
-	fakeTool(t, "php", `exec /bin/sh "$@"`)
 	for _, scenario := range []struct {
-		name, output, stderr, code string
-		failed, dryRun             bool
-		findings                   int
+		name, output, stderr string
+		code                 int
+		failed, dryRun       bool
+		findings             int
 	}{
-		{"write", `{"files":[{"name":"src/file.php","appliedFixers":["test"]}]}`, "", "0", false, false, 0},
-		{"clean", `{"files":[]}`, "", "0", false, true, 0},
-		{"dry run", `{"files":[{"name":"file.php","appliedFixers":["test"]}]}`, "", "8", false, true, 1},
-		{"source syntax error", `{"files":[]}`, "invalid PHP", "4", false, true, 1},
-		{"malformed report", `broken`, "diagnostic", "0", true, true, 0},
+		{"write", `{"files":[{"name":"src/file.php","appliedFixers":["test"]}]}`, "", 0, false, false, 0},
+		{"clean", `{"files":[]}`, "", 0, false, true, 0},
+		{"dry run", `{"files":[{"name":"file.php","appliedFixers":["test"]}]}`, "", 8, false, true, 1},
+		{"source syntax error", `{"files":[]}`, "invalid PHP", 4, false, true, 1},
+		{"malformed report", `broken`, "diagnostic", 0, true, true, 0},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			root := t.TempDir()
 			require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte("{}"), 0o644))
-			t.Setenv("TOOL_STDOUT", scenario.output)
-			t.Setenv("TOOL_STDERR", scenario.stderr)
-			t.Setenv("TOOL_EXIT", scenario.code)
-			t.Setenv("TOOL_DRY_RUN", "true")
-			if !scenario.dryRun {
-				t.Setenv("TOOL_DRY_RUN", "false")
-			}
+			fixer := filepath.Join(tools, "php", "vendor", "bin", "php-cs-fixer")
+			useFakeRuntime(t, func(command runtime.Command) fakeReply {
+				if command.Args[0] != fixer || slices.Contains(command.Args, "--dry-run") != scenario.dryRun {
+					return fakeReply{ExitCode: 99}
+				}
+				return fakeReply{Stdout: scenario.output, Stderr: scenario.stderr, ExitCode: scenario.code}
+			})
 			config := ToolConfig{RootDir: root, ToolDirectory: tools, SourceDirectories: []string{root}}
 			result := runFormatTool(t, PHPCSFixer{}, config, scenario.dryRun)
 			assert.Equal(t, scenario.failed, len(result.Errors) > 0)
@@ -321,13 +291,12 @@ func TestPHPCSFixerInvocation(t *testing.T) {
 
 func TestPHPToolsShareLowestDependenciesWithCustomConfigs(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("TOOL_ROOT", root)
-	fakeTools(t, map[string]string{
-		"composer": "/bin/mkdir -p vendor\n: > vendor/autoload.php\n",
-		"php": `printf '%s\n' "$@" > "$TOOL_ROOT/tool-args"
-printf '%s' "$PWD" > "$TOOL_ROOT/tool-cwd"
-printf '{"files":{},"totals":{"changed_files":0,"errors":0}}'
-`,
+	fake := useFakeRuntime(t, func(command runtime.Command) fakeReply {
+		if command.Name == "composer" {
+			fakeComposerInstall(t, command.Dir, "")
+			return fakeReply{}
+		}
+		return fakeReply{Stdout: `{"files":{},"totals":{"changed_files":0,"errors":0}}`}
 	})
 	require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"autoload":{"psr-4":{"Acme\\":"src/"}}}`), 0o644))
 	for _, name := range []string{"rector.php", "phpstan.neon"} {
@@ -343,16 +312,11 @@ printf '{"files":{},"totals":{"changed_files":0,"errors":0}}'
 			} else {
 				require.Empty(t, runFixTool(t, Rector{}, cfg).Errors)
 			}
-			args, err := os.ReadFile(filepath.Join(root, "tool-args"))
-			require.NoError(t, err)
-			assert.Contains(t, string(args), "--autoload-file\n"+filepath.Join(workDir, "vendor/autoload.php")+"\n")
-			cwd, err := os.ReadFile(filepath.Join(root, "tool-cwd"))
-			require.NoError(t, err)
-			resolvedDir, err := filepath.EvalSymlinks(workDir)
-			require.NoError(t, err)
-			actualDir, err := filepath.EvalSymlinks(string(cwd))
-			require.NoError(t, err)
-			assert.Equal(t, resolvedDir, actualDir)
+			started := fake.started("php")
+			require.NotEmpty(t, started)
+			tool := started[len(started)-1]
+			assert.Equal(t, []string{filepath.Join(workDir, "vendor/autoload.php")}, options(tool.Args, "--autoload-file"))
+			assert.Equal(t, workDir, tool.Dir)
 			manifest, err := os.ReadFile(filepath.Join(workDir, "composer.json"))
 			require.NoError(t, err)
 			assert.Contains(t, string(manifest), filepath.Join(root, "src"))

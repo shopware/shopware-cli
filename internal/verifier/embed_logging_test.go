@@ -26,15 +26,17 @@ func TestSetupToolsFailureLogging(t *testing.T) {
 				t.Run(mode.name, func(t *testing.T) {
 					t.Setenv("SHOPWARE_CLI_CACHE_DIR", t.TempDir())
 					t.Setenv("SHOPWARE_CLI_TOOLS_DIR", "")
-					t.Setenv("PHP_BINARY", "")
-					scripts := map[string]string{
-						"php":      "printf 'PHP 8.2.0 (cli)'",
-						"node":     "printf 'v20.0.0'",
-						"composer": "exit 0",
-						"npm":      "exit 0",
-					}
-					scripts[failingTool] = "printf 'Dependency install diagnostic'; exit 7"
-					fakeTools(t, scripts)
+					useFakeRuntime(t, func(command runtime.Command) fakeReply {
+						switch command.Name {
+						case failingTool:
+							return fakeReply{Stdout: "Dependency install diagnostic", ExitCode: 7}
+						case "php":
+							return fakeReply{Stdout: "PHP 8.2.0 (cli)"}
+						case "node":
+							return fakeReply{Stdout: "v20.0.0"}
+						}
+						return fakeReply{}
+					})
 
 					core, logs := observer.New(zap.InfoLevel)
 					ctx := logging.WithLogger(t.Context(), zap.New(core).Sugar())
@@ -69,16 +71,21 @@ func TestSetupToolsRejectsOldRuntimes(t *testing.T) {
 			cache := t.TempDir()
 			t.Setenv("SHOPWARE_CLI_CACHE_DIR", cache)
 			t.Setenv("SHOPWARE_CLI_TOOLS_DIR", "")
-			fakeTools(t, map[string]string{
-				"php":      "printf '" + versions.php + "'",
-				"node":     "printf '" + versions.node + "'",
-				"composer": "exit 0",
-				"npm":      "exit 0",
+			fake := useFakeRuntime(t, func(command runtime.Command) fakeReply {
+				switch command.Name {
+				case "php":
+					return fakeReply{Stdout: versions.php}
+				case "node":
+					return fakeReply{Stdout: versions.node}
+				}
+				return fakeReply{}
 			})
 
 			err := SetupTools(logging.DisableLogger(t.Context()), newTestExecutor(), "old-runtime")
 
 			assert.Error(t, err)
+			assert.Empty(t, fake.started("composer"))
+			assert.Empty(t, fake.started("npm"))
 			assert.NoDirExists(t, filepath.Join(cache, "tools", "old-runtime"))
 		})
 	}
