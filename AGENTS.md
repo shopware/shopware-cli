@@ -1,8 +1,5 @@
 # AGENTS.md
 
-This file provides guidance to AI coding agents when working with code in this
-repository, referred to as the "CLI" or "Shopware CLI".
-
 Shopware CLI is a command line companion for common Shopware account, project,
 and extension workflows.
 
@@ -16,7 +13,8 @@ and extension workflows.
   - **Run tests**: `go test ./...` or `go test ./[package_path]`
 - `mise run test` runs the tests without network access (Linux and macOS only,
   use `mise run test-unit` elsewhere) and passes arguments through, e.g.
-  `mise run test -- ./internal/verifier`
+  `mise run test -- ./internal/verifier`; use `httptest` servers instead of real
+  endpoints
 - `mise run check` runs format, build, test, vet and lint like CI, but not the
   `deployment`-tagged tests, the Agent Skills validation or the smoke tests
   that CI adds
@@ -35,14 +33,9 @@ and extension workflows.
 
 ## Architecture Overview
 
-### Core Command Groups
-
-1. **`account/`** - Shopware Account management (login, companies, extensions)
-2. **`extension/`** - Extension development tools (build, validate, package)
-3. **`project/`** - Shopware project management (creation, configuration,
-   deployment)
-4. **`ai/`** - Discover and install Shopware AI integrations (skills, MCP
-   servers)
+The command groups (`account`, `ai`, `extension`, `project`) are registered in
+`cmd/root.go`; `architecture.md` summarizes the architecture and its extension
+points.
 
 ### Key Packages
 
@@ -59,31 +52,14 @@ and extension workflows.
   `docs/proxy.md`
 - **`internal/tui/`** - Shared terminal UI components, see
   `internal/tui/README.md`
-- **`internal/account-api/`** - Shopware Account API integration
-- **`internal/system/`** - System utilities (PHP/Node detection, filesystem)
-- **`internal/ai/`** - AI integrations (skills via skills.sh, MCP server
-  configuration, AI client detection)
-- **`internal/html/`** - Twig + HTML parsing and formatting
-- **`internal/ci/`** - Log sections for GitHub Actions, GitLab CI and terminals
 - **`logging/`** - zap logger carried in the context, use
   `logging.FromContext(ctx)`
-- **`internal/deployment/`** - Defines backend capabilities and initialization
-  inputs
-  - **`internal/deployment/backend/`** - Selects an implementation from project
-    configuration
-  - **`internal/deployment/ssh/`** - Owns SSH transport, release layout, and
-    multi-host coordination
+- **`internal/deployment/`** - Deployment backends, see `docs/deployment.md`
 
 The experimental `project deploy` commands require the `deployment` build tag
 (for now), see `docs/deployment.md`. Without the tag, build, vet and lint skip
 their files; prefix a task with `GOFLAGS=-tags=deployment` to include them, e.g.
 `GOFLAGS=-tags=deployment mise run lint`.
-
-### Shopware Extension System
-
-The CLI detects three extension types in `internal/extension/root.go`: apps
-(`manifest.xml`), platform plugins and bundles (both by the type in
-`composer.json`). Each type has specific build, validation, and packaging rules.
 
 ### Configuration Files
 
@@ -101,18 +77,16 @@ The CLI detects three extension types in `internal/extension/root.go`: apps
 - For both, the `.config/` file wins and is used for new projects; the
   root-level names are legacy and still supported, see
   `docs/adr/2026-08-18-project-config.md`
+- Both schemas are generated from the config structs and embedded; after
+  changing `internal/extension/config.go` or `internal/shop/config.go`,
+  regenerate them with `go run ./scripts/schema.go`
 
 ## Development Patterns
 
 ### Command Structure
 
-Commands follow Cobra CLI patterns with:
-
-- Main command in `cmd/[group]/[group].go`
-- Subcommands in `cmd/[group]/[group]_[subcommand].go`, added to their parent
-  from an `init` function
-- Only `account` wires its dependencies through a `ServiceContainer`; the other
-  groups create what they need directly
+Subcommands live in `cmd/[group]/[group]_[subcommand].go` and are added to
+their parent from an `init` function.
 
 ### Testing Strategy
 
@@ -132,8 +106,7 @@ Commands follow Cobra CLI patterns with:
   or existing features.
 - Follow `docs/adr/2026-11-09-deprecation-policy.md` when renaming or removing
   commands, flags or config keys.
-- Read the ADRs in `docs/adr/` that cover the area you change; `architecture.md`
-  summarizes the current architecture and its direction.
+- Read the ADRs in `docs/adr/` that cover the area you change.
 - Use Conventional Commit titles such as `fix(project): …`; `CONTRIBUTING.md`
   defines the `deprecate:` and `remove:` prefixes. PR descriptions follow
   `.github/pull_request_template.md`, including before and after output for CLI
