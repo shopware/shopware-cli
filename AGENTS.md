@@ -13,16 +13,24 @@ and extension workflows.
 - Prefer using `mise run [task]` if installed, otherwise:
   - **Build the CLI**: `go build -o ./bin/shopware-cli .`
   - **Run directly**: `go run main.go [command]`
-  - **Run tests**: `go test ./...`
-  - **Run specific test**: `go test ./[package_path]`
-  - **Verbose test output**: `go test -v ./...`
+  - **Run tests**: `go test ./...` or `go test ./[package_path]`
+- `mise run test` runs the tests without network access (Linux and macOS only,
+  use `mise run test-unit` elsewhere) and passes arguments through, e.g.
+  `mise run test -- ./internal/verifier`
+- `mise run check` runs format, build, test, vet and lint like CI, but not the
+  `deployment`-tagged tests, the Agent Skills validation or the smoke tests
+  that CI adds
 
 ### Code Quality
 
-- **Prefer Go 1.24 packages** like slices package
+- **Use the modern standard library** like the `slices` and `maps` packages;
+  the Go version is set in `go.mod`
 - **Check Go modules**: `go mod tidy`
-- **Format code**: `go fmt ./...`
-- **Run static analysis**: `go vet ./...`
+- **Format Go and Markdown**: `mise run format` (Go uses `golangci-lint fmt`,
+  which CI checks; plain `go fmt` is not enough)
+- **Lint**: `mise run lint` (golangci-lint including `go vet`, Markdown and the
+  ast-grep project conventions), apply convention fixes with
+  `mise run fix-conventions`
 - **Introduce constants for values / strings used repeatedly**
 
 ## Architecture Overview
@@ -30,63 +38,69 @@ and extension workflows.
 ### Core Command Groups
 
 1. **`account/`** - Shopware Account management (login, companies, extensions)
-2. **`extension/`** - Extension development tools (build, validate, AI
-   assistance)
+2. **`extension/`** - Extension development tools (build, validate, package)
 3. **`project/`** - Shopware project management (creation, configuration,
    deployment)
+4. **`ai/`** - Discover and install Shopware AI integrations (skills, MCP
+   servers)
 
-### Key Internal Packages
+### Key Packages
 
-- **`internal/verifier/`** - Code quality tools (PHPStan, ESLint, Twig linting)
+- **`internal/extension/`** - Extension detection, config and asset building
+- **`internal/shop/`** - Project config, Admin API client, project scaffolding
+  and upgrade
+- **`internal/verifier/`** - Code quality tools (PHPStan, ESLint, Twig linting),
+  see `docs/adr/2026-10-22-unified-tool-results.md`
+- **`internal/executor/`** - Runs console, Composer, PHP and npm commands in the
+  project's environment (local, Docker or SSH)
+- **`internal/docker/`** - Generates the Docker Compose setup for local project
+  environments
+- **`internal/proxy/`** - Local proxy to run many shops at once, see
+  `docs/proxy.md`
+- **`internal/tui/`** - Shared terminal UI components, see
+  `internal/tui/README.md`
 - **`internal/account-api/`** - Shopware Account API integration
 - **`internal/system/`** - System utilities (PHP/Node detection, filesystem)
-- **`internal/packagist/`** - Composer/Packagist integration
-- **`internal/llm/`** - AI integration (OpenAI, Gemini, OpenRouter)
+- **`internal/ai/`** - AI integrations (skills via skills.sh, MCP server
+  configuration, AI client detection)
 - **`internal/html/`** - Twig + HTML parsing and formatting
-- **`internal/git/`** - Git operations
-- **`internal/ci/`** - CI/CD configuration generation
+- **`internal/ci/`** - Log sections for GitHub Actions, GitLab CI and terminals
+- **`logging/`** - zap logger carried in the context, use
+  `logging.FromContext(ctx)`
 - **`internal/deployment/`** - Defines backend capabilities and initialization
   inputs
-  - **`internal/deployment/backend/`** Selects an implementation from project
-  configuration
-  - **`internal/deployment/ssh/`** owns SSH transport, release layout,
-  and multi-host coordination.
+  - **`internal/deployment/backend/`** - Selects an implementation from project
+    configuration
+  - **`internal/deployment/ssh/`** - Owns SSH transport, release layout, and
+    multi-host coordination
 
 The experimental `project deploy` commands require the `deployment` build tag
-(for now).
+(for now), see `docs/deployment.md`. Without the tag, build, vet and lint skip
+their files; prefix a task with `GOFLAGS=-tags=deployment` to include them, e.g.
+`GOFLAGS=-tags=deployment mise run lint`.
 
 ### Shopware Extension System
 
-The CLI supports three Shopware extension types:
-
-- **Platform Plugins**: Standard Shopware 6 plugins with `composer.json`
-- **Shopware Apps**: App system extensions with `manifest.xml`
-- **Shopware Bundles**: Custom bundle implementations
-
-Extension detection is automatic based on file presence. Each type has specific
-build, validation, and packaging rules.
+The CLI detects three extension types in `internal/extension/root.go`: apps
+(`manifest.xml`), platform plugins and bundles (both by the type in
+`composer.json`). Each type has specific build, validation, and packaging rules.
 
 ### Configuration Files
 
-- **`<user config dir>/shopware-cli/config.yaml`** - Optional user preferences
-  (`telemetry`, `no_update_hint`), loaded by `internal/userconfig`; path can be
-  overridden with `SHOPWARE_CLI_CONFIG`. Never written by the CLI
-- **`.config/shopware-extension.yml` / `.shopware-extension.yml` /
-  `.shopware-extension.yaml`** - Extension-specific settings (schema:
-  `internal/extension/config_schema.json`, embedded and exposed via
-  `shopware-cli extension config-schema`). Only one file is loaded and the first
-  is preferred / used for new projects, the others are legacy and still
-  supported
-- **`.config/shopware-project.yml` / `.shopware-project.yaml` /
-  `.shopware-project.yml`** - Project-specific settings (schema:
-  `internal/shop/config_schema.json`, embedded and exposed via
-  `shopware-cli project config-schema`). Shop URL and Admin API credentials
-  belong under `environments`; empty `-e` defaults to `environments.local`. An
-  environment's `type` is `local`, `docker`, or `ssh`; `ssh` targets point at a
-  remote host via `ssh.host`/`ssh.user`/`ssh.directory` and run commands through
-  a multiplexed SSH connection (database connections are tunneled
-  automatically). Only one file is loaded and the first is preferred / used for
-  new projects, the others are legacy and still supported
+- **User config** (`internal/userconfig`) - Optional preferences, loaded
+  independently of the files below and never written by the CLI
+- **Extension config** (schema in `internal/extension/config_schema.json`) -
+  Exactly one of `.config/shopware-extension.yml`, `.shopware-extension.yml` or
+  `.shopware-extension.yaml` is loaded
+- **Project config** (schema in `internal/shop/config_schema.json`) - Exactly
+  one of `.config/shopware-project.yml`, `.shopware-project.yml` or
+  `.shopware-project.yaml` is loaded and deep-merged with its sibling `.local`
+  override (e.g. `.config/shopware-project.local.yml`). Shop URL and Admin API
+  credentials belong under `environments`; empty `-e` defaults to
+  `environments.local`
+- For both, the `.config/` file wins and is used for new projects; the
+  root-level names are legacy and still supported, see
+  `docs/adr/2026-08-18-project-config.md`
 
 ## Development Patterns
 
@@ -95,38 +109,46 @@ build, validation, and packaging rules.
 Commands follow Cobra CLI patterns with:
 
 - Main command in `cmd/[group]/[group].go`
-- Subcommands in `cmd/[group]/[group]_[subcommand].go`
-- Service containers for dependency injection
+- Subcommands in `cmd/[group]/[group]_[subcommand].go`, added to their parent
+  from an `init` function
+- Only `account` wires its dependencies through a `ServiceContainer`; the other
+  groups create what they need directly
 
 ### Testing Strategy
 
-- Unit tests alongside source files (`*_test.go`)
-- Use testify assert for test assertions (`github.com/stretchr/testify/assert`)
-- Test data in `testdata/` directories
-- Integration tests use real extension samples in `testdata/`
+- Unit tests alongside source files (`*_test.go`); what to test is covered by
+  the "Tests" section of `docs/COMMAND_CONVENTIONS.md`
+- Use testify for test assertions: `require` for preconditions that must hold
+  for the test to continue, `assert` for the actual checks
+- Build plugin, app and project fixtures with `internal/testhelper`; static
+  test data belongs in `testdata/` directories
 - Prefer assert.ElementsMatch on lists to ignore ordering issues
-- Use t.Setenv for environment variables
-- Use t.Context() for Context creation in tests
-
-### Error Handling
-
-- Use structured logging via `go.uber.org/zap`
-- Context-based logging: `logging.FromContext(ctx)`
-- Graceful error reporting to users
 
 ### Conventions
 
-- Follow `docs/COMMAND_CONVENTIONS.md` for every command, flag and message.
+- Follow `docs/COMMAND_CONVENTIONS.md` for every command, flag, error and log
+  message.
 - Follow `docs/TELEMETRY.md` for implementing telemetry around newly implemented
   or existing features.
+- Follow `docs/adr/2026-11-09-deprecation-policy.md` when renaming or removing
+  commands, flags or config keys.
+- Read the ADRs in `docs/adr/` that cover the area you change; `architecture.md`
+  summarizes the current architecture and its direction.
+- Use Conventional Commit titles such as `fix(project): …`; `CONTRIBUTING.md`
+  defines the `deprecate:` and `remove:` prefixes. PR descriptions follow
+  `.github/pull_request_template.md`, including before and after output for CLI
+  or TUI changes.
 
 ### Documentation
 
-- Developer docs for contributors to the CLI belong into this repos `./docs`
+- Developer docs for contributors to the CLI belong in this repo's `./docs`
   directory, either as an ADR (following `./docs/adr/YYYY-MM-DD-template.md`) or
   a dedicated Markdown file. Only important things should be documented here and
   not every small change. Ask if unsure.
-- User docs for end-users of the CLI belong into a separate repository, found
+- Agent Skills for CLI users live in `skills/` (see `docs/AGENT_SKILLS.md`).
+  Review them for user-facing CLI changes and update them in the same PR when
+  required.
+- User docs for end-users of the CLI belong in a separate repository, found
   under <https://github.com/shopware/docs>
   - Suggest to update the docs based on the changes you made, when they are user
     facing
