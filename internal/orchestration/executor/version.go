@@ -46,7 +46,7 @@ func probeVersion(ctx context.Context, cmd *Command, tool string, pattern *regex
 
 	matches := pattern.FindStringSubmatch(stdout)
 	if matches == nil {
-		return nil, fmt.Errorf("cannot parse installed %s version: unexpected output %q", tool, stdout)
+		return nil, fmt.Errorf("cannot parse installed %s version: unexpected output %q", tool, outputTail(stdout))
 	}
 
 	installed, err := version.NewVersion(matches[1])

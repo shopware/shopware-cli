@@ -72,16 +72,28 @@ func TestVersionReportsProbeFailures(t *testing.T) {
 
 func TestVersionReportsOnlyTheEndOfLongProbeOutput(t *testing.T) {
 	warnings := strings.Repeat("PHP Warning:  Module \"redis\" is already loaded in Unknown on line 0\n", 1000)
-	target := runtimeFunc(func(_ context.Context, _ runtime.Command, options runtime.Options) (runtime.Process, error) {
-		_, _ = io.WriteString(options.Stderr, warnings+"PHP Fatal error:  broken installation")
 
-		return completedProcess{result: runtime.Result{ExitCode: 255}}, nil
-	})
+	for name, write := range map[string]func(runtime.Options) int{
+		"failed command": func(options runtime.Options) int {
+			_, _ = io.WriteString(options.Stderr, warnings+"PHP Fatal error:  broken installation")
+			return 255
+		},
+		"output without a version": func(options runtime.Options) int {
+			_, _ = io.WriteString(options.Stdout, warnings+"broken installation")
+			return 0
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			target := runtimeFunc(func(_ context.Context, _ runtime.Command, options runtime.Options) (runtime.Process, error) {
+				return completedProcess{result: runtime.Result{ExitCode: write(options)}}, nil
+			})
 
-	_, err := executor.New(target).PHP().Version(t.Context())
+			_, err := executor.New(target).PHP().Version(t.Context())
 
-	require.ErrorContains(t, err, "broken installation")
-	assert.Less(t, len(err.Error()), 1024, "a broken installation must not flood reports with its output")
+			require.ErrorContains(t, err, "broken installation")
+			assert.Less(t, len(err.Error()), 1024, "a broken installation must not flood reports with its output")
+		})
+	}
 }
 
 // blockingProcess runs until its context ends, like a hanging version command.
