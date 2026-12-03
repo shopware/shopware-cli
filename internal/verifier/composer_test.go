@@ -9,12 +9,15 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
@@ -201,11 +204,10 @@ func TestPrepareComposerAutoloadRequiresProjectVendor(t *testing.T) {
 }
 
 func TestPrepareComposerAutoloadUpdatesCacheOnEveryRun(t *testing.T) {
-	// A fake composer records its arguments and creates the autoload file in
-	// the directory it runs in.
-	t.Setenv("COMPOSER_POLICY_ADVISORIES_BLOCK", "1")
-	runsLog := filepath.Join(t.TempDir(), "runs.log")
-	fakeTool(t, "composer", "echo \"$* advisories=$COMPOSER_POLICY_ADVISORIES_BLOCK\" >> '"+runsLog+"'\n/bin/mkdir -p vendor\n: > vendor/autoload.php\n")
+	fake := useFakeRuntime(t, func(command runtime.Command) fakeReply {
+		fakeComposerInstall(t, command.Dir, "")
+		return fakeReply{}
+	})
 
 	rootDir := t.TempDir()
 	composerJSON := []byte(`{"name": "acme/plugin", "require": {"shopware/core": "~6.6.0"}}`)
@@ -235,16 +237,15 @@ func TestPrepareComposerAutoloadUpdatesCacheOnEveryRun(t *testing.T) {
 		assert.Equal(t, dependencies, cached)
 	}
 
-	runs, err := os.ReadFile(runsLog)
-	require.NoError(t, err)
-	lines := strings.Split(strings.TrimSpace(string(runs)), "\n")
-	require.Len(t, lines, len(modes))
+	runs := fake.started("composer")
+	require.Len(t, runs, len(modes))
 	for i, mode := range modes {
-		assert.Equal(t, mode == CheckAgainstLowest, strings.Contains(lines[i], "--prefer-lowest"))
+		assert.Equal(t, mode == CheckAgainstLowest, slices.Contains(runs[i].Args, "--prefer-lowest"))
+		// Only the lowest versions turn off the advisory block.
 		if mode == CheckAgainstLowest {
-			assert.Contains(t, lines[i], "advisories=0")
+			assert.Equal(t, "0", runs[i].Env["COMPOSER_POLICY_ADVISORIES_BLOCK"])
 		} else {
-			assert.Contains(t, lines[i], "advisories=1")
+			assert.NotContains(t, runs[i].Env, "COMPOSER_POLICY_ADVISORIES_BLOCK")
 		}
 	}
 	for name, expected := range map[string]string{
@@ -260,8 +261,17 @@ func TestPrepareComposerAutoloadUpdatesCacheOnEveryRun(t *testing.T) {
 
 func TestPrepareComposerAutoloadRunsComposerOneAtATime(t *testing.T) {
 	// A fake composer fails when another one is still running.
-	running := filepath.Join(t.TempDir(), "running")
-	fakeTool(t, "composer", "if [ -e '"+running+"' ]; then exit 1; fi\n: > '"+running+"'\n/bin/sleep 0.3\n/bin/rm '"+running+"'\n/bin/mkdir -p vendor\n: > vendor/autoload.php\n")
+	var running atomic.Bool
+	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+		if !running.CompareAndSwap(false, true) {
+			return fakeReply{ExitCode: 1}
+		}
+		defer running.Store(false)
+
+		time.Sleep(100 * time.Millisecond)
+		fakeComposerInstall(t, command.Dir, "")
+		return fakeReply{}
+	})
 
 	rootDir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "composer.json"), []byte(`{"require": {"shopware/core": "*"}}`), 0o644))

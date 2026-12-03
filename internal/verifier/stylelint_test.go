@@ -2,14 +2,17 @@ package verifier
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
@@ -42,33 +45,28 @@ func TestHasSCSSFiles(t *testing.T) {
 }
 
 func TestStylelintReportsFindingsAndFailures(t *testing.T) {
-	fakeTool(t, "node", `printf '%s' "$TOOL_STDOUT"
-printf '%s' "$TOOL_STDERR" >&2
-exit "$TOOL_EXIT"`)
-
 	const remainingError = `[{"source":"file.scss","warnings":[{"line":2,"rule":"block-no-empty","severity":"error","text":"Unexpected empty block"}],"autofixed":true}]`
 	for _, scenario := range []struct {
-		name, stdout, stderr, code string
-		changed                    int
-		failed                     bool
-		findings                   []validation.CheckResult
+		name, stdout, stderr string
+		code                 int
+		changed              int
+		failed               bool
+		findings             []validation.CheckResult
 	}{
 		{
 			name:    "clean",
 			stdout:  `[{"source":"file.scss","warnings":[]}]`,
-			code:    "0",
 			changed: 0,
 		},
 		{
 			name:    "fixed",
 			stderr:  `[{"source":"file.scss","warnings":[],"autofixed":true}]`,
-			code:    "0",
 			changed: 1,
 		},
 		{
 			name:    "remaining error on stderr",
 			stderr:  remainingError,
-			code:    "2",
+			code:    2,
 			changed: 1,
 			findings: []validation.CheckResult{{
 				Path:       "storefront/file.scss",
@@ -82,7 +80,7 @@ exit "$TOOL_EXIT"`)
 			name:    "remaining error on stdout",
 			stdout:  remainingError,
 			stderr:  "tool warning",
-			code:    "2",
+			code:    2,
 			changed: 1,
 			findings: []validation.CheckResult{{
 				Path:       "storefront/file.scss",
@@ -96,7 +94,7 @@ exit "$TOOL_EXIT"`)
 			name:    "whitespace stdout",
 			stdout:  " \n",
 			stderr:  remainingError,
-			code:    "2",
+			code:    2,
 			changed: 1,
 			findings: []validation.CheckResult{{
 				Path:       "storefront/file.scss",
@@ -109,7 +107,6 @@ exit "$TOOL_EXIT"`)
 		{
 			name:    "remaining warning",
 			stderr:  `[{"source":"file.scss","warnings":[{"line":1,"rule":"block-no-empty","severity":"warning","text":"Unexpected empty block"}]}]`,
-			code:    "0",
 			changed: 0,
 			findings: []validation.CheckResult{{
 				Path:       "storefront/file.scss",
@@ -122,7 +119,6 @@ exit "$TOOL_EXIT"`)
 		{
 			name:    "deprecation warning",
 			stderr:  `[{"source":"file.scss","warnings":[],"deprecations":[{"text":"Deprecated rule option","reference":"https://stylelint.io/"}]}]`,
-			code:    "0",
 			changed: 0,
 			findings: []validation.CheckResult{{
 				Path:       "storefront/file.scss",
@@ -135,7 +131,7 @@ exit "$TOOL_EXIT"`)
 		{
 			name:    "syntax error",
 			stderr:  `[{"source":"file.scss","warnings":[{"line":3,"rule":"CssSyntaxError","severity":"error","text":"Unclosed block"}]}]`,
-			code:    "2",
+			code:    2,
 			changed: 0,
 			findings: []validation.CheckResult{{
 				Path:       "storefront/file.scss",
@@ -148,7 +144,7 @@ exit "$TOOL_EXIT"`)
 		{
 			name:    "parse error",
 			stderr:  `[{"source":"file.scss","warnings":[],"parseErrors":[{"line":3,"text":"Cannot parse source"}]}]`,
-			code:    "2",
+			code:    2,
 			changed: 0,
 			findings: []validation.CheckResult{{
 				Path:       "storefront/file.scss",
@@ -161,72 +157,65 @@ exit "$TOOL_EXIT"`)
 		{
 			name:   "invalid options",
 			stderr: `[{"source":"file.scss","warnings":[],"invalidOptionWarnings":[{"text":"Invalid option"}]}]`,
-			code:   "2",
+			code:   2,
 			failed: true,
 		},
 		{
 			name:   "empty failure",
 			stderr: "[]",
-			code:   "2",
+			code:   2,
 			failed: true,
 		},
 		{
 			name:   "invalid report",
 			stderr: "not json",
-			code:   "0",
 			failed: true,
 		},
 		{
 			name:   "missing report",
-			code:   "0",
 			failed: true,
 		},
 		{
 			name:   "null report",
 			stderr: "null",
-			code:   "0",
 			failed: true,
 		},
 		{
 			name:   "empty file result",
 			stderr: "[{}]",
-			code:   "0",
 			failed: true,
 		},
 		{
 			name:   "null file result",
 			stderr: "[null]",
-			code:   "0",
 			failed: true,
 		},
 		{
 			name:   "missing warnings",
 			stderr: `[{"source":"file.scss"}]`,
-			code:   "0",
 			failed: true,
 		},
 		{
 			name:   "missing source",
 			stderr: `[{"warnings":[]}]`,
-			code:   "0",
 			failed: true,
 		},
 		{
 			name:   "fatal error",
 			stderr: "fatal tool error",
-			code:   "1",
+			code:   1,
 			failed: true,
 		},
 		{
 			name:   "invalid usage",
 			stderr: "invalid CLI usage",
-			code:   "64",
+			code:   64,
 			failed: true,
 		},
 		{
 			name:   "invalid configuration",
 			stderr: "invalid configuration",
-			code:   "78",
+			code:   78,
 			failed: true,
 		},
 	} {
@@ -236,7 +225,6 @@ exit "$TOOL_EXIT"`)
 				mode = "fix"
 			}
 			t.Run(mode+"/"+scenario.name, func(t *testing.T) {
-				t.Setenv("TOOL_EXIT", scenario.code)
 				root := t.TempDir()
 				directory := filepath.Join(root, "storefront")
 				require.NoError(t, os.Mkdir(directory, 0o755))
@@ -245,8 +233,9 @@ exit "$TOOL_EXIT"`)
 				require.NoError(t, err)
 				stdout := strings.ReplaceAll(scenario.stdout, `"file.scss"`, string(filePath))
 				stderr := strings.ReplaceAll(scenario.stderr, `"file.scss"`, string(filePath))
-				t.Setenv("TOOL_STDOUT", stdout)
-				t.Setenv("TOOL_STDERR", stderr)
+				useFakeRuntime(t, func(runtime.Command) fakeReply {
+					return fakeReply{Stdout: stdout, Stderr: stderr, ExitCode: scenario.code}
+				})
 				config := ToolConfig{RootDir: root, StorefrontDirectories: []string{directory}}
 				var result validation.ToolReport
 				changed := 0
@@ -274,11 +263,15 @@ exit "$TOOL_EXIT"`)
 }
 
 func TestStylelintCheckReportsProblemsWithoutFixing(t *testing.T) {
-	fakeTool(t, "node", `for arg in "$@"; do
-    if [ "$arg" = "--fix" ]; then exit 1; fi
-done
-printf '[{"source":"%s/file.scss","warnings":[{"line":2,"rule":"block-no-empty","severity":"error","text":"Unexpected empty block"}]}]' "$PWD" >&2
-exit 2`)
+	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+		if slices.Contains(command.Args, "--fix") {
+			return fakeReply{ExitCode: 1}
+		}
+		return fakeReply{
+			Stderr:   fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[{"line":2,"rule":"block-no-empty","severity":"error","text":"Unexpected empty block"}]}]`, command.Dir),
+			ExitCode: 2,
+		}
+	})
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "file.scss"), nil, 0o644))
 	result := runCheckTool(t, StyleLint{}, ToolConfig{RootDir: root, StorefrontDirectories: []string{root}})
@@ -291,11 +284,15 @@ exit 2`)
 }
 
 func TestStylelintFixDryRunReportsFindingsWithoutWriting(t *testing.T) {
-	fakeTool(t, "node", `for arg in "$@"; do
-    if [ "$arg" = "--fix" ]; then exit 1; fi
-done
-printf '[{"source":"%s/file.scss","warnings":[{"line":1,"rule":"color-named","severity":"error","text":"Unexpected named color"},{"line":2,"rule":"no-unknown-animations","severity":"error","text":"Unexpected animation"}]}]' "$PWD" >&2
-exit 2`)
+	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+		if slices.Contains(command.Args, "--fix") {
+			return fakeReply{ExitCode: 1}
+		}
+		return fakeReply{
+			Stderr:   fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[{"line":1,"rule":"color-named","severity":"error","text":"Unexpected named color"},{"line":2,"rule":"no-unknown-animations","severity":"error","text":"Unexpected animation"}]}]`, command.Dir),
+			ExitCode: 2,
+		}
+	})
 	root := t.TempDir()
 	file := filepath.Join(root, "file.scss")
 	require.NoError(t, os.WriteFile(file, []byte("a { color: red; }\n"), 0o600))
@@ -317,23 +314,23 @@ exit 2`)
 
 func TestStylelintFixDryRunCleanAndFatalResults(t *testing.T) {
 	for _, scenario := range []struct {
-		name, output, code string
-		failed             bool
+		name, output string
+		code         int
+		failed       bool
 	}{
-		{name: "clean", output: `[{"source":"%s/file.scss","warnings":[]}]`, code: "0"},
-		{name: "fatal", output: "invalid report", code: "0", failed: true},
+		{name: "clean", output: `[{"source":"%s/file.scss","warnings":[]}]`},
+		{name: "fatal", output: "invalid report", failed: true},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			fakeTool(t, "node", `for arg in "$@"; do
-    if [ "$arg" = "--fix" ]; then exit 1; fi
-done
-printf '%s' "$TOOL_STDOUT" >&2
-exit "$TOOL_EXIT"`)
 			root := t.TempDir()
 			file := filepath.Join(root, "file.scss")
 			require.NoError(t, os.WriteFile(file, []byte("unchanged\n"), 0o600))
-			t.Setenv("TOOL_STDOUT", strings.ReplaceAll(scenario.output, "%s", root))
-			t.Setenv("TOOL_EXIT", scenario.code)
+			useFakeRuntime(t, func(command runtime.Command) fakeReply {
+				if slices.Contains(command.Args, "--fix") {
+					return fakeReply{ExitCode: 1}
+				}
+				return fakeReply{Stderr: strings.ReplaceAll(scenario.output, "%s", root), ExitCode: scenario.code}
+			})
 			result := runFixToolWithDryRun(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}}, true)
 			assert.Equal(t, scenario.failed, len(result.Errors) > 0)
 			assert.Empty(t, result.Findings)
@@ -352,8 +349,13 @@ exit "$TOOL_EXIT"`)
 	}
 }
 
+// stylelintChangedFile reports one fixed file in the working directory.
+func stylelintChangedFile(command runtime.Command) fakeReply {
+	return fakeReply{Stdout: fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[],"autofixed":true}]`, command.Dir)}
+}
+
 func TestStylelintFixCountsOverlappingDirectoriesOnce(t *testing.T) {
-	fakeTool(t, "node", `printf '[{"source":"%s/file.scss","warnings":[],"autofixed":true}]' "$PWD"`)
+	useFakeRuntime(t, stylelintChangedFile)
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "file.scss"), nil, 0o644))
 	result := runFixTool(t, StyleLint{}, ToolConfig{RootDir: root, StorefrontDirectories: []string{root, root}})
@@ -363,11 +365,15 @@ func TestStylelintFixCountsOverlappingDirectoriesOnce(t *testing.T) {
 }
 
 func TestStylelintFixRetainsPartialFindings(t *testing.T) {
-	fakeTool(t, "node", `case "$PWD" in
-*/bad) printf 'broken'; printf 'diagnostic' >&2; exit 78 ;;
-*) printf '[{"source":"%s/file.scss","warnings":[{"rule":"block-no-empty","severity":"error","text":"Unexpected empty block","line":2}],"autofixed":true}]' "$PWD" >&2; exit 2 ;;
-esac
-`)
+	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+		if filepath.Base(command.Dir) == "bad" {
+			return fakeReply{Stdout: "broken", Stderr: "diagnostic", ExitCode: 78}
+		}
+		return fakeReply{
+			Stderr:   fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[{"rule":"block-no-empty","severity":"error","text":"Unexpected empty block","line":2}],"autofixed":true}]`, command.Dir),
+			ExitCode: 2,
+		}
+	})
 	root := t.TempDir()
 	good, bad := filepath.Join(root, "good"), filepath.Join(root, "bad")
 	for _, directory := range []string{good, bad} {
@@ -392,8 +398,9 @@ func TestStylelintRejectsMalformedDiagnostics(t *testing.T) {
 		`null`, `{}`, `{"severity":"bogus","text":"problem"}`, `{"severity":"error","text":" "}`,
 	} {
 		t.Run(diagnostic, func(t *testing.T) {
-			fakeTool(t, "node", `printf '[{"source":"%s/file.scss","warnings":[%s]}]' "$PWD" "$DIAGNOSTIC"`)
-			t.Setenv("DIAGNOSTIC", diagnostic)
+			useFakeRuntime(t, func(command runtime.Command) fakeReply {
+				return fakeReply{Stdout: fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[%s]}]`, command.Dir, diagnostic)}
+			})
 			root := t.TempDir()
 			require.NoError(t, os.WriteFile(filepath.Join(root, "file.scss"), nil, 0o644))
 			result := runFixTool(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
@@ -405,7 +412,9 @@ func TestStylelintRejectsMalformedDiagnostics(t *testing.T) {
 }
 
 func TestStylelintMalformedReportExplainsNonzeroExit(t *testing.T) {
-	fakeTool(t, "node", `printf '[{}]'; exit 2`)
+	useFakeRuntime(t, func(runtime.Command) fakeReply {
+		return fakeReply{Stdout: "[{}]", ExitCode: 2}
+	})
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "file.scss"), nil, 0o644))
 	result := runFixTool(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
@@ -415,7 +424,9 @@ func TestStylelintMalformedReportExplainsNonzeroExit(t *testing.T) {
 }
 
 func TestStylelintSkipsWithoutSCSS(t *testing.T) {
-	fakeTool(t, "node", `printf 'Tool should not run'; exit 1`)
+	fake := useFakeRuntime(t, func(runtime.Command) fakeReply {
+		return fakeReply{Stdout: "Tool should not run", ExitCode: 1}
+	})
 	root := t.TempDir()
 	require.NoError(t, os.Mkdir(filepath.Join(root, "node_modules"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "node_modules", "file.scss"), nil, 0o644))
@@ -426,6 +437,7 @@ func TestStylelintSkipsWithoutSCSS(t *testing.T) {
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Findings)
 	assert.Empty(t, result.Note)
+	assert.Empty(t, fake.started("node"))
 }
 
 func TestStylelintDiscoveryFailureIsNotSkipped(t *testing.T) {
@@ -440,7 +452,7 @@ func TestStylelintDiscoveryFailureIsNotSkipped(t *testing.T) {
 }
 
 func TestStylelintFixCombinesAdministrationAndStorefrontChanges(t *testing.T) {
-	fakeTool(t, "node", `printf '[{"source":"%s/file.scss","warnings":[],"autofixed":true}]' "$PWD"`)
+	useFakeRuntime(t, stylelintChangedFile)
 	root := t.TempDir()
 	admin, storefront := filepath.Join(root, "administration"), filepath.Join(root, "storefront")
 	for _, directory := range []string{admin, storefront} {
@@ -456,7 +468,12 @@ func TestStylelintFixCombinesAdministrationAndStorefrontChanges(t *testing.T) {
 }
 
 func TestStylelintRetainsValidFindingsInMalformedReport(t *testing.T) {
-	fakeTool(t, "node", `printf '[{"source":"%s/file.scss","autofixed":true,"warnings":[null,{"line":2,"rule":"block-no-empty","severity":"error","text":"Unexpected empty block"}]}]' "$PWD"; exit 2`)
+	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+		return fakeReply{
+			Stdout:   fmt.Sprintf(`[{"source":"%s/file.scss","autofixed":true,"warnings":[null,{"line":2,"rule":"block-no-empty","severity":"error","text":"Unexpected empty block"}]}]`, command.Dir),
+			ExitCode: 2,
+		}
+	})
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "file.scss"), nil, 0o644))
 	result := runFixTool(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
@@ -471,22 +488,19 @@ func TestStylelintRetainsValidFindingsInMalformedReport(t *testing.T) {
 }
 
 func TestStylelintFixAppliesChangesAndBecomesClean(t *testing.T) {
-	fakeTool(t, "node", `fix=false
-json=false
-for arg in "$@"; do
-    case "$arg" in
-        --fix) fix=true ;;
-        --formatter=json) json=true ;;
-    esac
-done
-if [ "$json" = false ]; then printf 'Human-readable output'; exit 0; fi
-read -r source < file.scss
-if [ "$fix" = true ] && [ "$source" = 'a { color: RED; }' ]; then
-    printf 'a { color: red; }\n' > file.scss
-    printf '[{"source":"%s/file.scss","warnings":[],"autofixed":true}]' "$PWD" >&2
-else
-    printf '[{"source":"%s/file.scss","warnings":[]}]' "$PWD" >&2
-fi`)
+	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+		if !slices.Contains(command.Args, "--formatter=json") {
+			return fakeReply{Stdout: "Human-readable output"}
+		}
+		file := filepath.Join(command.Dir, "file.scss")
+		source, err := os.ReadFile(file)
+		assert.NoError(t, err)
+		if slices.Contains(command.Args, "--fix") && string(source) == "a { color: RED; }\n" {
+			writeTestFile(t, file, "a { color: red; }\n")
+			return fakeReply{Stderr: fmt.Sprintf(`[{"source":"%s","warnings":[],"autofixed":true}]`, file)}
+		}
+		return fakeReply{Stderr: fmt.Sprintf(`[{"source":"%s","warnings":[]}]`, file)}
+	})
 	root := t.TempDir()
 	file := filepath.Join(root, "file.scss")
 	require.NoError(t, os.WriteFile(file, []byte("a { color: RED; }\n"), 0o600))
