@@ -319,7 +319,8 @@ func TestQATimeoutReportsInterruptedToolAndPartialChanges(t *testing.T) {
 			Name         string   `json:"name"`
 			ChangedFiles []string `json:"changed_files"`
 			Errors       []struct {
-				Message string `json:"message"`
+				Message string   `json:"message"`
+				Command []string `json:"command"`
 			} `json:"errors"`
 		} `json:"tools"`
 	}
@@ -329,7 +330,8 @@ func TestQATimeoutReportsInterruptedToolAndPartialChanges(t *testing.T) {
 	require.Len(t, report.Tools, 1)
 	assert.Equal(t, "running", report.Tools[0].Name)
 	assert.Equal(t, []string{"changed.php"}, report.Tools[0].ChangedFiles)
-	require.NotEmpty(t, report.Tools[0].Errors)
+	// The stopped command names the timeout itself, so there is one entry.
+	require.Len(t, report.Tools[0].Errors, 1)
 	assert.Contains(t, report.Tools[0].Errors[0].Message, "timed out")
-	assert.Len(t, report.Tools[0].Errors, 2)
+	assert.NotEmpty(t, report.Tools[0].Errors[0].Command)
 }
