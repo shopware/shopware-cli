@@ -59,6 +59,13 @@ func (r SubprocessResult) cpuTime() time.Duration {
 	return r.Usage.CPUTime
 }
 
+// stoppedError reports why a command was stopped, such as the QA timeout, in
+// place of the bare context error. The runtime's error stays in the chain.
+type stoppedError struct{ cause, err error }
+
+func (e stoppedError) Error() string   { return e.cause.Error() }
+func (e stoppedError) Unwrap() []error { return []error{e.cause, e.err} }
+
 // ToolExecution delivers findings synchronously and collects applied changes and failures.
 // Finding callbacks run under the mutex and must not call back into the helper.
 type ToolExecution struct {
@@ -121,6 +128,9 @@ func (e *ToolExecution) Run(ctx context.Context, operation string, cmd *executor
 		result.Usage = outcome.Usage
 		result.Stdout = string(outcome.Output.Stdout)
 		result.Stderr = string(outcome.Output.Stderr)
+	}
+	if cause := context.Cause(ctx); err != nil && cause != nil {
+		err = stoppedError{cause: cause, err: err}
 	}
 	result.Err = err
 	result.Duration = time.Since(started)

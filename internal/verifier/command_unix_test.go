@@ -55,5 +55,6 @@ func TestQATimeoutStopsWorkerProcesses(t *testing.T) {
 	require.FileExists(t, ready)
 	assert.ErrorIs(t, result.Err, context.DeadlineExceeded)
 	assert.NotErrorIs(t, result.Err, runtime.ErrOutputDiscarded)
+	assert.ErrorIs(t, result.Err, ErrQATimeout, "the result names the timeout as the reason")
 	assert.ErrorIs(t, QAPhaseError(ctx, QAPhaseExecution, result.Err), ErrQATimeout)
 }
