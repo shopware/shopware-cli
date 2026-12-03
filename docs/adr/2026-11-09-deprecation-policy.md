@@ -40,6 +40,8 @@ This policy covers the public interface of shopware-cli:
    exists. Deprecated commands and flags are hidden from `--help` output.
 3. **Usage is tracked via telemetry.** Using a deprecated item is reported
    via telemetry, so we can see how many users still rely on it.
+   Commands and flags deprecated through cobra are reported automatically in
+   `cmd/root.go`; config keys and other items call `deprecation.Warn`.
 4. **Extensions are possible.** If a deprecated item is still widely used and
    users need more time, the removal date can be extended. Each case is
    assessed individually, based on telemetry, user feedback and our own
