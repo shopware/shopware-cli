@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,6 +61,14 @@ type DatabaseExport struct {
 // staged in a temporary directory next to the output, as tar entries need
 // their size upfront. The archive only appears at Output once it is complete.
 func Export(ctx context.Context, opts ExportOptions) (err error) {
+	// Checked upfront, so an existing file or directory is neither replaced
+	// nor discovered only after the payloads were exported.
+	if _, err := os.Lstat(opts.Output); err == nil {
+		return fmt.Errorf("cannot write archive: %s already exists", opts.Output)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("cannot write archive: %w", err)
+	}
+
 	staging, err := os.MkdirTemp(filepath.Dir(opts.Output), ".shopware-export-*")
 	if err != nil {
 		return fmt.Errorf("cannot create staging directory: %w", err)

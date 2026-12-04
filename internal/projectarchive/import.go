@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"path"
 
 	"github.com/shopware/shopware-cli/internal/sqlshell"
 	"github.com/shopware/shopware-cli/logging"
@@ -76,10 +75,6 @@ func Import(ctx context.Context, opts ImportOptions) (err error) {
 		if err := s.swap(ctx, opts.Environment); err != nil {
 			// The database and earlier components may already be replaced.
 			return fmt.Errorf("cannot replace %s files, %s: %w", s.name, incompleteHint, err)
-		}
-		for _, m := range s.ownerMismatches {
-			dir := path.Join(s.root, m.dir)
-			logging.FromContext(ctx).Warnf("Imported %s files in %s belong to %s instead of %s like the directory, so the web server may not be able to change them. Fix it as root, e.g. with \"chown -R %s %s\"", s.name, dir, m.owner, m.expected, m.expected, dir)
 		}
 	}
 

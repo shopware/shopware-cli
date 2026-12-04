@@ -43,6 +43,8 @@ import, so a failure before that leaves the files untouched.
 When the archive contains the database but no files, the imported database has
 no rows for them, so their directories are emptied as well.
 For now only the local filesystem adapter is supported, not S3 or other adapters.
+The imported files get the owner and modes shown in the summary, which follow
+the target directories.
 
 The import is a downtime operation: do not use the shop until it has completed.
 Media and documents created while it runs may be lost or break.
@@ -80,6 +82,11 @@ confirmation, which is required without an interactive terminal.`,
 			return err
 		}
 
+		permissions, err := projectarchive.TargetFilePermissions(cmd.Context(), cmdExecutor, fileRoots, components)
+		if err != nil {
+			return err
+		}
+
 		opts := projectarchive.ImportOptions{
 			Archive:     archive,
 			Contents:    contents,
@@ -94,7 +101,7 @@ confirmation, which is required without an interactive terminal.`,
 		}
 
 		target := describeTarget(cmdExecutor, projectRoot)
-		printImportPlan(cmd.OutOrStdout(), archive, target, cmp.Or(targetVersion, unknownShopwareVersion), contents)
+		printImportPlan(cmd.OutOrStdout(), archive, target, cmp.Or(targetVersion, unknownShopwareVersion), contents, permissions)
 
 		if source := contents.Metadata.Source.ShopwareVersion; targetVersion != "" && !projectarchive.SameShopwareMinor(source, targetVersion) {
 			printWarning(cmd.OutOrStdout(),
@@ -150,7 +157,7 @@ func describeTarget(cmdExecutor executor.Executor, projectRoot string) string {
 	return fmt.Sprintf("environment %q (%s, %s)", shop.EnvironmentKey(environmentName), cmdExecutor.Type(), location)
 }
 
-func printImportPlan(w io.Writer, archive, target, targetVersion string, contents *projectarchive.Contents) {
+func printImportPlan(w io.Writer, archive, target, targetVersion string, contents *projectarchive.Contents, permissions []projectarchive.FilePermissions) {
 	emptyFiles := contents.FilesToEmpty()
 	lines := []struct {
 		label       string
@@ -178,12 +185,69 @@ func printImportPlan(w io.Writer, archive, target, targetVersion string, content
 		}
 	}
 
+	printFilePermissions(w, permissions)
+
 	printWarning(w, "Import is a downtime operation, do not use the shop until it has completed",
 		"Media and documents created during the import may be lost or break, as the database and files are replaced one after another")
 
 	if contents.Database {
 		printWarning(w, "Import replaces shop credentials such as the admin password",
 			"Review credentials and live integrations (payment, shipping, apps) before using the copy")
+	}
+}
+
+// printFilePermissions shows the owner and modes the imported files get, and
+// warns about files the owner of their directory may not be able to change.
+func printFilePermissions(w io.Writer, permissions []projectarchive.FilePermissions) {
+	if len(permissions) == 0 {
+		return
+	}
+
+	table := tui.NewTable(
+		tui.TableColumn{Title: "Directory", JSONKey: "directory"},
+		tui.TableColumn{Title: "Owner", JSONKey: "owner"},
+		tui.TableColumn{Title: "Directory mode", JSONKey: "directory_mode"},
+		tui.TableColumn{Title: "File mode", JSONKey: "file_mode"},
+	)
+	var hasACL, hasPrivate bool
+	for _, p := range permissions {
+		hasPrivate = hasPrivate || p.Private
+		if p.New {
+			table.AddRow(p.DisplayPath(), "new directory", "default", "default")
+			continue
+		}
+		marker := ""
+		if p.ACL {
+			hasACL = true
+			marker = " +"
+		}
+		table.AddRow(p.DisplayPath(), p.Owner.String(), p.DirMode+marker, p.FileMode+marker)
+	}
+
+	_, _ = fmt.Fprintln(w)
+	_, _ = fmt.Fprintln(w, "Imported files get these owners and permissions, based on the target directories:")
+	_ = table.Write(w, tui.TableFormatTable)
+	if hasACL {
+		_, _ = fmt.Fprintln(w, tui.DimText.Render("+ The directory has ACLs, which apply in addition to these modes"))
+	}
+	if hasPrivate {
+		_, _ = fmt.Fprintln(w, tui.DimText.Render("Private files get no permissions for others, users who are neither the owner nor in the group"))
+	}
+
+	for _, p := range permissions {
+		if !p.OwnerMismatch() {
+			continue
+		}
+		access := "change"
+		if p.Private {
+			access = "read or change"
+		}
+		// The trailing slash makes chown follow a symlinked directory, like
+		// the shared directories of SSH deployments; chown -R changes only
+		// the symlink otherwise.
+		printWarning(w,
+			fmt.Sprintf("Imported %s files in %s will belong to %s, but the directory belongs to %s", p.Component, p.DisplayPath(), p.Owner, p.DirectoryOwner),
+			fmt.Sprintf("The web server may not be able to %s them. Import as root, or fix it afterwards with \"chown -R %s %s/\"", access, p.DirectoryOwner, p.Path))
 	}
 }
 

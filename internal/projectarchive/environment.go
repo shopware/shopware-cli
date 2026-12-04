@@ -29,13 +29,19 @@ type fileComponent struct {
 	dirs []string
 	// public distinguishes the public from the private filesystem.
 	public bool
+	// stripMode are the permission bits in octal that imported files and
+	// directories never get, whatever the target's modes are.
+	stripMode string
 }
 
 // The public filesystem, of which only media and thumbnails belong to an
-// archive, and the whole private filesystem.
+// archive, and the whole private filesystem. Private files like invoices are
+// never accessible to other users of the host; Flysystem even creates them
+// with mode 0600. Removing only the bits of others keeps group and ACL based
+// access of the web server working.
 var (
-	publicFiles    = fileComponent{name: "public", entry: publicFilesEntry, dirs: []string{"media", "thumbnail"}, public: true}
-	privateFiles   = fileComponent{name: "private", entry: privateFilesEntry, dirs: []string{"."}}
+	publicFiles    = fileComponent{name: "public", entry: publicFilesEntry, dirs: []string{"media", "thumbnail"}, public: true, stripMode: "0"}
+	privateFiles   = fileComponent{name: "private", entry: privateFilesEntry, dirs: []string{"."}, stripMode: "7"}
 	fileComponents = []fileComponent{publicFiles, privateFiles}
 )
 
@@ -56,7 +62,11 @@ func (c fileComponent) selected(components Components) bool {
 // happens in Go: tar implementations disagree on padding compressed streams,
 // which GNU tar rejects. COPYFILE_DISABLE stops macOS tar from adding
 // AppleDouble "._" files for extended attributes, which other tars extract as
-// regular files.
+// regular files. bsdtar, the tar of macOS, also stores extended attributes like
+// com.apple.provenance, ACLs and file flags as pax headers, which other tars
+// warn about on every file; the --no-* options leave them out. Staging
+// directories left behind by an interrupted import are skipped, so they do not
+// travel into the next target.
 //
 // A running shop keeps adding, writing, and deleting files while they are
 // archived. GNU tar reports this with exit code 1 but still writes a valid
@@ -70,38 +80,105 @@ for dir do
 	if [ -e "$root/$dir" ]; then set -- "$@" "$dir"; fi
 done
 [ $# -gt 0 ] || exec dd if=/dev/zero bs=1024 count=1 2>/dev/null
+version=$(tar --version 2>/dev/null) || true
+metadata=
+case $version in *bsdtar*) metadata="--no-xattrs --no-acls --no-fflags" ;; esac
 status=0
-COPYFILE_DISABLE=1 tar -chf - -C "$root" "$@" || status=$?
-if [ "$status" -eq 1 ] && tar --version 2>/dev/null | grep -q 'GNU tar'; then exit 0; fi
+COPYFILE_DISABLE=1 tar -chf - $metadata --exclude='` + stagingPrefix + `*' -C "$root" "$@" || status=$?
+case $version in *'GNU tar'*) [ "$status" -eq 1 ] && exit 0 ;; esac
 exit "$status"`
 
-// stageScript extracts the tar read from stdin into a new staging directory
-// ($2) below the first directory, which is below the root ($1). It does not
-// touch the existing files, so a failed extraction or database import leaves
-// them as is; swapScript replaces them afterwards. The staging directory lives
-// in the first directory instead of the root, as the root may be read-only,
-// like the public directory of a sealed SSH release, while the directories
-// themselves link to writable shared ones. Living there also inherits a
-// setgid group or default ACLs of the directory.
+// permissionsFunction defines permissions, which sets the owner and modes
+// that files imported into a directory ($1) get, without the permission bits
+// ($strip) they never get. The source's are meaningless in the target, so they
+// follow the target directory:
+//   - dir_mode and file_mode: directories take the mode of the directory, files
+//     the one of an existing file in it, or of the directory without execute
+//     bits when there is none. Staging directories are no reference.
+//   - owner_ids and owner_names ("uid:gid", "user:group"): the importing user,
+//     as root the owner of the directory, which stageScript gives them. The
+//     group is the one of the directory with the setgid bit or on BSD systems
+//     like macOS, where new files always take it, otherwise the user's.
+//   - dir_ids and dir_names: the owner of the directory, and acl "+" when it
+//     has ACLs, as ls shows them.
 //
-// The extracted files take over ownership and permissions of the target, as
-// the source's are meaningless there: --no-same-owner gives them to the
-// importing user, and as root, they are given to the owner of the target
-// directory, e.g. the web server user. Directories take the mode of the target
-// directory and files the one of an existing file in it, or of the directory
-// without execute bits when there is none. Without root, the files keep the
-// importing user; for each directory whose owner can then neither write them
-// as owner nor through a group-writable group, it prints the directory, the
-// files' owner and the expected one.
+// Names fall back to IDs for users and groups without a name.
+const permissionsFunction = `mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+permissions() {
+	dir_ids=$(ls -nd "$1/" | awk '{print $3 ":" $4}')
+	dir_names=$(ls -ld "$1/" | awk '{print $3 ":" $4}')
+	acl=$(ls -ld "$1/" | awk '{print substr($1, 11, 1)}')
+	dir_mode=0$(mode "$1/")
+	file=$(find "$1/" -name '` + stagingPrefix + `*' -prune -o -type f -print | head -n 1)
+	if [ -n "$file" ]; then
+		file_mode=0$(mode "$file")
+	else
+		file_mode=$(($dir_mode & 0666))
+	fi
+	dir_mode=$(printf '%04o' $(($dir_mode & ~0$strip)))
+	file_mode=$(printf '%04o' $(($file_mode & ~0$strip)))
+	if [ "$(id -u)" = 0 ]; then
+		owner_ids=$dir_ids owner_names=$dir_names
+		return
+	fi
+	# id -un and -gn may print the ID and fail for an ID without a name.
+	user=$(id -un 2>/dev/null) || user=$(id -u)
+	owner_ids=$(id -u) owner_names=$user
+	if [ -g "$1/" ] || [ "$(uname -s)" != Linux ]; then
+		owner_ids=$owner_ids:${dir_ids#*:} owner_names=$owner_names:${dir_names#*:}
+	else
+		group=$(id -gn 2>/dev/null) || group=$(id -g)
+		owner_ids=$owner_ids:$(id -g) owner_names=$owner_names:$group
+	fi
+}
+`
+
+// probeScript prints the owner and modes that files imported into each
+// directory below the root ($1) get without the permission bits ($2), see
+// permissionsFunction, without changing anything. Each line holds, separated
+// by tabs, the directory, its physical path and the physical project
+// directory, followed by "new" for a missing directory, or the owner IDs and
+// names of the files and of the directory, the directory and file modes, and
+// the ACL marker.
+const probeScript = `set -e
+` + permissionsFunction + `project=$(pwd -P)
+root=$1
+strip=$2
+shift 2
+for dir do
+	if ! path=$(cd "$root/$dir" 2>/dev/null && pwd -P); then
+		path=$(cd "$root" 2>/dev/null && pwd -P) || path=$root
+		path=$path/$dir
+		printf '%s\t%s\t%s\t` + probeNew + `\n' "$dir" "$path" "$project"
+		continue
+	fi
+	(
+		cd "$root"
+		permissions "$dir"
+		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$dir" "$path" "$project" \
+			"$owner_ids" "$owner_names" "$dir_ids" "$dir_names" "$dir_mode" "$file_mode" "$acl"
+	)
+done`
+
+// stageScript extracts the tar read from stdin into a new staging directory
+// ($2) below the first directory, which is below the root ($1), and gives the
+// files the owner and modes of permissionsFunction without the permission bits
+// ($3). It does not touch the existing files, so a failed extraction or
+// database import leaves them as is; swapScript replaces them afterwards. The
+// staging directory lives in the first directory instead of the root, as the
+// root may be read-only, like the public directory of a sealed SSH release,
+// while the directories themselves link to writable shared ones. Living there
+// also inherits a setgid group or default ACLs of the directory.
 //
 // Before extracting, it checks that swapScript can remove the existing
 // contents, which needs write access to every directory below the target, so
 // a failing swap does not leave a replaced database with half-removed files.
 const stageScript = `set -e
-mkdir -p "$1"
+` + permissionsFunction + `mkdir -p "$1"
 cd "$1"
 name=$2
-shift 2
+strip=$3
+shift 3
 mkdir -p "$@"
 for dir in "$@"; do
 	find "$dir/" -type d -exec sh -c 'for d do
@@ -111,27 +188,14 @@ done
 staging="$1/$name"
 mkdir "$staging"
 tar -xf - --no-same-owner -C "$staging"
-mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
 for dir in "$@"; do
 	[ -d "$staging/$dir" ] || continue
-	owner=$(ls -nd "$dir/" | awk '{print $3 ":" $4}')
+	permissions "$dir"
 	if [ "$(id -u)" = 0 ]; then
-		chown -R "$owner" "$staging/$dir"
-	fi
-	dir_mode=$(mode "$dir/")
-	file=$(find "$dir/" -name "$name" -prune -o -type f -print | head -n 1)
-	if [ -n "$file" ]; then
-		file_mode=$(mode "$file")
-	else
-		file_mode=$(printf '%o' $((0$dir_mode & 0666)))
+		chown -R "$dir_ids" "$staging/$dir"
 	fi
 	find "$staging/$dir" -mindepth 1 -type d -exec chmod "$dir_mode" {} +
 	find "$staging/$dir" -type f -exec chmod "$file_mode" {} +
-	staged_owner=$(ls -nd "$staging/$dir" | awk '{print $3 ":" $4}')
-	if [ "${staged_owner%:*}" != "${owner%:*}" ] &&
-		{ [ "${staged_owner#*:}" != "${owner#*:}" ] || [ $((0$dir_mode & 0$file_mode & 020)) -eq 0 ]; }; then
-		echo "$dir $staged_owner $owner"
-	fi
 done`
 
 // swapScript replaces the contents of each directory below the root ($1) with
@@ -322,15 +386,6 @@ type stagedFiles struct {
 	// empty reports whether an empty archive was staged, so the swap
 	// empties the directories.
 	empty bool
-	// ownerMismatches are the directories whose files the owner of the
-	// target directory may not be able to change.
-	ownerMismatches []ownerMismatch
-}
-
-// ownerMismatch describes staged files of a directory that belong to another
-// user than the target directory, as reported by stageScript.
-type ownerMismatch struct {
-	dir, owner, expected string
 }
 
 // stage extracts the tar.gz read from r into the staging directory below the
@@ -344,14 +399,9 @@ func (s *stagedFiles) stage(ctx context.Context, env Environment, r io.Reader) e
 	// mistaken for another one.
 	gz.Multistream(false)
 
-	var output bytes.Buffer
-	if err := s.run(ctx, env, stageScript, gz, &output); err != nil {
+	args := append([]string{s.root, s.staging, s.stripMode}, s.dirs...)
+	if _, err := runScript(ctx, env, stageScript, args, gz, nil); err != nil {
 		return err
-	}
-	for line := range strings.Lines(output.String()) {
-		if fields := strings.Fields(line); len(fields) == 3 {
-			s.ownerMismatches = append(s.ownerMismatches, ownerMismatch{dir: fields[0], owner: fields[1], expected: fields[2]})
-		}
 	}
 
 	// tar may stop reading at its end-of-archive marker, before gzip has
@@ -395,15 +445,41 @@ func (s *stagedFiles) run(ctx context.Context, env Environment, script string, s
 func runScript(ctx context.Context, env Environment, script string, args []string, stdin io.Reader, stdout io.Writer) (string, error) {
 	process := env.Command(ctx, "sh", append([]string{"-c", script, "sh"}, args...)...)
 	var stderr bytes.Buffer
-	process.Cmd.Stdin = stdin
+	var input *recordingReader
+	if stdin != nil {
+		input = &recordingReader{r: stdin}
+		process.Cmd.Stdin = input
+	}
 	process.Cmd.Stdout = stdout
 	process.Cmd.Stderr = &stderr
 
 	if err := process.Run(); err != nil {
-		return "", withStderr(err, stderr.String())
+		err = withStderr(err, stderr.String())
+		// A failed read, e.g. of a corrupt payload, ends the input early,
+		// so the command fails on it. Its exit status hides the cause.
+		if input != nil && input.err != nil {
+			return "", fmt.Errorf("%w (%w)", input.err, err)
+		}
+
+		return "", err
 	}
 
 	return stderr.String(), nil
+}
+
+// recordingReader remembers the first error of r other than io.EOF.
+type recordingReader struct {
+	r   io.Reader
+	err error
+}
+
+func (r *recordingReader) Read(p []byte) (int, error) {
+	n, err := r.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) && r.err == nil {
+		r.err = err
+	}
+
+	return n, err
 }
 
 // commandError adds the captured stderr of a failed command to its error.

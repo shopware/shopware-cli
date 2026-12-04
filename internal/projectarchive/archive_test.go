@@ -8,8 +8,10 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -42,17 +44,31 @@ func writeImportArchive(t *testing.T, publicFiles map[string]string, withDatabas
 		entries[databaseEntry] = "SELECT 1;"
 	}
 	if publicFiles != nil {
-		payload := filepath.Join(dir, publicFilesEntry)
-		writeTestArchive(t, payload, publicFiles)
-		content, err := os.ReadFile(payload)
-		require.NoError(t, err)
-		entries[publicFilesEntry] = string(content)
+		entries[publicFilesEntry] = testPayload(t, publicFiles)
 	}
 
 	archive := filepath.Join(dir, "archive.tar.gz")
 	writeTestArchive(t, archive, entries)
 
 	return archive
+}
+
+// testPayload returns the content of a file component payload holding files.
+func testPayload(t *testing.T, files map[string]string) string {
+	t.Helper()
+	payload := filepath.Join(t.TempDir(), "payload.tar.gz")
+	writeTestArchive(t, payload, files)
+	content, err := os.ReadFile(payload)
+	require.NoError(t, err)
+
+	return string(content)
+}
+
+func assertMode(t *testing.T, path string, want os.FileMode) {
+	t.Helper()
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	assert.Equal(t, want, info.Mode().Perm(), path)
 }
 
 // importArchive inspects the archive and imports it into the local project.
@@ -98,6 +114,9 @@ func TestExportImportFilesRoundTrip(t *testing.T) {
 	writeFile(t, filepath.Join(source, "project/public/thumbnail/a/logo_400x400.png"), "thumb")
 	writeFile(t, filepath.Join(source, "project/public/theme/all.css"), "not exported")
 	writeFile(t, filepath.Join(source, "project/files/documents/invoice.pdf"), "invoice")
+	// Left behind by an interrupted import, must not be exported.
+	writeFile(t, filepath.Join(source, "shared/public/media", stagingPrefix+"OLD/media/a/logo.png"), "stale")
+	writeFile(t, filepath.Join(source, "project/files", stagingPrefix+"OLD/documents/invoice.pdf"), "stale")
 
 	// Named like a payload entry, which must not clash with the staged one.
 	archive := filepath.Join(t.TempDir(), privateFilesEntry)
@@ -172,6 +191,41 @@ func TestExportSkipsMissingDirectories(t *testing.T) {
 	assert.Equal(t, Components{PublicFiles: true, PrivateFiles: true}, contents.Components)
 }
 
+func TestExportRefusesExistingOutput(t *testing.T) {
+	for _, name := range []string{"file", "directory"} {
+		t.Run(name, func(t *testing.T) {
+			project := t.TempDir()
+			writeFile(t, filepath.Join(project, "files/documents/invoice.pdf"), "invoice")
+
+			outputDir := t.TempDir()
+			output := filepath.Join(outputDir, "archive.tar.gz")
+			if name == "file" {
+				writeFile(t, output, "previous export")
+			} else {
+				require.NoError(t, os.Mkdir(output, 0o755))
+			}
+
+			err := Export(t.Context(), ExportOptions{
+				Output:          output,
+				Components:      Components{PrivateFiles: true},
+				Environment:     executor.NewLocal(project),
+				FileRoots:       localFileRoots(project),
+				ShopwareVersion: "6.7.1.0",
+			})
+			require.ErrorContains(t, err, "already exists")
+
+			leftovers, err := os.ReadDir(outputDir)
+			require.NoError(t, err)
+			assert.Len(t, leftovers, 1, "only the existing output may remain")
+			if name == "file" {
+				content, err := os.ReadFile(output)
+				require.NoError(t, err)
+				assert.Equal(t, "previous export", string(content))
+			}
+		})
+	}
+}
+
 func TestExportToleratesFilesChangedByGNUTar(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -198,18 +252,23 @@ func TestExportToleratesFilesChangedByGNUTar(t *testing.T) {
 			project := t.TempDir()
 			writeFile(t, filepath.Join(project, "public/media/a/logo.png"), "logo")
 
+			outputDir := t.TempDir()
 			err := Export(t.Context(), ExportOptions{
-				Output:          filepath.Join(t.TempDir(), "archive.tar.gz"),
+				Output:          filepath.Join(outputDir, "archive.tar.gz"),
 				Components:      Components{PublicFiles: true},
 				Environment:     executor.NewLocal(project),
 				FileRoots:       localFileRoots(project),
 				ShopwareVersion: "6.7.1.0",
 			})
-			if tc.wantErr {
-				assert.Error(t, err)
-			} else {
+			if !tc.wantErr {
 				assert.NoError(t, err)
+				return
 			}
+			assert.Error(t, err)
+			// Neither a partial archive nor the staging directory may remain.
+			leftovers, err := os.ReadDir(outputDir)
+			require.NoError(t, err)
+			assert.Empty(t, leftovers)
 		})
 	}
 }
@@ -261,18 +320,127 @@ func TestImportAdoptsTargetPermissions(t *testing.T) {
 
 	require.NoError(t, importArchive(t, archive, project, nil))
 
-	assertMode := func(path string, want os.FileMode) {
-		t.Helper()
-		info, err := os.Stat(path)
-		require.NoError(t, err)
-		assert.Equal(t, want, info.Mode().Perm(), path)
-	}
 	// Modes of an existing file and of the directory.
-	assertMode(filepath.Join(media, "a/new.png"), 0o660)
-	assertMode(filepath.Join(media, "a"), 0o770)
+	assertMode(t, filepath.Join(media, "a/new.png"), 0o660)
+	assertMode(t, filepath.Join(media, "a"), 0o770)
 	// Without an existing file, the directory's mode without execute bits.
-	assertMode(filepath.Join(thumbnail, "a/new.png"), 0o640)
-	assertMode(filepath.Join(thumbnail, "a"), 0o750)
+	assertMode(t, filepath.Join(thumbnail, "a/new.png"), 0o640)
+	assertMode(t, filepath.Join(thumbnail, "a"), 0o750)
+}
+
+func TestImportHidesPrivateFilesFromOtherUsers(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "archive.tar.gz")
+	writeTestArchive(t, archive, map[string]string{
+		metadataEntry:     testMetadata,
+		privateFilesEntry: testPayload(t, map[string]string{"documents/invoice.pdf": "invoice"}),
+	})
+
+	cases := []struct {
+		name         string
+		existingFile bool
+		wantFile     os.FileMode
+	}{
+		// Like a shared directory created by mkdir for an SSH deployment.
+		{name: "empty readable directory", wantFile: 0o660},
+		{name: "existing readable file", existingFile: true, wantFile: 0o640},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			project := t.TempDir()
+			files := filepath.Join(project, "files")
+			require.NoError(t, os.Mkdir(files, 0o775))
+			require.NoError(t, os.Chmod(files, 0o775))
+			if tc.existingFile {
+				writeFile(t, filepath.Join(files, "old.pdf"), "old")
+				require.NoError(t, os.Chmod(filepath.Join(files, "old.pdf"), 0o644))
+			}
+
+			require.NoError(t, importArchive(t, archive, project, nil))
+
+			// Owner and group keep their access, e.g. a web server group.
+			assertMode(t, filepath.Join(files, "documents/invoice.pdf"), tc.wantFile)
+			assertMode(t, filepath.Join(files, "documents"), 0o770)
+		})
+	}
+}
+
+func TestTargetFilePermissionsMatchImport(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "archive.tar.gz")
+	writeTestArchive(t, archive, map[string]string{
+		metadataEntry:     testMetadata,
+		publicFilesEntry:  testPayload(t, map[string]string{"media/a/new.png": "new", "thumbnail/a/new.png": "new"}),
+		privateFilesEntry: testPayload(t, map[string]string{"documents/invoice.pdf": "invoice"}),
+	})
+	contents, err := Inspect(archive)
+	require.NoError(t, err)
+
+	// Media links to a shared directory, as in SSH deployments, and there are
+	// no thumbnails yet.
+	root := t.TempDir()
+	sharedDir(t, root, "public/media")
+	project := filepath.Join(root, "project")
+	media := filepath.Join(root, "shared/public/media")
+	writeFile(t, filepath.Join(media, "old.png"), "old")
+	require.NoError(t, os.Chmod(filepath.Join(media, "old.png"), 0o660))
+	require.NoError(t, os.Chmod(media, 0o770))
+	files := filepath.Join(project, "files")
+	writeFile(t, filepath.Join(files, "old.pdf"), "old")
+	require.NoError(t, os.Chmod(filepath.Join(files, "old.pdf"), 0o644))
+	require.NoError(t, os.Chmod(files, 0o775))
+
+	permissions, err := TargetFilePermissions(t.Context(), executor.NewLocal(project), localFileRoots(project), contents.Components)
+	require.NoError(t, err)
+	assert.NoDirExists(t, filepath.Join(project, "public/thumbnail"), "the target must not be changed")
+
+	shown := make(map[string]FilePermissions, len(permissions))
+	for _, p := range permissions {
+		shown[filepath.Base(p.Path)] = p
+	}
+	require.Len(t, shown, 3)
+	assert.True(t, shown["thumbnail"].New)
+	assert.Equal(t, "public/thumbnail", shown["thumbnail"].DisplayPath())
+	// The physical path of the shared directory, where the files are.
+	assert.True(t, filepath.IsAbs(shown["media"].DisplayPath()))
+	assert.Equal(t, "files", shown["files"].DisplayPath())
+	for _, name := range []string{"media", "files"} {
+		// Importing as the owner of the directories keeps it.
+		assert.Equal(t, shown[name].DirectoryOwner, shown[name].Owner)
+		assert.False(t, shown[name].OwnerMismatch())
+	}
+
+	require.NoError(t, importArchive(t, archive, project, nil))
+
+	// The import applies the shown modes.
+	assert.Equal(t, [2]string{"0770", "0660"}, [2]string{shown["media"].DirMode, shown["media"].FileMode})
+	assertMode(t, filepath.Join(media, "a"), 0o770)
+	assertMode(t, filepath.Join(media, "a/new.png"), 0o660)
+	assert.Equal(t, [2]string{"0770", "0640"}, [2]string{shown["files"].DirMode, shown["files"].FileMode})
+	assertMode(t, filepath.Join(files, "documents"), 0o770)
+	assertMode(t, filepath.Join(files, "documents/invoice.pdf"), 0o640)
+}
+
+func TestFilePermissionsOwnerMismatch(t *testing.T) {
+	directory := Owner{Names: "www-data:www-data", IDs: "33:33"}
+
+	cases := []struct {
+		name     string
+		owner    Owner
+		mode     string
+		mismatch bool
+	}{
+		{name: "same user", owner: directory, mode: "0600"},
+		{name: "same group, group-writable", owner: Owner{Names: "web:www-data", IDs: "1000:33"}, mode: "0660"},
+		{name: "same group, read-only", owner: Owner{Names: "web:www-data", IDs: "1000:33"}, mode: "0640", mismatch: true},
+		{name: "other group", owner: Owner{Names: "web:web", IDs: "1000:1000"}, mode: "0660", mismatch: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := FilePermissions{Owner: tc.owner, DirectoryOwner: directory, DirMode: "0770", FileMode: tc.mode}
+			assert.Equal(t, tc.mismatch, p.OwnerMismatch())
+		})
+	}
 }
 
 func TestImportFailsBeforeDatabaseWhenFilesCannotBeRemoved(t *testing.T) {
@@ -324,6 +492,56 @@ func TestImportKeepsFilesWhenDatabaseImportFails(t *testing.T) {
 	assertNoStagingDirs(t, filepath.Join(project, "public/media"), filepath.Join(project, "files"))
 }
 
+func TestImportReportsCorruptFilesPayload(t *testing.T) {
+	payload := testPayload(t, map[string]string{"media/a/new.png": strings.Repeat("new", 10000)})
+	archive := filepath.Join(t.TempDir(), "archive.tar.gz")
+	// The outer archive is intact, the payload ends in the middle.
+	writeTestArchive(t, archive, map[string]string{metadataEntry: testMetadata, publicFilesEntry: payload[:len(payload)/2]})
+
+	project := t.TempDir()
+	writeFile(t, filepath.Join(project, "public/media/a/old.png"), "old")
+
+	err := importArchive(t, archive, project, nil)
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF, "the cause must not be hidden by the failing tar")
+
+	assert.FileExists(t, filepath.Join(project, "public/media/a/old.png"))
+	assertNoStagingDirs(t, filepath.Join(project, "public/media"))
+}
+
+// cancellingExecer cancels the import on its first statement, like Ctrl+C
+// during the database import.
+type cancellingExecer struct{ cancel context.CancelFunc }
+
+func (e cancellingExecer) ExecContext(ctx context.Context, _ string, _ ...any) (sql.Result, error) {
+	e.cancel()
+	return nil, ctx.Err()
+}
+
+func TestImportCancelledDuringDatabaseRemovesStagedFiles(t *testing.T) {
+	archive := writeImportArchive(t, map[string]string{"media/a/new.png": "new"}, true)
+
+	project := t.TempDir()
+	writeFile(t, filepath.Join(project, "public/media/a/old.png"), "old")
+
+	contents, err := Inspect(archive)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	err = Import(ctx, ImportOptions{
+		Archive:      archive,
+		Contents:     contents,
+		Environment:  executor.NewLocal(project),
+		FileRoots:    localFileRoots(project),
+		OpenDatabase: openExecer(cancellingExecer{cancel: cancel}),
+	})
+	require.ErrorIs(t, err, context.Canceled)
+
+	assert.FileExists(t, filepath.Join(project, "public/media/a/old.png"))
+	assert.NoFileExists(t, filepath.Join(project, "public/media/a/new.png"))
+	assertNoStagingDirs(t, filepath.Join(project, "public/media"), filepath.Join(project, "files"))
+}
+
 func TestInspectValidatesArchive(t *testing.T) {
 	validMetadata := `{"format_version": 1, "created_at": "2026-08-11T12:00:00Z", "source": {"shopware_version": "6.7.1.0"}, "unknown": true}`
 
@@ -333,6 +551,8 @@ func TestInspectValidatesArchive(t *testing.T) {
 		wantErr string
 	}{
 		{name: "valid", entries: map[string]string{metadataEntry: validMetadata, databaseEntry: "SELECT 1;"}},
+		// tar -C dir . writes entries like this, e.g. for hosted exports.
+		{name: "dot-prefixed entries", entries: map[string]string{"./" + metadataEntry: validMetadata, "./" + databaseEntry: "SELECT 1;"}},
 		{name: "missing metadata", entries: map[string]string{databaseEntry: "SELECT 1;"}, wantErr: "metadata.json is missing"},
 		{name: "unknown format version", entries: map[string]string{metadataEntry: `{"format_version": 2}`, databaseEntry: ""}, wantErr: "unsupported format version 2"},
 		{name: "two database payloads", entries: map[string]string{metadataEntry: validMetadata, databaseEntry: "", "database/@.json": "{}"}, wantErr: "both"},
