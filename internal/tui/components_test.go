@@ -213,6 +213,17 @@ func TestStateDotAndCheckRow(t *testing.T) {
 	assert.Equal(t, strings.Index(plain, "yes"), strings.Index(other, "no"), "value columns align")
 }
 
+func TestSwitch(t *testing.T) {
+	on := NewSwitch(SwitchOptions{Label: "Show password", On: true}).Render()
+	assert.Equal(t, "Show password  ──●  On", ansi.Strip(on))
+
+	off := NewSwitch(SwitchOptions{Label: "Show password"}).Render()
+	assert.Equal(t, "Show password  ●──  Off", ansi.Strip(off))
+
+	focused := NewSwitch(SwitchOptions{Label: "Show password", Focused: true}).Render()
+	assert.NotEqual(t, off, focused, "focus changes rendering")
+}
+
 func TestStepList(t *testing.T) {
 	list := NewStepList(StepListOptions{Steps: []StepItem{
 		{Label: "done step", State: StepStateDone},

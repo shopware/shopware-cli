@@ -9,7 +9,7 @@ import (
 )
 
 // CredFocus identifies which element of a credential step (username field,
-// password field, or the show-password checkbox) currently has focus.
+// password field, or the show-password switch) currently has focus.
 type CredFocus int
 
 const (
@@ -123,7 +123,7 @@ func (c CredentialStep) PasswordMasked() bool {
 
 // Focus moves focus to the given element, clamping to the valid range and
 // syncing the text input focus. Returns the blink command for the newly
-// focused input (nil for the checkbox).
+// focused input (nil for the switch).
 func (c *CredentialStep) Focus(target CredFocus) tea.Cmd {
 	if target < CredFocusUsername {
 		target = CredFocusUsername
@@ -140,15 +140,15 @@ func (c *CredentialStep) Focus(target CredFocus) tea.Cmd {
 	case CredFocusPassword:
 		return c.password.Focus()
 	case CredFocusShowPassword:
-		// The checkbox has no text input to focus.
+		// The show-password switch has no text input to focus.
 	}
 	return nil
 }
 
 // HandleKey applies the shared credential-step key handling: tab/down and
 // shift+tab/up move focus, enter advances from the username or submits from
-// the password and the checkbox (after validation), space toggles the
-// checkbox, and any other key types into the focused input. It reports
+// the password and the switch (after validation), left/right and space move
+// the switch, and any other key types into the focused input. It reports
 // submitted=true when the password passed validation and the step is
 // complete — what a submit means is the embedding wizard's decision.
 func (c *CredentialStep) HandleKey(msg tea.KeyPressMsg) (cmd tea.Cmd, submitted bool) {
@@ -175,6 +175,16 @@ func (c *CredentialStep) HandleKey(msg tea.KeyPressMsg) (cmd tea.Cmd, submitted 
 			c.ToggleShowPassword()
 			return nil, false
 		}
+	case KeyLeft, "h":
+		if c.focus == CredFocusShowPassword {
+			c.setShowPassword(false)
+			return nil, false
+		}
+	case KeyRight, "l":
+		if c.focus == CredFocusShowPassword {
+			c.setShowPassword(true)
+			return nil, false
+		}
 	}
 	return c.updateInput(msg), false
 }
@@ -199,18 +209,23 @@ func (c *CredentialStep) updateInput(msg tea.Msg) tea.Cmd {
 		c.password, cmd = c.password.Update(msg)
 		return cmd
 	case CredFocusShowPassword:
-		// The checkbox swallows typed keys.
+		// The show-password switch swallows typed keys.
 	}
 	return nil
 }
 
 // ToggleShowPassword flips the password between masked and plain text.
 func (c *CredentialStep) ToggleShowPassword() {
-	if c.password.EchoMode == textinput.EchoPassword {
+	c.setShowPassword(c.PasswordMasked())
+}
+
+// setShowPassword renders the password as plain text (true) or masked (false).
+func (c *CredentialStep) setShowPassword(show bool) {
+	if show {
 		c.password.EchoMode = textinput.EchoNormal
-	} else {
-		c.password.EchoMode = textinput.EchoPassword
+		return
 	}
+	c.password.EchoMode = textinput.EchoPassword
 }
 
 // ValidatePassword runs the configured password check, storing the message in
@@ -255,17 +270,21 @@ func (c CredentialStep) Render(b *strings.Builder) {
 		b.WriteString(errStyle.Render(c.passwordErr))
 	}
 	b.WriteString("\n\n")
-	b.WriteString(Checkbox(!c.PasswordMasked(), c.focus == CredFocusShowPassword, "Show password"))
+	b.WriteString(NewSwitch(SwitchOptions{
+		Label:   "Show password",
+		On:      !c.PasswordMasked(),
+		Focused: c.focus == CredFocusShowPassword,
+	}).Render())
 }
 
-// FooterHint returns the shortcut bar for the step: navigation, the space
-// toggle while the checkbox has focus, and enter for submitLabel on every
-// focus.
+// FooterHint returns the shortcut bar for the step: navigation, the
+// left/right hint while the switch has focus, and enter for submitLabel on
+// every focus.
 func (c CredentialStep) FooterHint(submitLabel string) string {
 	if c.focus == CredFocusShowPassword {
 		return ShortcutBar(
 			Shortcut{Key: "↑/↓/tab", Label: "Navigate"},
-			Shortcut{Key: "space", Label: "Toggle"},
+			Shortcut{Key: "←/→", Label: "Select"},
 			Shortcut{Key: "enter", Label: submitLabel},
 		)
 	}
