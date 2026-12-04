@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/runtimetest"
 )
 
 func TestPhpStan_isUselessDeprecation(t *testing.T) {
@@ -114,11 +115,11 @@ func TestPhpStanAnalysesAllSourceDirectoriesInOneRun(t *testing.T) {
 	require.NoError(t, os.Mkdir(filepath.Join(rootDir, "vendor"), 0o755))
 	sourceDirectories := []string{filepath.Join(rootDir, "src"), filepath.Join(rootDir, "lib")}
 
-	fake := useFakeRuntime(t, func(runtime.Command) fakeReply {
-		return fakeReply{Stdout: `{"totals":{"errors":0,"file_errors":0},"files":[],"errors":[]}`}
+	fake := newFakeRuntime(func(runtime.Command) runtimetest.Reply {
+		return runtimetest.Reply{Stdout: `{"totals":{"errors":0,"file_errors":0},"files":[],"errors":[]}`}
 	})
 
-	result := runCheckTool(t, PhpStan{}, ToolConfig{
+	result := runCheckTool(t, fake, PhpStan{}, ToolConfig{
 		RootDir:           rootDir,
 		IsProject:         true,
 		ToolDirectory:     t.TempDir(),
@@ -126,5 +127,5 @@ func TestPhpStanAnalysesAllSourceDirectoriesInOneRun(t *testing.T) {
 	})
 	require.Empty(t, result.Errors)
 
-	assert.Subset(t, fake.only(t, "php").Args, sourceDirectories)
+	assert.Subset(t, fake.Only(t, "php").Args, sourceDirectories)
 }

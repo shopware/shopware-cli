@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/local"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/runtimetest"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
@@ -233,17 +235,17 @@ func TestStylelintReportsFindingsAndFailures(t *testing.T) {
 				require.NoError(t, err)
 				stdout := strings.ReplaceAll(scenario.stdout, `"file.scss"`, string(filePath))
 				stderr := strings.ReplaceAll(scenario.stderr, `"file.scss"`, string(filePath))
-				useFakeRuntime(t, func(runtime.Command) fakeReply {
-					return fakeReply{Stdout: stdout, Stderr: stderr, ExitCode: scenario.code}
+				fake := newFakeRuntime(func(runtime.Command) runtimetest.Reply {
+					return runtimetest.Reply{Stdout: stdout, Stderr: stderr, ExitCode: scenario.code}
 				})
 				config := ToolConfig{RootDir: root, StorefrontDirectories: []string{directory}}
 				var result validation.ToolReport
 				changed := 0
 				if fix {
-					result = runFixTool(t, StyleLint{}, config)
+					result = runFixTool(t, fake, StyleLint{}, config)
 					changed = scenario.changed
 				} else {
-					result = runCheckTool(t, StyleLint{}, config)
+					result = runCheckTool(t, fake, StyleLint{}, config)
 				}
 				assert.Equal(t, scenario.failed, len(result.Errors) > 0)
 				assert.ElementsMatch(t, scenario.findings, result.Findings)
@@ -263,18 +265,18 @@ func TestStylelintReportsFindingsAndFailures(t *testing.T) {
 }
 
 func TestStylelintCheckReportsProblemsWithoutFixing(t *testing.T) {
-	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		if slices.Contains(command.Args, "--fix") {
-			return fakeReply{ExitCode: 1}
+			return runtimetest.Reply{ExitCode: 1}
 		}
-		return fakeReply{
+		return runtimetest.Reply{
 			Stderr:   fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[{"line":2,"rule":"block-no-empty","severity":"error","text":"Unexpected empty block"}]}]`, command.Dir),
 			ExitCode: 2,
 		}
 	})
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "file.scss"), nil, 0o644))
-	result := runCheckTool(t, StyleLint{}, ToolConfig{RootDir: root, StorefrontDirectories: []string{root}})
+	result := runCheckTool(t, fake, StyleLint{}, ToolConfig{RootDir: root, StorefrontDirectories: []string{root}})
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Note)
 	assert.ElementsMatch(t, []validation.CheckResult{{
@@ -284,11 +286,11 @@ func TestStylelintCheckReportsProblemsWithoutFixing(t *testing.T) {
 }
 
 func TestStylelintFixDryRunReportsFindingsWithoutWriting(t *testing.T) {
-	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		if slices.Contains(command.Args, "--fix") {
-			return fakeReply{ExitCode: 1}
+			return runtimetest.Reply{ExitCode: 1}
 		}
-		return fakeReply{
+		return runtimetest.Reply{
 			Stderr:   fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[{"line":1,"rule":"color-named","severity":"error","text":"Unexpected named color"},{"line":2,"rule":"no-unknown-animations","severity":"error","text":"Unexpected animation"}]}]`, command.Dir),
 			ExitCode: 2,
 		}
@@ -296,7 +298,7 @@ func TestStylelintFixDryRunReportsFindingsWithoutWriting(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "file.scss")
 	require.NoError(t, os.WriteFile(file, []byte("a { color: red; }\n"), 0o600))
-	result := runFixToolWithDryRun(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}}, true)
+	result := runFixToolWithDryRun(t, fake, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}}, true)
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Note)
 	assert.True(t, result.HasFindings)
@@ -325,13 +327,13 @@ func TestStylelintFixDryRunCleanAndFatalResults(t *testing.T) {
 			root := t.TempDir()
 			file := filepath.Join(root, "file.scss")
 			require.NoError(t, os.WriteFile(file, []byte("unchanged\n"), 0o600))
-			useFakeRuntime(t, func(command runtime.Command) fakeReply {
+			fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 				if slices.Contains(command.Args, "--fix") {
-					return fakeReply{ExitCode: 1}
+					return runtimetest.Reply{ExitCode: 1}
 				}
-				return fakeReply{Stderr: strings.ReplaceAll(scenario.output, "%s", root), ExitCode: scenario.code}
+				return runtimetest.Reply{Stderr: strings.ReplaceAll(scenario.output, "%s", root), ExitCode: scenario.code}
 			})
-			result := runFixToolWithDryRun(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}}, true)
+			result := runFixToolWithDryRun(t, fake, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}}, true)
 			assert.Equal(t, scenario.failed, len(result.Errors) > 0)
 			assert.Empty(t, result.Findings)
 			assert.Empty(t, result.Note)
@@ -350,26 +352,26 @@ func TestStylelintFixDryRunCleanAndFatalResults(t *testing.T) {
 }
 
 // stylelintChangedFile reports one fixed file in the working directory.
-func stylelintChangedFile(command runtime.Command) fakeReply {
-	return fakeReply{Stdout: fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[],"autofixed":true}]`, command.Dir)}
+func stylelintChangedFile(command runtime.Command) runtimetest.Reply {
+	return runtimetest.Reply{Stdout: fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[],"autofixed":true}]`, command.Dir)}
 }
 
 func TestStylelintFixCountsOverlappingDirectoriesOnce(t *testing.T) {
-	useFakeRuntime(t, stylelintChangedFile)
+	fake := newFakeRuntime(stylelintChangedFile)
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "file.scss"), nil, 0o644))
-	result := runFixTool(t, StyleLint{}, ToolConfig{RootDir: root, StorefrontDirectories: []string{root, root}})
+	result := runFixTool(t, fake, StyleLint{}, ToolConfig{RootDir: root, StorefrontDirectories: []string{root, root}})
 	assert.Len(t, result.ChangedFiles, 1)
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Findings)
 }
 
 func TestStylelintFixRetainsPartialFindings(t *testing.T) {
-	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		if filepath.Base(command.Dir) == "bad" {
-			return fakeReply{Stdout: "broken", Stderr: "diagnostic", ExitCode: 78}
+			return runtimetest.Reply{Stdout: "broken", Stderr: "diagnostic", ExitCode: 78}
 		}
-		return fakeReply{
+		return runtimetest.Reply{
 			Stderr:   fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[{"rule":"block-no-empty","severity":"error","text":"Unexpected empty block","line":2}],"autofixed":true}]`, command.Dir),
 			ExitCode: 2,
 		}
@@ -380,7 +382,7 @@ func TestStylelintFixRetainsPartialFindings(t *testing.T) {
 		require.NoError(t, os.Mkdir(directory, 0o755))
 		require.NoError(t, os.WriteFile(filepath.Join(directory, "file.scss"), nil, 0o644))
 	}
-	result := runFixTool(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{good, bad}})
+	result := runFixTool(t, fake, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{good, bad}})
 	require.Len(t, result.Errors, 1)
 	assert.ElementsMatch(t, []validation.CheckResult{{
 		Path: "good/file.scss", Line: 2, Message: "Unexpected empty block",
@@ -398,12 +400,12 @@ func TestStylelintRejectsMalformedDiagnostics(t *testing.T) {
 		`null`, `{}`, `{"severity":"bogus","text":"problem"}`, `{"severity":"error","text":" "}`,
 	} {
 		t.Run(diagnostic, func(t *testing.T) {
-			useFakeRuntime(t, func(command runtime.Command) fakeReply {
-				return fakeReply{Stdout: fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[%s]}]`, command.Dir, diagnostic)}
+			fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
+				return runtimetest.Reply{Stdout: fmt.Sprintf(`[{"source":"%s/file.scss","warnings":[%s]}]`, command.Dir, diagnostic)}
 			})
 			root := t.TempDir()
 			require.NoError(t, os.WriteFile(filepath.Join(root, "file.scss"), nil, 0o644))
-			result := runFixTool(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
+			result := runFixTool(t, fake, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
 			require.Len(t, result.Errors, 1)
 			assert.Empty(t, result.Findings)
 			assert.Empty(t, result.Note)
@@ -412,37 +414,37 @@ func TestStylelintRejectsMalformedDiagnostics(t *testing.T) {
 }
 
 func TestStylelintMalformedReportExplainsNonzeroExit(t *testing.T) {
-	useFakeRuntime(t, func(runtime.Command) fakeReply {
-		return fakeReply{Stdout: "[{}]", ExitCode: 2}
+	fake := newFakeRuntime(func(runtime.Command) runtimetest.Reply {
+		return runtimetest.Reply{Stdout: "[{}]", ExitCode: 2}
 	})
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "file.scss"), nil, 0o644))
-	result := runFixTool(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
+	result := runFixTool(t, fake, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
 	require.Len(t, result.Errors, 1)
 	assert.Empty(t, result.Findings)
 	assert.Empty(t, result.Note)
 }
 
 func TestStylelintSkipsWithoutSCSS(t *testing.T) {
-	fake := useFakeRuntime(t, func(runtime.Command) fakeReply {
-		return fakeReply{Stdout: "Tool should not run", ExitCode: 1}
+	fake := newFakeRuntime(func(runtime.Command) runtimetest.Reply {
+		return runtimetest.Reply{Stdout: "Tool should not run", ExitCode: 1}
 	})
 	root := t.TempDir()
 	require.NoError(t, os.Mkdir(filepath.Join(root, "node_modules"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "node_modules", "file.scss"), nil, 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "file.css"), nil, 0o644))
-	result := runFixTool(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
+	result := runFixTool(t, fake, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
 	assert.Equal(t, "skipped", result.Status())
 	assert.NotEmpty(t, result.SkipReason)
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Findings)
 	assert.Empty(t, result.Note)
-	assert.Empty(t, fake.started("node"))
+	assert.Empty(t, fake.Started("node"))
 }
 
 func TestStylelintDiscoveryFailureIsNotSkipped(t *testing.T) {
 	root := t.TempDir()
-	result := runFixTool(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{filepath.Join(root, "missing")}})
+	result := runFixTool(t, local.New(), StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{filepath.Join(root, "missing")}})
 	require.Len(t, result.Errors, 1)
 	assert.ErrorIs(t, result.Errors[0], os.ErrNotExist)
 	assert.Equal(t, "failed", result.Status())
@@ -452,14 +454,14 @@ func TestStylelintDiscoveryFailureIsNotSkipped(t *testing.T) {
 }
 
 func TestStylelintFixCombinesAdministrationAndStorefrontChanges(t *testing.T) {
-	useFakeRuntime(t, stylelintChangedFile)
+	fake := newFakeRuntime(stylelintChangedFile)
 	root := t.TempDir()
 	admin, storefront := filepath.Join(root, "administration"), filepath.Join(root, "storefront")
 	for _, directory := range []string{admin, storefront} {
 		require.NoError(t, os.Mkdir(directory, 0o755))
 		require.NoError(t, os.WriteFile(filepath.Join(directory, "file.scss"), nil, 0o644))
 	}
-	result := runFixTool(t, StyleLint{}, ToolConfig{
+	result := runFixTool(t, fake, StyleLint{}, ToolConfig{
 		RootDir: root, AdminDirectories: []string{admin}, StorefrontDirectories: []string{storefront},
 	})
 	assert.Empty(t, result.Errors)
@@ -468,15 +470,15 @@ func TestStylelintFixCombinesAdministrationAndStorefrontChanges(t *testing.T) {
 }
 
 func TestStylelintRetainsValidFindingsInMalformedReport(t *testing.T) {
-	useFakeRuntime(t, func(command runtime.Command) fakeReply {
-		return fakeReply{
+	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
+		return runtimetest.Reply{
 			Stdout:   fmt.Sprintf(`[{"source":"%s/file.scss","autofixed":true,"warnings":[null,{"line":2,"rule":"block-no-empty","severity":"error","text":"Unexpected empty block"}]}]`, command.Dir),
 			ExitCode: 2,
 		}
 	})
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "file.scss"), nil, 0o644))
-	result := runFixTool(t, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
+	result := runFixTool(t, fake, StyleLint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
 	require.Len(t, result.Errors, 1)
 	assert.ElementsMatch(t, []validation.CheckResult{{
 		Path: "file.scss", Line: 2, Message: "Unexpected empty block",
@@ -488,25 +490,25 @@ func TestStylelintRetainsValidFindingsInMalformedReport(t *testing.T) {
 }
 
 func TestStylelintFixAppliesChangesAndBecomesClean(t *testing.T) {
-	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		if !slices.Contains(command.Args, "--formatter=json") {
-			return fakeReply{Stdout: "Human-readable output"}
+			return runtimetest.Reply{Stdout: "Human-readable output"}
 		}
 		file := filepath.Join(command.Dir, "file.scss")
 		source, err := os.ReadFile(file)
 		assert.NoError(t, err)
 		if slices.Contains(command.Args, "--fix") && string(source) == "a { color: RED; }\n" {
 			writeTestFile(t, file, "a { color: red; }\n")
-			return fakeReply{Stderr: fmt.Sprintf(`[{"source":"%s","warnings":[],"autofixed":true}]`, file)}
+			return runtimetest.Reply{Stderr: fmt.Sprintf(`[{"source":"%s","warnings":[],"autofixed":true}]`, file)}
 		}
-		return fakeReply{Stderr: fmt.Sprintf(`[{"source":"%s","warnings":[]}]`, file)}
+		return runtimetest.Reply{Stderr: fmt.Sprintf(`[{"source":"%s","warnings":[]}]`, file)}
 	})
 	root := t.TempDir()
 	file := filepath.Join(root, "file.scss")
 	require.NoError(t, os.WriteFile(file, []byte("a { color: RED; }\n"), 0o600))
 	config := ToolConfig{RootDir: root, AdminDirectories: []string{root}}
 
-	first := runFixTool(t, StyleLint{}, config)
+	first := runFixTool(t, fake, StyleLint{}, config)
 	assert.Empty(t, first.Errors)
 	assert.Empty(t, first.Findings)
 	assert.False(t, first.HasFindings)
@@ -516,7 +518,7 @@ func TestStylelintFixAppliesChangesAndBecomesClean(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "a { color: red; }\n", string(contents))
 
-	second := runFixTool(t, StyleLint{}, config)
+	second := runFixTool(t, fake, StyleLint{}, config)
 	assert.Empty(t, second.Errors)
 	assert.Empty(t, second.Findings)
 	assert.Empty(t, second.Note)

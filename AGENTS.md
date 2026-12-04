@@ -37,7 +37,9 @@ repository.
   `runtime/local` for host processes and `executor` for commands with PHP and
   Node.js builders. Commands get their executor from
   `orchestration.NewExecutor()`, the single place that selects the runtime (see
-  `docs/adr/2026-11-10-execution-runtime-model.md`)
+  `docs/adr/2026-11-10-execution-runtime-model.md`). Tests of code that runs
+  commands use the fake runtime in `runtime/runtimetest` and pass it explicitly
+  through `executor.New`. Only tests of process behaviour start real processes
 - **`internal/verifier/`** - Code quality tools (PHPStan, ESLint, Twig linting)
 - **`internal/account-api/`** - Shopware Account API integration
 - **`internal/system/`** - System utilities (PHP detection, filesystem)

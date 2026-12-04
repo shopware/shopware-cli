@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/orchestration/executor"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
@@ -146,30 +148,31 @@ func TestToolExecutionRunTelemetry(t *testing.T) {
 	assert.Equal(t, "0", tags[tracking.TagStderrBytes])
 }
 
-func runCheckTool(t *testing.T, tool CheckTool, config ToolConfig) validation.ToolReport {
+func runCheckTool(t *testing.T, target runtime.Runtime, tool CheckTool, config ToolConfig) validation.ToolReport {
 	t.Helper()
 	t.Setenv("DO_NOT_TRACK", "1")
-	result := RunTools(t.Context(), newTestExecutor(), ToolList[CheckTool]{tool}, nil, config, nil, func(tool CheckTool, execution *ToolExecution) ToolSummary {
+	result := RunTools(t.Context(), executor.New(target), ToolList[CheckTool]{tool}, nil, config, nil, func(tool CheckTool, execution *ToolExecution) ToolSummary {
 		return tool.Check(t.Context(), config, execution)
 	})[0]
 	assert.Empty(t, result.ChangedFiles)
 	return result
 }
 
-func runFixTool(t *testing.T, tool FixTool, config ToolConfig) validation.ToolReport {
+func runFixTool(t *testing.T, target runtime.Runtime, tool FixTool, config ToolConfig) validation.ToolReport {
 	t.Helper()
-	return runFixToolWithDryRun(t, tool, config, false)
+	return runFixToolWithDryRun(t, target, tool, config, false)
 }
 
 func runFixToolWithDryRun(
 	t *testing.T,
+	target runtime.Runtime,
 	tool FixTool,
 	config ToolConfig,
 	dryRun bool,
 ) validation.ToolReport {
 	t.Helper()
 	t.Setenv("DO_NOT_TRACK", "1")
-	result := RunTools(t.Context(), newTestExecutor(), ToolList[FixTool]{tool}, nil, config, nil, func(tool FixTool, execution *ToolExecution) ToolSummary {
+	result := RunTools(t.Context(), executor.New(target), ToolList[FixTool]{tool}, nil, config, nil, func(tool FixTool, execution *ToolExecution) ToolSummary {
 		return tool.Fix(t.Context(), config, execution, dryRun)
 	})[0]
 	if dryRun {
@@ -178,10 +181,10 @@ func runFixToolWithDryRun(
 	return result
 }
 
-func runFormatTool(t *testing.T, tool FormatTool, config ToolConfig, dryRun bool) validation.ToolReport {
+func runFormatTool(t *testing.T, target runtime.Runtime, tool FormatTool, config ToolConfig, dryRun bool) validation.ToolReport {
 	t.Helper()
 	t.Setenv("DO_NOT_TRACK", "1")
-	result := RunTools(t.Context(), newTestExecutor(), ToolList[FormatTool]{tool}, nil, config, nil, func(tool FormatTool, execution *ToolExecution) ToolSummary {
+	result := RunTools(t.Context(), executor.New(target), ToolList[FormatTool]{tool}, nil, config, nil, func(tool FormatTool, execution *ToolExecution) ToolSummary {
 		return tool.Format(t.Context(), config, execution, dryRun)
 	})[0]
 	if dryRun {

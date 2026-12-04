@@ -11,13 +11,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/runtimetest"
 	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
 
-func setupRector(t *testing.T, handle func(runtime.Command) fakeReply, directories ...string) (*fakeRuntime, string, []string) {
+func setupRector(t *testing.T, handle func(runtime.Command) runtimetest.Reply, directories ...string) (*runtimetest.Runtime, string, []string) {
 	t.Helper()
-	fake := useFakeRuntime(t, handle)
+	fake := newFakeRuntime(handle)
 	root, paths := setupRectorProject(t, directories...)
 	return fake, root, paths
 }
@@ -38,8 +39,8 @@ func setupRectorProject(t *testing.T, directories ...string) (string, []string) 
 }
 
 // rectorResponder answers a write pass with write and a dry run with dryRun.
-func rectorResponder(write, dryRun fakeReply) func(runtime.Command) fakeReply {
-	return func(command runtime.Command) fakeReply {
+func rectorResponder(write, dryRun runtimetest.Reply) func(runtime.Command) runtimetest.Reply {
+	return func(command runtime.Command) runtimetest.Reply {
 		if slices.Contains(command.Args, "--dry-run") {
 			return dryRun
 		}
@@ -49,16 +50,16 @@ func rectorResponder(write, dryRun fakeReply) func(runtime.Command) fakeReply {
 
 func TestRectorFixReportsAppliedChangesWithoutVerification(t *testing.T) {
 	fake, root, directories := setupRector(t, rectorResponder(
-		fakeReply{Stdout: `{"totals":{"changed_files":1,"errors":0},"file_diffs":[{"file":"src/file.php","diff":"diff","applied_rectors":["TestRector"]}],"changed_files":["src/file.php"]}`},
-		fakeReply{Stdout: "unexpected verification", ExitCode: 3},
+		runtimetest.Reply{Stdout: `{"totals":{"changed_files":1,"errors":0},"file_diffs":[{"file":"src/file.php","diff":"diff","applied_rectors":["TestRector"]}],"changed_files":["src/file.php"]}`},
+		runtimetest.Reply{Stdout: "unexpected verification", ExitCode: 3},
 	), "src")
 
-	result := runFixTool(t, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
+	result := runFixTool(t, fake, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
 	require.Empty(t, result.Errors)
 	assert.Empty(t, result.Findings)
 	assert.Equal(t, "custom rules from rector.php", result.Note)
 	assert.Equal(t, []string{"src/file.php"}, result.ChangedFiles)
-	arguments := fake.only(t, "php").Args
+	arguments := fake.Only(t, "php").Args
 	assert.Equal(t, []string{"json"}, options(arguments, "--output-format"))
 	assert.Contains(t, arguments, "--no-ansi")
 	assert.Contains(t, arguments, "--no-progress-bar")
@@ -71,23 +72,23 @@ func TestRectorFixReportsAppliedChangesWithoutVerification(t *testing.T) {
 
 func TestRectorFixCleanInputRunsOnce(t *testing.T) {
 	fake, root, directories := setupRector(t, rectorResponder(
-		fakeReply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`},
-		fakeReply{Stdout: "unexpected verification", ExitCode: 3},
+		runtimetest.Reply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`},
+		runtimetest.Reply{Stdout: "unexpected verification", ExitCode: 3},
 	), "src")
 
-	result := runFixTool(t, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
+	result := runFixTool(t, fake, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Findings)
 	assert.Equal(t, "custom rules from rector.php", result.Note)
-	arguments := fake.only(t, "php").Args
+	arguments := fake.Only(t, "php").Args
 	assert.Contains(t, arguments, "process")
 	assert.NotContains(t, arguments, "--dry-run")
 }
 
 func TestRectorFixAppliesChangesAndRetainsManualFindings(t *testing.T) {
-	fake, root, directories := setupRector(t, func(command runtime.Command) fakeReply {
+	fake, root, directories := setupRector(t, func(command runtime.Command) runtimetest.Reply {
 		if slices.Contains(command.Args, "--dry-run") {
-			return fakeReply{ExitCode: 3}
+			return runtimetest.Reply{ExitCode: 3}
 		}
 		file := filepath.Join(command.Dir, "src", "fixed.php")
 		source, err := os.ReadFile(file)
@@ -97,7 +98,7 @@ func TestRectorFixAppliesChangesAndRetainsManualFindings(t *testing.T) {
 			writeTestFile(t, file, "<?php // new\n")
 			changed, files = 1, `,"changed_files":["src/fixed.php"]`
 		}
-		return fakeReply{
+		return runtimetest.Reply{
 			Stdout:   fmt.Sprintf(`{"totals":{"changed_files":%d,"errors":1}%s,"errors":[{"file":"src/broken.php","line":8,"message":"Syntax error"}]}`, changed, files),
 			ExitCode: 1,
 		}
@@ -108,7 +109,7 @@ func TestRectorFixAppliesChangesAndRetainsManualFindings(t *testing.T) {
 	require.NoError(t, os.WriteFile(broken, []byte("<?php invalid\n"), 0o600))
 	config := ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories}
 	for _, changed := range []int{1, 0} {
-		result := runFixTool(t, Rector{}, config)
+		result := runFixTool(t, fake, Rector{}, config)
 		assert.Empty(t, result.Errors)
 		assert.Equal(t, "custom rules from rector.php", result.Note)
 		assert.Len(t, result.ChangedFiles, changed)
@@ -123,7 +124,7 @@ func TestRectorFixAppliesChangesAndRetainsManualFindings(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "<?php invalid\n", string(contents))
 	}
-	assert.Len(t, fake.started("php"), 2)
+	assert.Len(t, fake.Started("php"), 2)
 }
 
 func TestRectorFixReportsErrorsAndRejectsInvalidReports(t *testing.T) {
@@ -151,16 +152,16 @@ func TestRectorFixReportsErrorsAndRejectsInvalidReports(t *testing.T) {
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			fake, root, directories := setupRector(t, rectorResponder(
-				fakeReply{Stdout: scenario.output, Stderr: "diagnostic", ExitCode: scenario.exit},
-				fakeReply{},
+				runtimetest.Reply{Stdout: scenario.output, Stderr: "diagnostic", ExitCode: scenario.exit},
+				runtimetest.Reply{},
 			), "src")
-			result := runFixTool(t, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
+			result := runFixTool(t, fake, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
 			require.NotEmpty(t, result.Errors)
 			assert.Empty(t, result.Findings)
 			assert.Equal(t, scenario.output, result.Errors[0].Stdout)
 			assert.Equal(t, "diagnostic", result.Errors[0].Stderr)
 			assert.Equal(t, root, result.Errors[0].Dir)
-			assert.NotContains(t, fake.only(t, "php").Args, "--dry-run")
+			assert.NotContains(t, fake.Only(t, "php").Args, "--dry-run")
 		})
 	}
 }
@@ -174,16 +175,16 @@ func TestRectorFixRetainsFindingsFromSuccessfulSibling(t *testing.T) {
 	require.NoError(t, os.Mkdir(good, 0o755))
 	require.NoError(t, os.Mkdir(bad, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(good, "broken.php"), []byte("<?php invalid\n"), 0o644))
-	fake := useFakeRuntime(t, func(command runtime.Command) fakeReply {
+	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		switch {
 		case slices.Contains(command.Args, "--dry-run"):
-			return fakeReply{ExitCode: 3}
+			return runtimetest.Reply{ExitCode: 3}
 		case slices.Contains(command.Args, bad):
-			return fakeReply{Stdout: `{"totals":{"changed_files":0,"errors":1},"errors":[{"message":"broken","file":"bad.php","line":1,"caused_by":"BadRector"}]}`, ExitCode: 1}
+			return runtimetest.Reply{Stdout: `{"totals":{"changed_files":0,"errors":1},"errors":[{"message":"broken","file":"bad.php","line":1,"caused_by":"BadRector"}]}`, ExitCode: 1}
 		}
-		return fakeReply{Stdout: `{"totals":{"changed_files":1,"errors":1},"changed_files":["good/fixed.php"],"errors":[{"message":"Syntax error","file":"good/broken.php","line":2}]}`, ExitCode: 1}
+		return runtimetest.Reply{Stdout: `{"totals":{"changed_files":1,"errors":1},"changed_files":["good/fixed.php"],"errors":[{"message":"Syntax error","file":"good/broken.php","line":2}]}`, ExitCode: 1}
 	})
-	result := runFixTool(t, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: []string{good, bad}})
+	result := runFixTool(t, fake, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: []string{good, bad}})
 	require.Len(t, result.Errors, 1)
 	assert.Contains(t, result.Errors[0].Stdout, "BadRector")
 	assert.Equal(t, "custom rules from rector.php", result.Note)
@@ -192,7 +193,7 @@ func TestRectorFixRetainsFindingsFromSuccessfulSibling(t *testing.T) {
 		Path: "good/broken.php", Line: 2, Message: "Syntax error",
 		Severity: validation.SeverityError, Identifier: "rector/error",
 	}}, result.Findings)
-	commands := fake.started("php")
+	commands := fake.Started("php")
 	assert.Len(t, commands, 2)
 	for _, command := range commands {
 		assert.NotContains(t, command.Args, "--dry-run")
@@ -201,8 +202,8 @@ func TestRectorFixRetainsFindingsFromSuccessfulSibling(t *testing.T) {
 
 func TestRectorUnexplainedExitDoesNotClaimNoChanges(t *testing.T) {
 	const output = `{"totals":{"changed_files":0,"errors":0}}`
-	_, root, directories := setupRector(t, rectorResponder(fakeReply{Stdout: output, ExitCode: 1}, fakeReply{}), "src")
-	result := runFixTool(t, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
+	fake, root, directories := setupRector(t, rectorResponder(runtimetest.Reply{Stdout: output, ExitCode: 1}, runtimetest.Reply{}), "src")
+	result := runFixTool(t, fake, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
 	require.Len(t, result.Errors, 1)
 	assert.Equal(t, output, result.Errors[0].Stdout)
 	assert.Empty(t, result.Findings)
@@ -211,11 +212,11 @@ func TestRectorUnexplainedExitDoesNotClaimNoChanges(t *testing.T) {
 
 func TestRectorFixReportsSourceErrors(t *testing.T) {
 	fake, root, directories := setupRector(t, rectorResponder(
-		fakeReply{Stdout: `{"totals":{"changed_files":0,"errors":1},"errors":[{"file":"src/broken.php","line":8,"message":"Syntax error, unexpected ':'"}]}`, ExitCode: 1},
-		fakeReply{},
+		runtimetest.Reply{Stdout: `{"totals":{"changed_files":0,"errors":1},"errors":[{"file":"src/broken.php","line":8,"message":"Syntax error, unexpected ':'"}]}`, ExitCode: 1},
+		runtimetest.Reply{},
 	), "src")
 	require.NoError(t, os.WriteFile(filepath.Join(root, "src", "broken.php"), []byte("<?php :"), 0o644))
-	result := runFixTool(t, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
+	result := runFixTool(t, fake, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
 	require.Empty(t, result.Errors)
 	require.Len(t, result.Findings, 1)
 	assert.Equal(t, validation.CheckResult{
@@ -223,7 +224,7 @@ func TestRectorFixReportsSourceErrors(t *testing.T) {
 		Severity: validation.SeverityError, Identifier: "rector/error",
 	}, result.Findings[0])
 	assert.Equal(t, "completed", result.Status())
-	assert.NotContains(t, fake.only(t, "php").Args, "--dry-run")
+	assert.NotContains(t, fake.Only(t, "php").Args, "--dry-run")
 }
 
 func TestRectorSourceErrorsThroughSymlinkedRoot(t *testing.T) {
@@ -252,9 +253,9 @@ func TestRectorSourceErrorsThroughSymlinkedRoot(t *testing.T) {
 					file = filepath.Join(alias, "other", "broken.php")
 				}
 				report := `{"totals":{"changed_files":0,"errors":1},"errors":[{"file":"` + file + `","line":8,"message":"Syntax error"}]}`
-				reply := fakeReply{Stdout: report, ExitCode: 1}
-				useFakeRuntime(t, rectorResponder(reply, reply))
-				result := runFixToolWithDryRun(t, Rector{}, ToolConfig{
+				reply := runtimetest.Reply{Stdout: report, ExitCode: 1}
+				fake := newFakeRuntime(rectorResponder(reply, reply))
+				result := runFixToolWithDryRun(t, fake, Rector{}, ToolConfig{
 					IsProject: true, RootDir: alias, SourceDirectories: []string{filepath.Join(resolved, "src")},
 				}, dryRun)
 
@@ -276,15 +277,15 @@ func TestRectorSourceErrorsThroughSymlinkedRoot(t *testing.T) {
 
 func TestRectorFixWithoutDiffs(t *testing.T) {
 	fake, root, directories := setupRector(t, rectorResponder(
-		fakeReply{Stdout: `{"totals":{"changed_files":1,"errors":0},"changed_files":["src/file.php"]}`},
-		fakeReply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`},
+		runtimetest.Reply{Stdout: `{"totals":{"changed_files":1,"errors":0},"changed_files":["src/file.php"]}`},
+		runtimetest.Reply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`},
 	), "src")
-	result := runFixTool(t, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
+	result := runFixTool(t, fake, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
 	require.Empty(t, result.Errors)
 	assert.Empty(t, result.Findings)
 	assert.Equal(t, "custom rules from rector.php", result.Note)
 	assert.Equal(t, []string{"src/file.php"}, result.ChangedFiles)
-	arguments := fake.only(t, "php").Args
+	arguments := fake.Only(t, "php").Args
 	assert.NotContains(t, arguments, "--dry-run")
 	assert.Contains(t, arguments, "process")
 }
@@ -292,11 +293,11 @@ func TestRectorFixWithoutDiffs(t *testing.T) {
 func TestRectorSyntaxErrorsOutsideSourcesRemainFailures(t *testing.T) {
 	for _, file := range []string{"src-other/broken.php", "src/../other/broken.php", "../outside.php"} {
 		t.Run(file, func(t *testing.T) {
-			_, root, directories := setupRector(t, rectorResponder(
-				fakeReply{Stdout: `{"totals":{"changed_files":0,"errors":1},"errors":[{"file":"` + file + `","line":8,"message":"Syntax error"}]}`, Stderr: "diagnostic", ExitCode: 1},
-				fakeReply{},
+			fake, root, directories := setupRector(t, rectorResponder(
+				runtimetest.Reply{Stdout: `{"totals":{"changed_files":0,"errors":1},"errors":[{"file":"` + file + `","line":8,"message":"Syntax error"}]}`, Stderr: "diagnostic", ExitCode: 1},
+				runtimetest.Reply{},
 			), "src")
-			result := runFixTool(t, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
+			result := runFixTool(t, fake, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories})
 			require.Len(t, result.Errors, 1)
 			assert.Empty(t, result.Findings)
 			assert.Contains(t, result.Errors[0].Stdout, file)
@@ -312,17 +313,17 @@ func TestRectorPreservesComposerFilesAfterFix(t *testing.T) {
 			name = "with lock"
 		}
 		t.Run(name, func(t *testing.T) {
-			useFakeRuntime(t, func(command runtime.Command) fakeReply {
+			fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 				if command.Name == "composer" {
 					writeTestFile(t, filepath.Join(command.Dir, "composer.json"), "changed")
 					writeTestFile(t, filepath.Join(command.Dir, "composer.lock"), "generated")
 					fakeComposerInstall(t, command.Dir, "")
-					return fakeReply{}
+					return runtimetest.Reply{}
 				}
 				if _, err := os.Stat(filepath.Join(command.Dir, "composer.lock")); err != nil {
-					return fakeReply{ExitCode: 3}
+					return runtimetest.Reply{ExitCode: 3}
 				}
-				return fakeReply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`}
+				return runtimetest.Reply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`}
 			})
 			root := t.TempDir()
 			manifest := filepath.Join(root, "composer.json")
@@ -332,7 +333,7 @@ func TestRectorPreservesComposerFilesAfterFix(t *testing.T) {
 			if lockExists {
 				require.NoError(t, os.WriteFile(lock, []byte("original"), 0o644))
 			}
-			result := runFixTool(t, Rector{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}})
+			result := runFixTool(t, fake, Rector{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}})
 			assert.Empty(t, result.Errors)
 			assert.Empty(t, result.Findings)
 			assert.Equal(t, "custom rules from rector.php", result.Note)
@@ -352,11 +353,11 @@ func TestRectorPreservesComposerFilesAfterFix(t *testing.T) {
 }
 
 func TestRectorDryRunPreservesOutsideRootPaths(t *testing.T) {
-	_, root, directories := setupRector(t, rectorResponder(
-		fakeReply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`},
-		fakeReply{Stdout: `{"totals":{"changed_files":1,"errors":0},"changed_files":["../shared/file.php"]}`, ExitCode: 2},
+	fake, root, directories := setupRector(t, rectorResponder(
+		runtimetest.Reply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`},
+		runtimetest.Reply{Stdout: `{"totals":{"changed_files":1,"errors":0},"changed_files":["../shared/file.php"]}`, ExitCode: 2},
 	), "src")
-	result := runFixToolWithDryRun(t, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories}, true)
+	result := runFixToolWithDryRun(t, fake, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories}, true)
 	assert.Empty(t, result.Errors)
 	assert.ElementsMatch(t, []validation.CheckResult{{
 		Path: filepath.Join(filepath.Dir(root), "shared", "file.php"), Line: 1,
@@ -366,15 +367,15 @@ func TestRectorDryRunPreservesOutsideRootPaths(t *testing.T) {
 }
 
 func TestRectorFixDryRunDoesNotWrite(t *testing.T) {
-	_, root, directories := setupRector(t, func(command runtime.Command) fakeReply {
+	fake, root, directories := setupRector(t, func(command runtime.Command) runtimetest.Reply {
 		switch {
 		case !slices.Contains(command.Args, "--dry-run"):
 			writeTestFile(t, filepath.Join(command.Dir, "src", "file.php"), "changed")
-			return fakeReply{ExitCode: 3}
+			return runtimetest.Reply{ExitCode: 3}
 		case !slices.Contains(command.Args, "--clear-cache"):
-			return fakeReply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`}
+			return runtimetest.Reply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`}
 		}
-		return fakeReply{
+		return runtimetest.Reply{
 			Stdout:   `{"totals":{"changed_files":1,"errors":0},"file_diffs":[{"file":"src/file.php","diff":"proposed diff","applied_rectors":["ExampleRector"]}]}`,
 			ExitCode: 2,
 		}
@@ -383,7 +384,7 @@ func TestRectorFixDryRunDoesNotWrite(t *testing.T) {
 	require.NoError(t, os.WriteFile(file, []byte("<?php // unchanged\n"), 0o600))
 	config := ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories}
 	for range 2 {
-		result := runFixToolWithDryRun(t, Rector{}, config, true)
+		result := runFixToolWithDryRun(t, fake, Rector{}, config, true)
 		assert.Empty(t, result.Errors)
 		assert.Equal(t, "custom rules from rector.php", result.Note)
 		assert.ElementsMatch(t, []validation.CheckResult{{
@@ -417,11 +418,11 @@ func TestRectorFixDryRunOutcomes(t *testing.T) {
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			fake, root, directories := setupRector(t, rectorResponder(
-				fakeReply{Stdout: "Write pass must not run", Stderr: "diagnostic", ExitCode: 3},
-				fakeReply{Stdout: scenario.output, Stderr: "diagnostic", ExitCode: scenario.exit},
+				runtimetest.Reply{Stdout: "Write pass must not run", Stderr: "diagnostic", ExitCode: 3},
+				runtimetest.Reply{Stdout: scenario.output, Stderr: "diagnostic", ExitCode: scenario.exit},
 			), "src")
 			require.NoError(t, os.WriteFile(filepath.Join(root, "src", "broken.php"), []byte("<?php :"), 0o644))
-			result := runFixToolWithDryRun(t, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories}, true)
+			result := runFixToolWithDryRun(t, fake, Rector{}, ToolConfig{IsProject: true, RootDir: root, SourceDirectories: directories}, true)
 			assert.Equal(t, scenario.failed, len(result.Errors) > 0)
 			assert.ElementsMatch(t, scenario.findings, result.Findings)
 			assert.Equal(t, "custom rules from rector.php", result.Note)
@@ -430,23 +431,23 @@ func TestRectorFixDryRunOutcomes(t *testing.T) {
 				assert.Equal(t, scenario.output, result.Errors[0].Stdout)
 				assert.Equal(t, "diagnostic", result.Errors[0].Stderr)
 			}
-			assert.Contains(t, fake.only(t, "php").Args, "--dry-run")
+			assert.Contains(t, fake.Only(t, "php").Args, "--dry-run")
 		})
 	}
 }
 
 func TestRectorPreservesComposerFilesOnPreparationFailure(t *testing.T) {
-	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		writeTestFile(t, filepath.Join(command.Dir, "composer.json"), "changed")
 		writeTestFile(t, filepath.Join(command.Dir, "composer.lock"), "generated")
-		return fakeReply{Stderr: "installation failed", ExitCode: 1}
+		return runtimetest.Reply{Stderr: "installation failed", ExitCode: 1}
 	})
 	root := t.TempDir()
 	manifest := []byte(`{"require":{"shopware/core":"*"}}`)
 	lock := []byte("original lock")
 	require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), manifest, 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "composer.lock"), lock, 0o644))
-	result := runFixTool(t, Rector{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}, MinShopwareVersion: "6.7.0.0"})
+	result := runFixTool(t, fake, Rector{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}, MinShopwareVersion: "6.7.0.0"})
 	require.NotEmpty(t, result.Errors)
 	assert.Equal(t, "installation failed", result.Errors[0].Stderr)
 	actualManifest, err := os.ReadFile(filepath.Join(root, "composer.json"))
@@ -469,12 +470,12 @@ func TestRectorDependenciesAndReporting(t *testing.T) {
 		{name: "extension dry run", localVendor: true, dryRun: true},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			fake := useFakeRuntime(t, func(command runtime.Command) fakeReply {
+			fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 				if command.Name == "composer" {
 					fakeComposerInstall(t, command.Dir, "6.7.0.0")
-					return fakeReply{}
+					return runtimetest.Reply{}
 				}
-				reply := fakeReply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`}
+				reply := runtimetest.Reply{Stdout: `{"totals":{"changed_files":0,"errors":0}}`}
 				if scenario.fail {
 					reply.ExitCode = 1
 				}
@@ -495,7 +496,7 @@ func TestRectorDependenciesAndReporting(t *testing.T) {
 			}
 			tools := t.TempDir()
 			cfg := ToolConfig{RootDir: root, ToolDirectory: tools, SourceDirectories: []string{root}, MinShopwareVersion: "6.7.0.0", CheckAgainst: CheckAgainstHighest, IsProject: scenario.project}
-			result := runFixToolWithDryRun(t, Rector{}, cfg, scenario.dryRun)
+			result := runFixToolWithDryRun(t, fake, Rector{}, cfg, scenario.dryRun)
 			assert.Equal(t, scenario.fail, len(result.Errors) > 0)
 			workDir := filepath.Join(root, "var/cache/shopware-cli/composer-lowest")
 			note := "Shopware 6.7.0.0 (lowest); bundled rules for Shopware 6.7"
@@ -503,9 +504,9 @@ func TestRectorDependenciesAndReporting(t *testing.T) {
 			if scenario.project {
 				workDir = root
 				note = "Shopware 6.7.15.1; bundled rules for Shopware 6.7"
-				assert.Empty(t, fake.started("composer"))
+				assert.Empty(t, fake.Started("composer"))
 			} else {
-				composer := fake.only(t, "composer")
+				composer := fake.Only(t, "composer")
 				assert.Contains(t, composer.Args, "--prefer-lowest")
 				assert.Equal(t, "0", composer.Env["COMPOSER_POLICY_ADVISORIES_BLOCK"])
 			}
@@ -522,7 +523,7 @@ func TestRectorDependenciesAndReporting(t *testing.T) {
 			if !scenario.project {
 				assert.Equal(t, CheckAgainstLowest, tracking.CommandTags()[tracking.TagCheckAgainst])
 			}
-			rector := fake.only(t, "php")
+			rector := fake.Only(t, "php")
 			assert.Equal(t, scenario.dryRun, slices.Contains(rector.Args, "--dry-run"))
 			assert.Equal(t, []string{expectedConfig}, options(rector.Args, "--config"))
 			assert.Equal(t, []string{filepath.Join(workDir, "vendor/autoload.php")}, options(rector.Args, "--autoload-file"))
@@ -550,12 +551,12 @@ func TestRectorExtensionReportsCachedPaths(t *testing.T) {
 			name = "dry run"
 		}
 		t.Run(name, func(t *testing.T) {
-			useFakeRuntime(t, func(command runtime.Command) fakeReply {
+			fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 				if command.Name == "composer" {
 					fakeComposerInstall(t, command.Dir, "")
-					return fakeReply{}
+					return runtimetest.Reply{}
 				}
-				return fakeReply{
+				return runtimetest.Reply{
 					Stdout:   `{"totals":{"changed_files":1,"errors":1},"changed_files":["../../../../src/changed.php"],"errors":[{"file":"../../../../src/broken.php","message":"Syntax error","line":2}]}`,
 					ExitCode: 1,
 				}
@@ -567,7 +568,7 @@ func TestRectorExtensionReportsCachedPaths(t *testing.T) {
 			require.NoError(t, os.Mkdir(source, 0o755))
 			require.NoError(t, os.WriteFile(filepath.Join(source, "changed.php"), []byte("<?php"), 0o644))
 			require.NoError(t, os.WriteFile(filepath.Join(source, "broken.php"), []byte("<?php :"), 0o644))
-			result := runFixToolWithDryRun(t, Rector{}, ToolConfig{RootDir: root, SourceDirectories: []string{source}}, dryRun)
+			result := runFixToolWithDryRun(t, fake, Rector{}, ToolConfig{RootDir: root, SourceDirectories: []string{source}}, dryRun)
 			require.Empty(t, result.Errors)
 			expected := []validation.CheckResult{{
 				Path: "src/broken.php", Line: 2, Message: "Syntax error",
