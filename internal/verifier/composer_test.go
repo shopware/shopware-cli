@@ -17,7 +17,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/orchestration/executor"
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/local"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/runtimetest"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
@@ -182,7 +185,7 @@ func TestPrepareComposerAutoloadKeepsProjectVendor(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "composer.json"), []byte(`{"require": {"shopware/core": "*"}}`), 0o644))
 	require.NoError(t, os.Mkdir(filepath.Join(rootDir, "vendor"), 0o755))
 
-	autoloadFile, toolErr := prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir, IsProject: true}, testExecution())
+	autoloadFile, toolErr := prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir, IsProject: true}, testExecution(local.New()))
 	require.Nil(t, toolErr)
 
 	assert.Equal(t, filepath.Join(rootDir, "vendor", "autoload.php"), autoloadFile)
@@ -196,7 +199,7 @@ func TestPrepareComposerAutoloadRequiresProjectVendor(t *testing.T) {
 	rootDir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "composer.json"), []byte(`{"require": {"shopware/core": "*"}}`), 0o644))
 
-	_, err := prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir, IsProject: true}, testExecution())
+	_, err := prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir, IsProject: true}, testExecution(local.New()))
 	require.NotNil(t, err)
 
 	assert.NoDirExists(t, filepath.Join(rootDir, "vendor"))
@@ -204,9 +207,9 @@ func TestPrepareComposerAutoloadRequiresProjectVendor(t *testing.T) {
 }
 
 func TestPrepareComposerAutoloadUpdatesCacheOnEveryRun(t *testing.T) {
-	fake := useFakeRuntime(t, func(command runtime.Command) fakeReply {
+	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		fakeComposerInstall(t, command.Dir, "")
-		return fakeReply{}
+		return runtimetest.Reply{}
 	})
 
 	rootDir := t.TempDir()
@@ -219,7 +222,7 @@ func TestPrepareComposerAutoloadUpdatesCacheOnEveryRun(t *testing.T) {
 
 	modes := []string{"", CheckAgainstLowest, CheckAgainstHighest, CheckAgainstLowest, CheckAgainstHighest}
 	for _, checkAgainst := range modes {
-		autoloadFile, toolErr := prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir, CheckAgainst: checkAgainst}, testExecution())
+		autoloadFile, toolErr := prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir, CheckAgainst: checkAgainst}, testExecution(fake))
 		require.Nil(t, toolErr)
 
 		mode := checkAgainst
@@ -237,7 +240,7 @@ func TestPrepareComposerAutoloadUpdatesCacheOnEveryRun(t *testing.T) {
 		assert.Equal(t, dependencies, cached)
 	}
 
-	runs := fake.started("composer")
+	runs := fake.Started("composer")
 	require.Len(t, runs, len(modes))
 	for i, mode := range modes {
 		assert.Equal(t, mode == CheckAgainstLowest, slices.Contains(runs[i].Args, "--prefer-lowest"))
@@ -262,15 +265,15 @@ func TestPrepareComposerAutoloadUpdatesCacheOnEveryRun(t *testing.T) {
 func TestPrepareComposerAutoloadRunsComposerOneAtATime(t *testing.T) {
 	// A fake composer fails when another one is still running.
 	var running atomic.Bool
-	useFakeRuntime(t, func(command runtime.Command) fakeReply {
+	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		if !running.CompareAndSwap(false, true) {
-			return fakeReply{ExitCode: 1}
+			return runtimetest.Reply{ExitCode: 1}
 		}
 		defer running.Store(false)
 
 		time.Sleep(100 * time.Millisecond)
 		fakeComposerInstall(t, command.Dir, "")
-		return fakeReply{}
+		return runtimetest.Reply{}
 	})
 
 	rootDir := t.TempDir()
@@ -280,7 +283,7 @@ func TestPrepareComposerAutoloadRunsComposerOneAtATime(t *testing.T) {
 	toolErrs := make([]*ToolError, 2)
 	for i := range toolErrs {
 		group.Go(func() {
-			_, toolErrs[i] = prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir}, testExecution())
+			_, toolErrs[i] = prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir}, testExecution(fake))
 		})
 	}
 	group.Wait()
@@ -301,8 +304,8 @@ func TestEnsureValidationCacheDirIgnoresItselfInGit(t *testing.T) {
 	assert.Equal(t, "*\n", string(gitignore))
 }
 
-func testExecution() *ToolExecution {
-	return NewToolExecution(newTestExecutor(), func([]validation.CheckResult) bool { return true })
+func testExecution(target runtime.Runtime) *ToolExecution {
+	return NewToolExecution(executor.New(target), func([]validation.CheckResult) bool { return true })
 }
 
 func entryNames(entries []os.DirEntry) []string {

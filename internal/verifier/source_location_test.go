@@ -11,6 +11,7 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/archiver"
 	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/local"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
@@ -29,7 +30,7 @@ func TestZipValidationUsesArchiveRelativePaths(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, ext.GetPath())
 
-	toolResult := runCheckTool(t, Builtin{}, ToolConfig{
+	toolResult := runCheckTool(t, local.New(), Builtin{}, ToolConfig{
 		Extensions: []extension.Extension{ext},
 		RootDir:    ext.GetPath(),
 	})
@@ -73,7 +74,7 @@ func TestDirectoryValidationUsesExtensionRelativePaths(t *testing.T) {
 	ext, err := extension.GetExtensionByFolder(t.Context(), pluginDir)
 	require.NoError(t, err)
 
-	toolResult := runCheckTool(t, Builtin{}, ToolConfig{
+	toolResult := runCheckTool(t, local.New(), Builtin{}, ToolConfig{
 		Extensions:        []extension.Extension{ext},
 		RootDir:           pluginDir,
 		InputWasDirectory: true,
