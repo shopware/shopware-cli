@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/local"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
@@ -34,7 +35,7 @@ func TestBuiltinScopesExtensionIgnores(t *testing.T) {
 					exts[0], exts[1] = exts[1], exts[0]
 				}
 
-				toolResult := runCheckTool(t, Builtin{}, ToolConfig{
+				toolResult := runCheckTool(t, local.New(), Builtin{}, ToolConfig{
 					Extensions: exts,
 					RootDir:    p.Root,
 				})
