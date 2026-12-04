@@ -9,7 +9,9 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
+	"github.com/shopware/shopware-cli/internal/orchestration/executor"
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/runtimetest"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -26,16 +28,16 @@ func TestSetupToolsFailureLogging(t *testing.T) {
 				t.Run(mode.name, func(t *testing.T) {
 					t.Setenv("SHOPWARE_CLI_CACHE_DIR", t.TempDir())
 					t.Setenv("SHOPWARE_CLI_TOOLS_DIR", "")
-					useFakeRuntime(t, func(command runtime.Command) fakeReply {
+					fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 						switch command.Name {
 						case failingTool:
-							return fakeReply{Stdout: "Dependency install diagnostic", ExitCode: 7}
+							return runtimetest.Reply{Stdout: "Dependency install diagnostic", ExitCode: 7}
 						case "php":
-							return fakeReply{Stdout: "PHP 8.2.0 (cli)"}
+							return runtimetest.Reply{Stdout: "PHP 8.2.0 (cli)"}
 						case "node":
-							return fakeReply{Stdout: "v20.0.0"}
+							return runtimetest.Reply{Stdout: "v20.0.0"}
 						}
-						return fakeReply{}
+						return runtimetest.Reply{}
 					})
 
 					core, logs := observer.New(zap.InfoLevel)
@@ -44,7 +46,7 @@ func TestSetupToolsFailureLogging(t *testing.T) {
 						ctx = logging.DisableLogger(ctx)
 					}
 
-					err := SetupTools(ctx, newTestExecutor(), "logging-test")
+					err := SetupTools(ctx, executor.New(fake), "logging-test")
 					var exitError *runtime.ExitError
 					require.ErrorAs(t, err, &exitError)
 					assert.Equal(t, 7, exitError.Code)
@@ -71,21 +73,21 @@ func TestSetupToolsRejectsOldRuntimes(t *testing.T) {
 			cache := t.TempDir()
 			t.Setenv("SHOPWARE_CLI_CACHE_DIR", cache)
 			t.Setenv("SHOPWARE_CLI_TOOLS_DIR", "")
-			fake := useFakeRuntime(t, func(command runtime.Command) fakeReply {
+			fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 				switch command.Name {
 				case "php":
-					return fakeReply{Stdout: versions.php}
+					return runtimetest.Reply{Stdout: versions.php}
 				case "node":
-					return fakeReply{Stdout: versions.node}
+					return runtimetest.Reply{Stdout: versions.node}
 				}
-				return fakeReply{}
+				return runtimetest.Reply{}
 			})
 
-			err := SetupTools(logging.DisableLogger(t.Context()), newTestExecutor(), "old-runtime")
+			err := SetupTools(logging.DisableLogger(t.Context()), executor.New(fake), "old-runtime")
 
 			assert.Error(t, err)
-			assert.Empty(t, fake.started("composer"))
-			assert.Empty(t, fake.started("npm"))
+			assert.Empty(t, fake.Started("composer"))
+			assert.Empty(t, fake.Started("npm"))
 			assert.NoDirExists(t, filepath.Join(cache, "tools", "old-runtime"))
 		})
 	}

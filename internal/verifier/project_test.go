@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/local"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
@@ -41,7 +42,7 @@ func TestProjectBuiltinValidatesOnlyIncludedLocalExtensions(t *testing.T) {
 	assert.True(t, cfg.InputWasDirectory)
 	require.Len(t, cfg.Extensions, 2)
 
-	toolResult := runCheckTool(t, Builtin{}, *cfg)
+	toolResult := runCheckTool(t, local.New(), Builtin{}, *cfg)
 	require.Empty(t, toolResult.Errors)
 	var xmlPaths []string
 	for _, result := range toolResult.Findings {
@@ -192,7 +193,7 @@ func TestProjectBuiltinPHPVersion(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, cfg.Extensions, 1)
 
-			toolResult := runCheckTool(t, Builtin{}, *cfg)
+			toolResult := runCheckTool(t, local.New(), Builtin{}, *cfg)
 			require.Empty(t, toolResult.Errors)
 			var lintResults []validation.CheckResult
 			for _, result := range toolResult.Findings {
