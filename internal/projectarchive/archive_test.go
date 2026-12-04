@@ -32,17 +32,27 @@ func localFileRoots(root string) FileRoots {
 }
 
 // testMetadata is a minimal valid metadata.json.
-const testMetadata = `{"format_version": 1, "source": {"shopware_version": "6.7.1.0"}}`
+const testMetadata = `{"format_version": 1, "created_at": "2026-08-11T12:00:00Z", "source": {"shopware_version": "6.7.1.0", "database": {"vendor": "mysql", "version": "8.4.6"}}}`
 
-// writeImportArchive writes an archive with the given public files, if any,
-// and optionally a database dump.
-func writeImportArchive(t *testing.T, publicFiles map[string]string, withDatabase bool) string {
+// testDump is the database dump of test archives.
+const testDump = "SELECT 1;"
+
+// testDatabaseSource is the source database fakeDumper reports.
+var testDatabaseSource = DatabaseSource{Vendor: "mysql", Version: "8.4.6"}
+
+// fakeDumper writes testDump instead of dumping a database.
+type fakeDumper struct{}
+
+func (fakeDumper) Dump(_ context.Context, output string, _ Components) (DatabaseSource, error) {
+	return testDatabaseSource, os.WriteFile(output, []byte(testDump), 0o600)
+}
+
+// writeImportArchive writes an archive with a database dump and the given
+// public files, if any.
+func writeImportArchive(t *testing.T, publicFiles map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
-	entries := map[string]string{metadataEntry: testMetadata}
-	if withDatabase {
-		entries[databaseEntry] = "SELECT 1;"
-	}
+	entries := map[string]string{metadataEntry: testMetadata, databaseEntry: testDump}
 	if publicFiles != nil {
 		entries[publicFilesEntry] = testPayload(t, publicFiles)
 	}
@@ -127,6 +137,7 @@ func TestExportImportFilesRoundTrip(t *testing.T) {
 		Environment:     executor.NewLocal(sourceProject),
 		FileRoots:       localFileRoots(sourceProject),
 		ShopwareVersion: "6.7.1.0",
+		Database:        fakeDumper{},
 	}))
 
 	info, err := os.Stat(archive)
@@ -138,7 +149,7 @@ func TestExportImportFilesRoundTrip(t *testing.T) {
 	assert.Equal(t, files, contents.Components)
 	assert.Equal(t, FormatVersion, contents.Metadata.FormatVersion)
 	assert.Equal(t, "6.7.1.0", contents.Metadata.Source.ShopwareVersion)
-	assert.Nil(t, contents.Metadata.Source.Database)
+	assert.Equal(t, testDatabaseSource, contents.Metadata.Source.Database)
 
 	target := t.TempDir()
 	sharedDir(t, target, "public/media")
@@ -153,7 +164,7 @@ func TestExportImportFilesRoundTrip(t *testing.T) {
 	require.NoError(t, os.Chmod(sealed, 0o555))
 	t.Cleanup(func() { _ = os.Chmod(sealed, 0o755) })
 
-	require.NoError(t, importArchive(t, archive, filepath.Join(target, "project"), nil))
+	require.NoError(t, importArchive(t, archive, filepath.Join(target, "project"), openExecer(noopExecer{})))
 
 	assert.FileExists(t, filepath.Join(target, "shared/public/media/a/logo.png"))
 	assert.FileExists(t, filepath.Join(target, "shared/public/thumbnail/a/logo_400x400.png"))
@@ -182,6 +193,7 @@ func TestExportSkipsMissingDirectories(t *testing.T) {
 		Environment:     executor.NewLocal(project),
 		FileRoots:       localFileRoots(project),
 		ShopwareVersion: "6.7.1.0",
+		Database:        fakeDumper{},
 	}))
 
 	assert.NoDirExists(t, filepath.Join(project, "files"), "export must not write to the source")
@@ -211,6 +223,7 @@ func TestExportRefusesExistingOutput(t *testing.T) {
 				Environment:     executor.NewLocal(project),
 				FileRoots:       localFileRoots(project),
 				ShopwareVersion: "6.7.1.0",
+				Database:        fakeDumper{},
 			})
 			require.ErrorContains(t, err, "already exists")
 
@@ -259,6 +272,7 @@ func TestExportToleratesFilesChangedByGNUTar(t *testing.T) {
 				Environment:     executor.NewLocal(project),
 				FileRoots:       localFileRoots(project),
 				ShopwareVersion: "6.7.1.0",
+				Database:        fakeDumper{},
 			})
 			if !tc.wantErr {
 				assert.NoError(t, err)
@@ -288,7 +302,7 @@ func (noopExecer) ExecContext(context.Context, string, ...any) (sql.Result, erro
 }
 
 func TestImportEmptiesFilesMissingFromArchive(t *testing.T) {
-	archive := writeImportArchive(t, nil, true)
+	archive := writeImportArchive(t, nil)
 
 	project := t.TempDir()
 	writeFile(t, filepath.Join(project, "public/media/a/stale.png"), "stale")
@@ -306,7 +320,7 @@ func TestImportEmptiesFilesMissingFromArchive(t *testing.T) {
 }
 
 func TestImportAdoptsTargetPermissions(t *testing.T) {
-	archive := writeImportArchive(t, map[string]string{"media/a/new.png": "new", "thumbnail/a/new.png": "new"}, false)
+	archive := writeImportArchive(t, map[string]string{"media/a/new.png": "new", "thumbnail/a/new.png": "new"})
 
 	// The web server shares the group, so the target is group-writable.
 	project := t.TempDir()
@@ -318,7 +332,7 @@ func TestImportAdoptsTargetPermissions(t *testing.T) {
 	require.NoError(t, os.MkdirAll(thumbnail, 0o750))
 	require.NoError(t, os.Chmod(thumbnail, 0o750))
 
-	require.NoError(t, importArchive(t, archive, project, nil))
+	require.NoError(t, importArchive(t, archive, project, openExecer(noopExecer{})))
 
 	// Modes of an existing file and of the directory.
 	assertMode(t, filepath.Join(media, "a/new.png"), 0o660)
@@ -332,6 +346,7 @@ func TestImportHidesPrivateFilesFromOtherUsers(t *testing.T) {
 	archive := filepath.Join(t.TempDir(), "archive.tar.gz")
 	writeTestArchive(t, archive, map[string]string{
 		metadataEntry:     testMetadata,
+		databaseEntry:     testDump,
 		privateFilesEntry: testPayload(t, map[string]string{"documents/invoice.pdf": "invoice"}),
 	})
 
@@ -356,7 +371,7 @@ func TestImportHidesPrivateFilesFromOtherUsers(t *testing.T) {
 				require.NoError(t, os.Chmod(filepath.Join(files, "old.pdf"), 0o644))
 			}
 
-			require.NoError(t, importArchive(t, archive, project, nil))
+			require.NoError(t, importArchive(t, archive, project, openExecer(noopExecer{})))
 
 			// Owner and group keep their access, e.g. a web server group.
 			assertMode(t, filepath.Join(files, "documents/invoice.pdf"), tc.wantFile)
@@ -369,6 +384,7 @@ func TestTargetFilePermissionsMatchImport(t *testing.T) {
 	archive := filepath.Join(t.TempDir(), "archive.tar.gz")
 	writeTestArchive(t, archive, map[string]string{
 		metadataEntry:     testMetadata,
+		databaseEntry:     testDump,
 		publicFilesEntry:  testPayload(t, map[string]string{"media/a/new.png": "new", "thumbnail/a/new.png": "new"}),
 		privateFilesEntry: testPayload(t, map[string]string{"documents/invoice.pdf": "invoice"}),
 	})
@@ -409,7 +425,7 @@ func TestTargetFilePermissionsMatchImport(t *testing.T) {
 		assert.False(t, shown[name].OwnerMismatch())
 	}
 
-	require.NoError(t, importArchive(t, archive, project, nil))
+	require.NoError(t, importArchive(t, archive, project, openExecer(noopExecer{})))
 
 	// The import applies the shown modes.
 	assert.Equal(t, [2]string{"0770", "0660"}, [2]string{shown["media"].DirMode, shown["media"].FileMode})
@@ -448,7 +464,7 @@ func TestImportFailsBeforeDatabaseWhenFilesCannotBeRemoved(t *testing.T) {
 		t.Skip("root can remove every file")
 	}
 
-	archive := writeImportArchive(t, map[string]string{"media/a/new.png": "new"}, true)
+	archive := writeImportArchive(t, map[string]string{"media/a/new.png": "new"})
 
 	// A subdirectory of another user, e.g. the web server, that the importing
 	// user may not change.
@@ -476,7 +492,7 @@ func (failingExecer) ExecContext(context.Context, string, ...any) (sql.Result, e
 }
 
 func TestImportKeepsFilesWhenDatabaseImportFails(t *testing.T) {
-	archive := writeImportArchive(t, map[string]string{"media/a/new.png": "new"}, true)
+	archive := writeImportArchive(t, map[string]string{"media/a/new.png": "new"})
 
 	project := t.TempDir()
 	writeFile(t, filepath.Join(project, "public/media/a/old.png"), "old")
@@ -496,12 +512,12 @@ func TestImportReportsCorruptFilesPayload(t *testing.T) {
 	payload := testPayload(t, map[string]string{"media/a/new.png": strings.Repeat("new", 10000)})
 	archive := filepath.Join(t.TempDir(), "archive.tar.gz")
 	// The outer archive is intact, the payload ends in the middle.
-	writeTestArchive(t, archive, map[string]string{metadataEntry: testMetadata, publicFilesEntry: payload[:len(payload)/2]})
+	writeTestArchive(t, archive, map[string]string{metadataEntry: testMetadata, databaseEntry: testDump, publicFilesEntry: payload[:len(payload)/2]})
 
 	project := t.TempDir()
 	writeFile(t, filepath.Join(project, "public/media/a/old.png"), "old")
 
-	err := importArchive(t, archive, project, nil)
+	err := importArchive(t, archive, project, openExecer(noopExecer{}))
 	require.ErrorIs(t, err, io.ErrUnexpectedEOF, "the cause must not be hidden by the failing tar")
 
 	assert.FileExists(t, filepath.Join(project, "public/media/a/old.png"))
@@ -518,7 +534,7 @@ func (e cancellingExecer) ExecContext(ctx context.Context, _ string, _ ...any) (
 }
 
 func TestImportCancelledDuringDatabaseRemovesStagedFiles(t *testing.T) {
-	archive := writeImportArchive(t, map[string]string{"media/a/new.png": "new"}, true)
+	archive := writeImportArchive(t, map[string]string{"media/a/new.png": "new"})
 
 	project := t.TempDir()
 	writeFile(t, filepath.Join(project, "public/media/a/old.png"), "old")
@@ -543,7 +559,7 @@ func TestImportCancelledDuringDatabaseRemovesStagedFiles(t *testing.T) {
 }
 
 func TestInspectValidatesArchive(t *testing.T) {
-	validMetadata := `{"format_version": 1, "created_at": "2026-08-11T12:00:00Z", "source": {"shopware_version": "6.7.1.0"}, "unknown": true}`
+	validMetadata := `{"format_version": 1, "created_at": "2026-08-11T12:00:00Z", "source": {"shopware_version": "6.7.1.0", "database": {"vendor": "mysql", "version": "8.4.6"}}, "unknown": true}`
 
 	cases := []struct {
 		name    string
@@ -555,8 +571,9 @@ func TestInspectValidatesArchive(t *testing.T) {
 		{name: "dot-prefixed entries", entries: map[string]string{"./" + metadataEntry: validMetadata, "./" + databaseEntry: "SELECT 1;"}},
 		{name: "missing metadata", entries: map[string]string{databaseEntry: "SELECT 1;"}, wantErr: "metadata.json is missing"},
 		{name: "unknown format version", entries: map[string]string{metadataEntry: `{"format_version": 2}`, databaseEntry: ""}, wantErr: "unsupported format version 2"},
+		{name: "missing required fields", entries: map[string]string{metadataEntry: `{"format_version": 1, "source": {"shopware_version": "6.7.1.0"}}`, databaseEntry: ""}, wantErr: "metadata.json is missing created_at, source.database.vendor, source.database.version"},
 		{name: "two database payloads", entries: map[string]string{metadataEntry: validMetadata, databaseEntry: "", "database/@.json": "{}"}, wantErr: "both"},
-		{name: "no components", entries: map[string]string{metadataEntry: validMetadata}, wantErr: "neither"},
+		{name: "files without database", entries: map[string]string{metadataEntry: validMetadata, publicFilesEntry: ""}, wantErr: "database.sql is missing"},
 	}
 
 	for _, tc := range cases {
@@ -570,7 +587,7 @@ func TestInspectValidatesArchive(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, Components{Database: true}, contents.Components)
+			assert.Equal(t, Components{}, contents.Components)
 		})
 	}
 }

@@ -25,20 +25,20 @@ type ImportOptions struct {
 	Contents *Contents
 	// Environment runs the file transfer commands.
 	Environment Environment
-	// FileRoots are the roots of the file components the import replaces, as
-	// returned by ResolveFileRoots for Contents.FilesReplaced.
+	// FileRoots are the roots of all file components, as returned by
+	// ResolveFileRoots for AllFiles: the import replaces or empties each.
 	FileRoots FileRoots
-	// OpenDatabase opens the connection that executes the SQL dump, required
-	// for the database component. It is called only after the files are
-	// staged, so the connection cannot time out while they are extracted.
+	// OpenDatabase opens the connection that executes the SQL dump. It is
+	// called only after the files are staged, so the connection cannot time
+	// out while they are extracted.
 	OpenDatabase func(ctx context.Context) (sqlshell.Execer, func(), error)
 }
 
 // Import replaces the project's components with the archive's: the tables
 // contained in the dump are recreated, and the media and thumbnail directories
 // of the public filesystem and the whole private filesystem are replaced with
-// the archived files. File components missing from an archive with a database
-// are emptied, see Components.FilesToEmpty.
+// the archived files. File components missing from the archive are emptied,
+// see Components.FilesToEmpty.
 //
 // The files are extracted into staging directories first, so an unwritable
 // target or a corrupt archive fails before the database is touched. They
@@ -60,10 +60,8 @@ func Import(ctx context.Context, opts ImportOptions) (err error) {
 		return err
 	}
 
-	if opts.Contents.Database {
-		if err := importDatabase(ctx, opts); err != nil {
-			return err
-		}
+	if err := importDatabase(ctx, opts); err != nil {
+		return err
 	}
 
 	for _, s := range staged {

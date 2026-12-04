@@ -40,7 +40,7 @@ stay untouched. The media and thumbnail directories of the public filesystem and
 the whole private filesystem are replaced with the archived files. They are
 extracted next to the existing files first and replace them after the database
 import, so a failure before that leaves the files untouched.
-When the archive contains the database but no files, the imported database has
+When the archive contains no files of a filesystem, the imported database has
 no rows for them, so their directories are emptied as well.
 For now only the local filesystem adapter is supported, not S3 or other adapters.
 The imported files get the owner and modes shown in the summary, which follow
@@ -65,8 +65,6 @@ confirmation, which is required without an interactive terminal.`,
 			return err
 		}
 
-		components := contents.Components
-
 		projectRoot, err := shop.FindClosestShopwareProject(false)
 		if err != nil {
 			return err
@@ -77,12 +75,12 @@ confirmation, which is required without an interactive terminal.`,
 			return err
 		}
 
-		fileRoots, err := projectarchive.ResolveFileRoots(cmd.Context(), cmdExecutor, contents.FilesReplaced())
+		fileRoots, err := projectarchive.ResolveFileRoots(cmd.Context(), cmdExecutor, projectarchive.AllFiles)
 		if err != nil {
 			return err
 		}
 
-		permissions, err := projectarchive.TargetFilePermissions(cmd.Context(), cmdExecutor, fileRoots, components)
+		permissions, err := projectarchive.TargetFilePermissions(cmd.Context(), cmdExecutor, fileRoots, contents.Components)
 		if err != nil {
 			return err
 		}
@@ -117,28 +115,26 @@ confirmation, which is required without an interactive terminal.`,
 			return err
 		}
 
-		if components.Database {
-			dbConn, err := cmdExecutor.DatabaseConnection(cmd.Context())
-			if err != nil {
-				return err
-			}
-			// Fail before the files are extracted, Import opens its own
-			// connection afterwards.
-			_, closeDB, err := dbConn.Open(cmd.Context())
-			if err != nil {
-				return err
-			}
-			closeDB()
-			opts.OpenDatabase = func(ctx context.Context) (sqlshell.Execer, func(), error) {
-				return dbConn.Open(ctx)
-			}
+		dbConn, err := cmdExecutor.DatabaseConnection(cmd.Context())
+		if err != nil {
+			return err
+		}
+		// Fail before the files are extracted, Import opens its own
+		// connection afterwards.
+		_, closeDB, err := dbConn.Open(cmd.Context())
+		if err != nil {
+			return err
+		}
+		closeDB()
+		opts.OpenDatabase = func(ctx context.Context) (sqlshell.Execer, func(), error) {
+			return dbConn.Open(ctx)
 		}
 
 		if err := projectarchive.Import(cmd.Context(), opts); err != nil {
 			return err
 		}
 
-		printImportNextSteps(cmd.OutOrStdout(), components)
+		printImportNextSteps(cmd.OutOrStdout())
 
 		return nil
 	},
@@ -158,31 +154,26 @@ func describeTarget(cmdExecutor executor.Executor, projectRoot string) string {
 }
 
 func printImportPlan(w io.Writer, archive, target, targetVersion string, contents *projectarchive.Contents, permissions []projectarchive.FilePermissions) {
-	emptyFiles := contents.FilesToEmpty()
-	lines := []struct {
+	files := []struct {
 		label       string
 		inArchive   bool
-		emptied     bool
 		action      string
 		emptyAction string
 	}{
-		{"Database", contents.Database, false, "replace the tables included in the archive", ""},
-		{"Public files", contents.PublicFiles, emptyFiles.PublicFiles, "replace media and thumbnails", "not in the archive, remove media and thumbnails"},
-		{"Private files", contents.PrivateFiles, emptyFiles.PrivateFiles, "replace all private files", "not in the archive, remove all private files"},
+		{"Public files", contents.PublicFiles, "replace media and thumbnails", "not in the archive, remove media and thumbnails"},
+		{"Private files", contents.PrivateFiles, "replace all private files", "not in the archive, remove all private files"},
 	}
 
 	_, _ = fmt.Fprintf(w, "Archive: %s (Shopware %s, created %s)\n", archive, contents.Metadata.Source.ShopwareVersion, contents.Metadata.CreatedAt.Format("2006-01-02 15:04 MST"))
 	_, _ = fmt.Fprintf(w, "Target: %s (Shopware %s)\n\n", tui.BoldText.Render(target), targetVersion)
 
-	for _, line := range lines {
-		switch {
-		case line.inArchive:
-			_, _ = fmt.Fprintf(w, "%s: %s\n", line.label, line.action)
-		case line.emptied:
-			_, _ = fmt.Fprintf(w, "%s: %s\n", line.label, line.emptyAction)
-		default:
-			_, _ = fmt.Fprintln(w, tui.DimText.Render(line.label+": not in the archive, left untouched"))
+	_, _ = fmt.Fprintln(w, "Database: replace the tables included in the archive")
+	for _, file := range files {
+		action := file.action
+		if !file.inArchive {
+			action = file.emptyAction
 		}
+		_, _ = fmt.Fprintf(w, "%s: %s\n", file.label, action)
 	}
 
 	printFilePermissions(w, permissions)
@@ -190,10 +181,8 @@ func printImportPlan(w io.Writer, archive, target, targetVersion string, content
 	printWarning(w, "Import is a downtime operation, do not use the shop until it has completed",
 		"Media and documents created during the import may be lost or break, as the database and files are replaced one after another")
 
-	if contents.Database {
-		printWarning(w, "Import replaces shop credentials such as the admin password",
-			"Review credentials and live integrations (payment, shipping, apps) before using the copy")
-	}
+	printWarning(w, "Import replaces shop credentials such as the admin password",
+		"Review credentials and live integrations (payment, shipping, apps) before using the copy")
 }
 
 // printFilePermissions shows the owner and modes the imported files get, and
@@ -286,19 +275,17 @@ func confirmImport(cmd *cobra.Command, target string) error {
 	return nil
 }
 
-func printImportNextSteps(w io.Writer, components projectarchive.Components) {
+func printImportNextSteps(w io.Writer) {
 	command := "shopware-cli project console"
 	if environmentName != "" {
 		command = fmt.Sprintf("shopware-cli project -e %s console", environmentName)
 	}
 
-	steps := []string{command + " cache:clear"}
-	if components.Database {
-		steps = append(steps,
-			command+" theme:compile",
-			command+" es:index (when Elasticsearch or OpenSearch is used)",
-			"Log in with the admin credentials of the source shop",
-		)
+	steps := []string{
+		command + " cache:clear",
+		command + " theme:compile",
+		command + " es:index (when Elasticsearch or OpenSearch is used)",
+		"Log in with the admin credentials of the source shop",
 	}
 
 	_, _ = fmt.Fprintln(w)

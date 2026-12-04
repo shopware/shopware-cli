@@ -33,7 +33,8 @@ const stagedArchive = ".archive"
 type ExportOptions struct {
 	// Output is the path of the written archive.
 	Output string
-	// Components selects what the archive contains.
+	// Components selects the file components the archive contains besides
+	// the database.
 	Components Components
 	// Environment runs the file transfer commands.
 	Environment Environment
@@ -44,20 +45,28 @@ type ExportOptions struct {
 	ShopwareVersion string
 	// CreatedAt is recorded as the creation time, defaults to now.
 	CreatedAt time.Time
-	// Database configures the database component.
-	Database DatabaseExport
+	// Database writes the database dump.
+	Database DatabaseDumper
 }
 
-// DatabaseExport configures the database dump of an export.
+// DatabaseDumper writes the database dump of an export.
+type DatabaseDumper interface {
+	// Dump writes the SQL dump to output and describes the database server.
+	// It excludes the rows of the file components missing from files, so the
+	// dump references no files missing in the archive.
+	Dump(ctx context.Context, output string, files Components) (DatabaseSource, error)
+}
+
+// DatabaseExport dumps the database with the SQL dumper of "project dump".
 type DatabaseExport struct {
 	Connection *executor.DatabaseConnection
 	Config     *shop.ConfigDump
 	// Options shape the dumped data. Output, compression and the exclusion of
-	// rows for files missing in the archive are set by Export.
+	// rows for files missing in the archive are set by Dump.
 	Options shop.DumpDatabaseOptions
 }
 
-// Export writes an archive with the selected components. The payloads are
+// Export writes an archive with the database and the selected file components. The payloads are
 // staged in a temporary directory next to the output, as tar entries need
 // their size upfront. The archive only appears at Output once it is complete.
 func Export(ctx context.Context, opts ExportOptions) (err error) {
@@ -86,17 +95,11 @@ func Export(ctx context.Context, opts ExportOptions) (err error) {
 		Source:        Source{ShopwareVersion: opts.ShopwareVersion},
 	}
 
-	var entries []string
-
-	if opts.Components.Database {
-		logging.FromContext(ctx).Infof("Exporting database")
-		source, err := exportDatabase(ctx, opts, filepath.Join(staging, databaseEntry))
-		if err != nil {
-			return err
-		}
-		metadata.Source.Database = source
-		entries = append(entries, databaseEntry)
+	logging.FromContext(ctx).Infof("Exporting database")
+	if metadata.Source.Database, err = opts.Database.Dump(ctx, filepath.Join(staging, databaseEntry), opts.Components); err != nil {
+		return err
 	}
+	entries := []string{databaseEntry}
 
 	for _, fc := range fileComponents {
 		if !fc.selected(opts.Components) {
@@ -126,36 +129,37 @@ func Export(ctx context.Context, opts ExportOptions) (err error) {
 	return nil
 }
 
-func exportDatabase(ctx context.Context, opts ExportOptions, output string) (*DatabaseSource, error) {
-	dumpOpts := opts.Database.Options
+// Dump implements DatabaseDumper.
+func (d DatabaseExport) Dump(ctx context.Context, output string, files Components) (DatabaseSource, error) {
+	dumpOpts := d.Options
 	dumpOpts.Output = output
 	dumpOpts.Compression = ""
-	dumpOpts.SkipPublicFileRows = !opts.Components.PublicFiles
-	dumpOpts.SkipPrivateFileRows = !opts.Components.PrivateFiles
+	dumpOpts.SkipPublicFileRows = !files.PublicFiles
+	dumpOpts.SkipPrivateFileRows = !files.PrivateFiles
 
-	cfg, err := opts.Database.Connection.MySQLConfig()
+	cfg, err := d.Connection.MySQLConfig()
 	if err != nil {
-		return nil, err
+		return DatabaseSource{}, err
 	}
 
-	if _, err := shop.DumpDatabase(ctx, cfg, opts.Database.Config, dumpOpts); err != nil {
-		return nil, err
+	if _, err := shop.DumpDatabase(ctx, cfg, d.Config, dumpOpts); err != nil {
+		return DatabaseSource{}, err
 	}
 
-	return databaseSource(ctx, opts.Database.Connection)
+	return databaseSource(ctx, d.Connection)
 }
 
 // databaseSource reads vendor and version of the database server.
-func databaseSource(ctx context.Context, dbConn *executor.DatabaseConnection) (*DatabaseSource, error) {
+func databaseSource(ctx context.Context, dbConn *executor.DatabaseConnection) (DatabaseSource, error) {
 	conn, cleanup, err := dbConn.Open(ctx)
 	if err != nil {
-		return nil, err
+		return DatabaseSource{}, err
 	}
 	defer cleanup()
 
 	var version string
 	if err := conn.QueryRowContext(ctx, "SELECT VERSION()").Scan(&version); err != nil {
-		return nil, fmt.Errorf("cannot read the database version: %w", err)
+		return DatabaseSource{}, fmt.Errorf("cannot read the database version: %w", err)
 	}
 
 	return parseDatabaseVersion(version), nil
@@ -163,7 +167,7 @@ func databaseSource(ctx context.Context, dbConn *executor.DatabaseConnection) (*
 
 // parseDatabaseVersion splits a server version like "10.11.6-MariaDB-1:10.11.6"
 // or "8.0.36-0ubuntu0.22.04.1" into vendor and version.
-func parseDatabaseVersion(version string) *DatabaseSource {
+func parseDatabaseVersion(version string) DatabaseSource {
 	vendor := "mysql"
 	if strings.Contains(strings.ToLower(version), "mariadb") {
 		vendor = "mariadb"
@@ -171,7 +175,7 @@ func parseDatabaseVersion(version string) *DatabaseSource {
 
 	number, _, _ := strings.Cut(version, "-")
 
-	return &DatabaseSource{Vendor: vendor, Version: number}
+	return DatabaseSource{Vendor: vendor, Version: number}
 }
 
 func exportFiles(ctx context.Context, env Environment, fc fileComponent, roots FileRoots, output string) error {

@@ -27,12 +27,17 @@ Portable shop-data packages are a new pair of commands:
 - `project export` writes a tar archive.
 - `project import` reads that tar archive.
 
-Export and import operate on independently selectable components: database,
-public files, and private files. An archive does not have to include public or
-private files. Skipping a component on export is opt-out (`--skip-database`,
-`--skip-public-files`, `--skip-private-files`). `project import` applies every
-component that is present and has no skip flags, as importing only a part of a
-consistent archive leaves database rows and files out of sync.
+An archive has three components: database, public files, and private files.
+The database is always included. Public and private files can be skipped on
+export (`--skip-public-files`, `--skip-private-files`), which also excludes
+their database rows, so the archive stays consistent. `project import` applies
+every component and has no skip flags, as importing only a part of a consistent
+archive leaves database rows and files out of sync.
+
+Files without the database are not supported. Their paths are stored in the
+database, so they only fit a target whose database already matches the source,
+which the CLI cannot verify. Importing them into any other shop would replace
+its files and break its media.
 
 The archive is the interchange unit. Its layout should match the format expected
 by Shopware hosting where applicable and practical, so a CLI export can be
@@ -130,8 +135,7 @@ similar.
 
 - `format_version` (integer, currently `1`)
 - `created_at` (RFC 3339 timestamp)
-- `source` (`shopware_version`, and `database.vendor` / `database.version` when
-  a database component is present)
+- `source` (`shopware_version`, `database.vendor` and `database.version`)
 
 ```json
 {
@@ -149,11 +153,12 @@ similar.
 
 Validation rules:
 
-- Import rejects a missing `metadata.json` or an unknown `format_version` with a
-  clear error. It does not attempt partial interpretation.
+- Import rejects a missing `metadata.json`, an unknown `format_version` or a
+  missing required field with a clear error. It does not attempt partial
+  interpretation.
 - Import ignores unknown fields (forward compatible).
-- The archive must contain at least one of `database.sql`, `database/`,
-  `public.tar.gz`, or `private.tar.gz`.
+- The archive must contain `database.sql` or `database/`. `public.tar.gz` and
+  `private.tar.gz` are optional.
 - If both `database.sql` and `database/` are present, import fails.
 
 Field names and additional hosting-specific metadata may still be aligned with

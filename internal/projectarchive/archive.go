@@ -38,36 +38,23 @@ type Environment interface {
 	Command(ctx context.Context, name string, args ...string) *executor.Process
 }
 
-// Components selects the parts of an archive.
+// Components selects the file components of an archive. The database is part
+// of every archive, as files without their database rows cannot be restored
+// consistently.
 type Components struct {
-	Database     bool
 	PublicFiles  bool
 	PrivateFiles bool
 }
 
-// Any reports whether at least one component is selected.
-func (c Components) Any() bool {
-	return c.Database || c.PublicFiles || c.PrivateFiles
-}
+// AllFiles selects every file component.
+var AllFiles = Components{PublicFiles: true, PrivateFiles: true}
 
 // FilesToEmpty returns the file components whose directories an import of
-// these components empties, as an imported database without files has no rows
-// for them.
+// these components empties, as the imported database has no rows for them.
 func (c Components) FilesToEmpty() Components {
 	return Components{
-		PublicFiles:  c.Database && !c.PublicFiles,
-		PrivateFiles: c.Database && !c.PrivateFiles,
-	}
-}
-
-// FilesReplaced returns the file components an import of these components
-// replaces: the ones it contains and the ones it empties.
-func (c Components) FilesReplaced() Components {
-	toEmpty := c.FilesToEmpty()
-
-	return Components{
-		PublicFiles:  c.PublicFiles || toEmpty.PublicFiles,
-		PrivateFiles: c.PrivateFiles || toEmpty.PrivateFiles,
+		PublicFiles:  !c.PublicFiles,
+		PrivateFiles: !c.PrivateFiles,
 	}
 }
 
@@ -78,10 +65,33 @@ type Metadata struct {
 	Source        Source    `json:"source"`
 }
 
+// missingFields returns the JSON names of the required fields the metadata
+// lacks.
+func (m Metadata) missingFields() []string {
+	required := []struct {
+		name    string
+		missing bool
+	}{
+		{"created_at", m.CreatedAt.IsZero()},
+		{"source.shopware_version", m.Source.ShopwareVersion == ""},
+		{"source.database.vendor", m.Source.Database.Vendor == ""},
+		{"source.database.version", m.Source.Database.Version == ""},
+	}
+
+	var missing []string
+	for _, field := range required {
+		if field.missing {
+			missing = append(missing, field.name)
+		}
+	}
+
+	return missing
+}
+
 // Source describes the shop an archive was exported from.
 type Source struct {
-	ShopwareVersion string          `json:"shopware_version"`
-	Database        *DatabaseSource `json:"database,omitempty"`
+	ShopwareVersion string         `json:"shopware_version"`
+	Database        DatabaseSource `json:"database"`
 }
 
 // DatabaseSource describes the database server an archive was exported from.
@@ -90,7 +100,8 @@ type DatabaseSource struct {
 	Version string `json:"version"`
 }
 
-// Contents describes an archive: its metadata and the components it holds.
+// Contents describes an archive: its metadata and the file components it
+// holds besides the database.
 type Contents struct {
 	Metadata Metadata
 	Components
@@ -109,7 +120,7 @@ func Inspect(path string) (*Contents, error) {
 
 func inspect(path string) (*Contents, error) {
 	var contents Contents
-	var hasMetadata, hasDatabaseDir bool
+	var hasMetadata, hasDatabase, hasDatabaseDir bool
 
 	err := walkArchive(path, func(name string, r io.Reader) error {
 		switch {
@@ -119,7 +130,7 @@ func inspect(path string) (*Contents, error) {
 			}
 			hasMetadata = true
 		case name == databaseEntry:
-			contents.Database = true
+			hasDatabase = true
 		case strings.HasPrefix(name, databaseDirEntry):
 			hasDatabaseDir = true
 		case name == publicFilesEntry:
@@ -134,17 +145,20 @@ func inspect(path string) (*Contents, error) {
 		return nil, err
 	}
 
+	missing := contents.Metadata.missingFields()
 	switch {
 	case !hasMetadata:
 		return nil, fmt.Errorf("%s is missing", metadataEntry)
 	case contents.Metadata.FormatVersion != FormatVersion:
 		return nil, fmt.Errorf("unsupported format version %d", contents.Metadata.FormatVersion)
-	case contents.Database && hasDatabaseDir:
+	case len(missing) > 0:
+		return nil, fmt.Errorf("%s is missing %s", metadataEntry, strings.Join(missing, ", "))
+	case hasDatabase && hasDatabaseDir:
 		return nil, fmt.Errorf("it contains both %s and %s", databaseEntry, databaseDirEntry)
 	case hasDatabaseDir:
 		return nil, fmt.Errorf("MySQL Shell dumps in %s are not supported yet", databaseDirEntry)
-	case !contents.Any():
-		return nil, errors.New("it contains neither a database nor files")
+	case !hasDatabase:
+		return nil, fmt.Errorf("%s is missing", databaseEntry)
 	}
 
 	return &contents, nil
