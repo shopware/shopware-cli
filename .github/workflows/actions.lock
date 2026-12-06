@@ -5,8 +5,8 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/actionlint.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.3.0'
-        - 'step-security/harden-runner@v2.23.0'
+        - 'jdx/mise-action@v5.5.0'
+        - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/agent-skills.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/base-docker.yml':
@@ -15,10 +15,10 @@ workflows:
         - 'docker/setup-buildx-action@v4.4.1'
     '.github/workflows/conventions.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.3.0'
-        - 'step-security/harden-runner@v2.23.0'
+        - 'jdx/mise-action@v5.5.0'
+        - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/deprecation-reminder.yml':
-        - 'step-security/harden-runner@v2.23.0'
+        - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/env-bridge-docker.yml':
         - 'actions/checkout@v7.0.1'
         - 'docker/build-push-action@v7.4.0'
@@ -29,51 +29,51 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
         - 'codecov/codecov-action@v7.1.1'
-        - 'step-security/harden-runner@v2.23.0'
+        - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/lint-rule-tests.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.3.0'
-        - 'step-security/harden-runner@v2.23.0'
+        - 'jdx/mise-action@v5.5.0'
+        - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
         - 'golangci/golangci-lint-action@v9.3.0'
-        - 'step-security/harden-runner@v2.23.0'
+        - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/markdown.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.3.0'
-        - 'step-security/harden-runner@v2.23.0'
+        - 'jdx/mise-action@v5.5.0'
+        - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/nightly-smoke.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
-        - 'actions/setup-node@v7.1.0'
+        - 'actions/setup-node@v7.2.0'
         - 'shivammathur/setup-php@2.40.0'
         - 'shopware/github-actions@main'
-        - 'step-security/harden-runner@v2.23.0'
+        - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/release.yml':
         - 'actions/attest@v4.2.2'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
-        - 'actions/setup-node@v7.1.0'
+        - 'actions/setup-node@v7.2.0'
         - 'anchore/sbom-action@v0.24.4'
         - 'determinatesystems/nix-installer-action@main'
         - 'docker/setup-buildx-action@v4.4.1'
         - 'goreleaser/goreleaser-action@v7.3.0'
         - 'octo-sts/action@v1.1.1'
         - 'sigstore/cosign-installer@v4.1.4'
-        - 'step-security/harden-runner@v2.23.0'
+        - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/schema-pages.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/configure-pages@v6.0.0'
         - 'actions/deploy-pages@v5.0.1'
         - 'actions/upload-pages-artifact@v5.0.0'
-        - 'step-security/harden-runner@v2.23.0'
+        - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/smoke-test.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
         - 'shivammathur/setup-php@2.40.0'
         - 'shopware/build-project-action@v1.0.1'
-        - 'step-security/harden-runner@v2.23.0'
+        - 'step-security/harden-runner@v2.24.0'
 dependencies:
     'actions/attest@v4.2.2':
         ref: 'v4.2.2'
@@ -105,9 +105,9 @@ dependencies:
         commit: 'sha1-d8cbb8045d7f43706b9177cceb36c1f91a6644d5'
         owner_id: 44036562
         repo_id: 192624594
-    'actions/setup-node@v7.1.0':
-        ref: 'v7.1.0'
-        commit: 'sha1-949feb2413d6458794dcd2491c4babbbce0c15c1'
+    'actions/setup-node@v7.2.0':
+        ref: 'v7.2.0'
+        commit: 'sha1-8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         owner_id: 44036562
         repo_id: 189476904
     'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f':
@@ -169,9 +169,9 @@ dependencies:
         commit: 'sha1-a4f02ab5355a589de60d917a659ce617ed19b3de'
         owner_id: 24697112
         repo_id: 209873006
-    'jdx/mise-action@v5.3.0':
-        ref: 'v5.3.0'
-        commit: 'sha1-924e7c586e33d7d4bae9c14e26c5d22e2beb6e78'
+    'jdx/mise-action@v5.5.0':
+        ref: 'v5.5.0'
+        commit: 'sha1-7e2b3c3d1450331892809a84e22e30e3f52c1e92'
         owner_id: 216188
         repo_id: 738284564
     'octo-sts/action@v1.1.1':
@@ -199,8 +199,8 @@ dependencies:
         commit: 'sha1-881c63bd87e38389154debd8331404ce7ca8a3ab'
         owner_id: 71096353
         repo_id: 351211695
-    'step-security/harden-runner@v2.23.0':
-        ref: 'v2.23.0'
-        commit: 'sha1-aebdcf6156ab6691adf63218240e476564a1ed4c'
+    'step-security/harden-runner@v2.24.0':
+        ref: 'v2.24.0'
+        commit: 'sha1-a0aec960f8e7f7f2a0335a089fb53d28a4bedeab'
         owner_id: 88700172
         repo_id: 422287306
