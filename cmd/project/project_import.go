@@ -85,13 +85,6 @@ confirmation, which is required without an interactive terminal.`,
 			return err
 		}
 
-		opts := projectarchive.ImportOptions{
-			Archive:     archive,
-			Contents:    contents,
-			Environment: cmdExecutor,
-			FileRoots:   fileRoots,
-		}
-
 		// An empty targetVersion means it could not be detected.
 		targetVersion, err := projectarchive.ShopwareVersion(cmd.Context(), cmdExecutor)
 		if err != nil {
@@ -126,11 +119,17 @@ confirmation, which is required without an interactive terminal.`,
 			return err
 		}
 		closeDB()
-		opts.OpenDatabase = func(ctx context.Context) (sqlshell.Execer, func(), error) {
-			return dbConn.Open(ctx)
-		}
 
-		if err := projectarchive.Import(cmd.Context(), opts); err != nil {
+		err = projectarchive.Import(cmd.Context(), projectarchive.ImportOptions{
+			Archive:     archive,
+			Contents:    contents,
+			Environment: cmdExecutor,
+			FileRoots:   fileRoots,
+			OpenDatabase: func(ctx context.Context) (sqlshell.Execer, func(), error) {
+				return dbConn.Open(ctx)
+			},
+		})
+		if err != nil {
 			return err
 		}
 

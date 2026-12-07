@@ -77,8 +77,9 @@ Limits require CREATE and DROP privileges for staging tables.`,
 	},
 }
 
-// registerDumpDataFlags registers the flags that select the dumped data,
-// shared by "project dump" and "project export".
+// registerDumpDataFlags registers the flags that shape the dumped data and how
+// it is read, but neither the connection nor the SQL format. They are shared
+// by "project dump" and "project export".
 func registerDumpDataFlags(cmd *cobra.Command) {
 	cmd.Flags().Bool("clean", false, "Exclude data from transient tables (e.g. cart, messenger_messages, message_queue_stats, log_entry)")
 	cmd.Flags().Bool("clone-shop", false, "Shorthand for --clean --reset-identity")

@@ -304,19 +304,19 @@ func parseFileRoots(output []byte, needed Components) (FileRoots, error) {
 // other adapters. A root with an unresolved parameter like %env(...)% is
 // rejected, as files would be read from or written to a literal directory of
 // that name.
-func (c fileComponent) localRoot(fs filesystemConfig) (string, error) {
-	name := c.name
-	if !strings.EqualFold(fs.Type, localAdapter) {
-		return "", fmt.Errorf("cannot transfer files of the %s filesystem: adapter %q is not supported, only %q", name, fs.Type, localAdapter)
+func (c fileComponent) localRoot(filesystem filesystemConfig) (string, error) {
+	root := filesystem.Config.Root
+	if !strings.EqualFold(filesystem.Type, localAdapter) {
+		return "", fmt.Errorf("cannot transfer files of the %s filesystem: adapter %q is not supported, only %q", c.name, filesystem.Type, localAdapter)
 	}
-	if fs.Config.Root == "" || fs.Config.Root == "/" {
-		return "", fmt.Errorf("cannot transfer files of the %s filesystem: invalid root %q", name, fs.Config.Root)
+	if root == "" || root == "/" {
+		return "", fmt.Errorf("cannot transfer files of the %s filesystem: invalid root %q", c.name, root)
 	}
-	if strings.Contains(fs.Config.Root, "%") {
-		return "", fmt.Errorf("cannot transfer files of the %s filesystem: root %q contains an unresolved parameter", name, fs.Config.Root)
+	if strings.Contains(root, "%") {
+		return "", fmt.Errorf("cannot transfer files of the %s filesystem: root %q contains an unresolved parameter", c.name, root)
 	}
 
-	return fs.Config.Root, nil
+	return root, nil
 }
 
 // ShopwareVersion returns the version of the Shopware project.

@@ -189,11 +189,7 @@ func exportFiles(ctx context.Context, env Environment, fc fileComponent, roots F
 		return err
 	}
 
-	err = packFiles(ctx, env, root, fc.dirs, file)
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
+	if err := errors.Join(packFiles(ctx, env, root, fc.dirs, file), file.Close()); err != nil {
 		return fmt.Errorf("cannot export %s files: %w", fc.name, err)
 	}
 

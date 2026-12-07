@@ -38,7 +38,7 @@ type ImportOptions struct {
 // contained in the dump are recreated, and the media and thumbnail directories
 // of the public filesystem and the whole private filesystem are replaced with
 // the archived files. File components missing from the archive are emptied,
-// see Components.FilesToEmpty.
+// as the imported database has no rows for them.
 //
 // The files are extracted into staging directories first, so an unwritable
 // target or a corrupt archive fails before the database is touched. They
@@ -116,9 +116,9 @@ func stageImportFiles(ctx context.Context, opts ImportOptions) ([]*stagedFiles, 
 		return staged, err
 	}
 
-	toEmpty := opts.Contents.FilesToEmpty()
+	// The imported database has no rows for files missing from the archive.
 	for _, fc := range fileComponents {
-		if !fc.selected(toEmpty) {
+		if fc.selected(opts.Contents.Components) {
 			continue
 		}
 		archive, err := emptyFilesArchive()

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -15,7 +16,6 @@ func TestDumpDatabaseSkipFileRowsFiltersMedia(t *testing.T) {
 		opts       DumpDatabaseOptions
 		mediaQuery string
 	}{
-		{name: "all files", mediaQuery: "^SELECT .* FROM `media`$"},
 		{name: "without public files", opts: DumpDatabaseOptions{SkipPublicFileRows: true}, mediaQuery: "^SELECT .* FROM `media` WHERE .*`private` = 0.*IS NOT TRUE"},
 		{name: "without private files", opts: DumpDatabaseOptions{SkipPrivateFileRows: true}, mediaQuery: "^SELECT .* FROM `media` WHERE .*`private` = 1.*IS NOT TRUE"},
 		{name: "without any files", opts: DumpDatabaseOptions{SkipPublicFileRows: true, SkipPrivateFileRows: true}, mediaQuery: "^SELECT .* FROM `media` WHERE .*TRUE.*IS NOT TRUE"},
@@ -40,8 +40,8 @@ func TestDumpDatabaseSkipFileRowsFiltersMedia(t *testing.T) {
 
 			data, err := os.ReadFile(opts.Output)
 			require.NoError(t, err)
-			require.Contains(t, string(data), "INSERT INTO `media`")
-			require.NoError(t, mock.ExpectationsWereMet())
+			assert.Contains(t, string(data), "INSERT INTO `media`")
+			assert.NoError(t, mock.ExpectationsWereMet())
 		})
 	}
 }

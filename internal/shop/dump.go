@@ -155,6 +155,9 @@ func configureDumper(dumper *mysqldump.Dumper, cfg *ConfigDump, opts DumpDatabas
 	if exclusions := fileRowExclusions(opts.SkipPublicFileRows, opts.SkipPrivateFileRows); len(exclusions) > 0 {
 		dumper.ExcludeMap = exclusions
 		// Rows that require a file left out of the export are left out too.
+		// This applies to every exclusion, so combined with ResetIdentity,
+		// rows restricting the deletion of excluded apps are dropped as well
+		// instead of failing the dump.
 		dumper.ExcludeRestrictedReferences = true
 	}
 	if opts.ResetIdentity {

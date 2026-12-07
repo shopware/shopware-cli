@@ -49,15 +49,6 @@ type Components struct {
 // AllFiles selects every file component.
 var AllFiles = Components{PublicFiles: true, PrivateFiles: true}
 
-// FilesToEmpty returns the file components whose directories an import of
-// these components empties, as the imported database has no rows for them.
-func (c Components) FilesToEmpty() Components {
-	return Components{
-		PublicFiles:  !c.PublicFiles,
-		PrivateFiles: !c.PrivateFiles,
-	}
-}
-
 // Metadata is the content of metadata.json.
 type Metadata struct {
 	FormatVersion int       `json:"format_version"`
