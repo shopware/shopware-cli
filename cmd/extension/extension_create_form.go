@@ -1,88 +1,109 @@
 package extension
 
 import (
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
 	"charm.land/huh/v2"
 
 	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/extension/scaffolding"
 	"github.com/shopware/shopware-cli/internal/tui"
 )
 
-func runInteractiveCreateFormWithValidation(opts *extension.CreateOptions, isProvided map[string]bool) error {
-	// Print the shopware banner
-	tui.PrintBanner()
+func runValidatedForm(opts *extension.CreateOptions) error {
+	var fields []huh.Field
 
-	// Define the theme for the interactive form.
+	fields = append(fields,
+		huh.NewSelect[extension.ExtensionType]().
+			Title("Extension Type").
+			Description("Choose the type of extension you want to create.").
+			Options(
+				huh.NewOption("Plugin", extension.Plugin),
+				huh.NewOption("Theme", extension.Theme),
+			).
+			Value(&opts.Type),
+		huh.NewInput().
+			Title("Vendor Prefix (Namespace)").
+			Description("Provide a vendor prefix in PascalCase. This will be used as a namespace and as prefix.").
+			Placeholder("MyVendor").
+			Value(&opts.Vendor).
+			Validate(extension.ValidateVendor),
+		huh.NewInput().
+			Title("Extension Name").
+			Description("Provide a name in PascalCase, e.g. MyExtension.").
+			Placeholder("MyExtension").
+			Value(&opts.Name).
+			Validate(extension.ValidateName),
+	)
+
+	multiSelect := huh.NewMultiSelect[string]().
+		Title("Advanced Scaffolding Options").
+		Description("Select optional scaffolding for your extension.").
+		Options(huh.NewOptions(generatorNames()...)...).
+		Value(&opts.Generators)
+
+	focusedOption, _ := multiSelect.Hovered()
+
+	fields = append(fields, &hoverSelect{
+		MultiSelect: multiSelect,
+		FocusedOption:        &focusedOption,
+	})
+
+	fields = append(fields, huh.NewNote().TitleFunc(func() string {
+		var text string
+
+		for _, generator := range scaffolding.Generators() {
+			if generator.Title == focusedOption {
+				text = generator.Title + "\n" + generator.Help
+				break
+			}
+		}
+
+		return lipgloss.NewStyle().
+			Width(100).
+			Border(lipgloss.NormalBorder()).
+			Padding(0, 1).
+			Render(text)
+	}, &focusedOption))
+
+	fields = append(fields, huh.NewConfirm())
+
+	if len(fields) == 0 {
+		return nil
+	}
+
 	theme := huh.ThemeFunc(func(isDark bool) *huh.Styles {
 		s := huh.ThemeCharm(isDark)
 		s.Focused.Title = s.Focused.Title.Foreground(tui.BlueColor)
 		s.Blurred.Title = s.Blurred.Title.Foreground(tui.BlueColor)
+		s.Group.Title = s.Group.Title.Foreground(tui.BlueColor)
 		return s
 	})
 
-	// Create the form dynamically based on required input.
-	var groups []*huh.Group
+	group := huh.NewGroup(fields...).
+		Title("CREATING A SHOPWARE EXTENSION\n------------------------------").
+		WithTheme(theme)
 
-	if !isProvided[TypeFlagName] {
-		groups = append(groups,
-			huh.NewGroup(
-				huh.NewSelect[extension.ExtensionType]().
-					Title("Extension Type").
-					Description("Choose the type of extension you want to create.").
-					Options(
-						huh.NewOption("Plugin", extension.Plugin),
-						huh.NewOption("Theme", extension.Theme),
-					).
-					Value(&opts.Type),
-			),
-		)
+	return huh.NewForm(group).WithTheme(theme).Run()
+}
+
+func generatorNames() []string {
+	generators := scaffolding.Generators()
+	names := make([]string, 0, len(generators))
+	for _, generator := range generators {
+			names = append(names, generator.Title)
 	}
+	return names
+}
 
-	if !isProvided[StoreFlagName] {
-		groups = append(groups,
-			huh.NewGroup(
-				huh.NewSelect[bool]().
-					Title("Do you plan to publish this extension in the Community Store?").
-					Description("This affects where the extension is created. Store extensions require a vendor-prefixed name.").
-					Options(
-						huh.NewOption("No, it's only for this project.", false),
-						huh.NewOption("Yes, I plan to publish it.", true),
-					).
-					Value(&opts.Store),
-			),
-		)
-	}
+type hoverSelect struct {
+    *huh.MultiSelect[string]
+    FocusedOption *string
+}
 
-	if !isProvided[VendorFlagName] {
-		groups = append(groups,
-			huh.NewGroup(
-				huh.NewInput().
-					Title("Vendor Prefix").
-					Description("Provide a vendor prefix in PascalCase.").
-					Placeholder("MyVendor").
-					Value(&opts.Vendor).
-					Validate(extension.ValidateVendor),
-			).WithHideFunc(func() bool {
-				return !opts.Store
-			}),
-		)
-	}
-
-	if !isProvided[NameFlagName] {
-		groups = append(groups,
-			huh.NewGroup(
-				huh.NewInput().
-					Title("Extension Name").
-					Description("Provide a name in PascalCase, e.g. MyExtension.").
-					Placeholder("MyExtension").
-					Value(&opts.Name).
-					Validate(extension.ValidateName),
-			),
-		)
-	}
-
-	if len(groups) == 0 {
-		return nil
-	}
-
-	return huh.NewForm(groups...).WithTheme(theme).Run()
+func (selectField *hoverSelect) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
+    _, cmd := selectField.MultiSelect.Update(msg)
+    *selectField.FocusedOption, _ = selectField.Hovered()
+    return selectField, cmd
 }
