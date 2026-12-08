@@ -100,7 +100,9 @@ From the public filesystem, only `media/` and `thumbnail/` are part of an
 archive. Other public files, such as the compiled theme, bundles, or the
 project's `index.php` when the public root is the project's `public/` directory,
 are neither exported nor touched on import; other entries of `public.tar.gz` are
-ignored. The private filesystem is transferred as a whole.
+ignored. The private filesystem is transferred as a whole. When an archive has
+no files of a filesystem, import empties these directories, as the imported
+database has no rows for their files.
 
 `--anonymize` and `ConfigDump` rules apply only to the SQL dumper. They do not
 sanitize public or private files. File components are transferred as stored.
