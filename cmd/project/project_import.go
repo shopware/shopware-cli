@@ -2,7 +2,6 @@ package project
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -13,7 +12,6 @@ import (
 	"github.com/shopware/shopware-cli/internal/executor"
 	"github.com/shopware/shopware-cli/internal/projectarchive"
 	"github.com/shopware/shopware-cli/internal/shop"
-	"github.com/shopware/shopware-cli/internal/sqlshell"
 	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/internal/tui"
@@ -37,9 +35,11 @@ filesystems of the current environment with an archive written by
 
 The database import recreates the tables contained in the archive, other tables
 stay untouched. The media and thumbnail directories of the public filesystem and
-the whole private filesystem are replaced with the archived files. They are
-extracted next to the existing files first and replace them after the database
-import, so a failure before that leaves the files untouched.
+the whole private filesystem are replaced with the archived files after the
+database import. The archive is verified and the target directories are checked
+for write access before, so a corrupt archive or an unwritable target leaves
+the shop untouched. A failure while the files are replaced leaves them
+incomplete, run the import again then.
 When the archive contains no files of a filesystem, the imported database has
 no rows for them, so their directories are emptied as well.
 For now only the local filesystem adapter is supported, not S3 or other adapters.
@@ -60,6 +60,7 @@ confirmation, which is required without an interactive terminal.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		archive := args[0]
 
+		logging.FromContext(cmd.Context()).Infof("Verifying archive %s", archive)
 		contents, err := projectarchive.Inspect(archive)
 		if err != nil {
 			return err
@@ -112,22 +113,18 @@ confirmation, which is required without an interactive terminal.`,
 		if err != nil {
 			return err
 		}
-		// Fail before the files are extracted, Import opens its own
-		// connection afterwards.
-		_, closeDB, err := dbConn.Open(cmd.Context())
+		db, closeDB, err := dbConn.Open(cmd.Context())
 		if err != nil {
 			return err
 		}
-		closeDB()
+		defer closeDB()
 
 		err = projectarchive.Import(cmd.Context(), projectarchive.ImportOptions{
 			Archive:     archive,
 			Contents:    contents,
 			Environment: cmdExecutor,
 			FileRoots:   fileRoots,
-			OpenDatabase: func(ctx context.Context) (sqlshell.Execer, func(), error) {
-				return dbConn.Open(ctx)
-			},
+			Database:    db,
 		})
 		if err != nil {
 			return err

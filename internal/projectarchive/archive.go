@@ -98,8 +98,8 @@ type Contents struct {
 	Components
 }
 
-// Inspect reads the metadata and detects the components of an archive
-// without applying anything.
+// Inspect reads the metadata, detects the components of an archive and
+// verifies them by reading them completely, without applying anything.
 func Inspect(path string) (*Contents, error) {
 	contents, err := inspect(path)
 	if err != nil {
@@ -126,8 +126,10 @@ func inspect(path string) (*Contents, error) {
 			hasDatabaseDir = true
 		case name == publicFilesEntry:
 			contents.PublicFiles = true
+			return verifyFiles(name, r)
 		case name == privateFilesEntry:
 			contents.PrivateFiles = true
+			return verifyFiles(name, r)
 		}
 
 		return nil
@@ -153,6 +155,41 @@ func inspect(path string) (*Contents, error) {
 	}
 
 	return &contents, nil
+}
+
+// verifyFiles reads a file component completely, so a corrupt one is rejected
+// before an import replaces anything.
+func verifyFiles(name string, r io.Reader) error {
+	if err := readFiles(r); err != nil {
+		return fmt.Errorf("%s is corrupt: %w", name, err)
+	}
+
+	return nil
+}
+
+func readFiles(r io.Reader) error {
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		return err
+	}
+	// Stop after the first member, so zero padding behind it is not
+	// mistaken for another one.
+	gz.Multistream(false)
+
+	tr := tar.NewReader(gz)
+	for {
+		if _, err := tr.Next(); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			return err
+		}
+	}
+
+	// gzip verifies its checksum only at the end of the stream, which may
+	// follow the end of the tar.
+	_, err = io.Copy(io.Discard, gz)
+
+	return err
 }
 
 // walkArchive calls fn for every regular file of the outer tar.gz archive.

@@ -103,6 +103,36 @@ interface and only intended to be consumed by the CLI's import command.
 It may change with future versions while the import command stays backwards
 compatible where possible.
 
+### Why files are nested archives
+
+Public and private files are stored as inner archives instead of as entries of
+the outer tar:
+
+- Each component is one self-contained file. It can be produced, stored,
+  transferred and consumed on its own and in parallel, e.g. by separate hosting
+  workers or as separate objects in S3-compatible object storage.
+- Object storage needs no local staging. A tar entry needs its size before its
+  content, and neither a database dump nor a compressed file archive knows its
+  size before it is complete. Object storage accepts uploads of unknown size
+  (multipart uploads), so a hosted export can write each component as an object
+  first and stream the outer tar afterwards from objects of known size. Shops
+  whose filesystems use S3 then need no local disk for their files, which hosted
+  workers may lack.
+- Import hands each component to its consumer as it is: the dump to the
+  database and each file archive to the filesystem it replaces, without sorting
+  the entries of one large tar by path. Both filesystems can contain the same
+  paths, like `media/`, so a flat layout would need prefixes anyway.
+- Files are compressed once, where they are read.
+
+This has trade-offs:
+
+- The CLI writes the archive to the local filesystem. It stages the components
+  next to the output before it writes the outer tar, which needs free space for
+  about twice the size of the archive.
+- The payloads are already compressed, so compressing the outer tar again gains
+  little. Without outer compression, readers can skip payloads instead of
+  decompressing them, e.g. to read `metadata.json`.
+
 ### Import safety
 
 Import replaces the selected target components. That includes shop credentials
@@ -116,12 +146,22 @@ Interactive imports then ask for confirmation, defaulting to "No". `--force`
 skips the confirmation and is required without an interactive terminal or with
 `--no-interaction`, so unattended imports authorize the replacement explicitly.
 
-Import extracts the archived files into staging directories next to the
-existing ones before it imports the database, and replaces the existing files
-only afterwards. An unwritable target or a corrupt archive then fails before
-anything is replaced, and the window in which database and files disagree stays
-short. Import is still a downtime operation: media or documents created while it
-runs may be lost or break, which the summary warns about.
+Before it writes anything, import verifies the archive by reading every payload
+completely and checks that it can remove the contents of the target
+directories. A corrupt archive or an unwritable target then fails before
+anything is replaced. Import then replaces the database and afterwards the files
+of each filesystem: it removes the existing files and writes the archived ones
+in their place. A failure while the files are replaced leaves them incomplete,
+and the import has to be run again.
+
+Import does not stage the files next to the existing ones to swap them in
+afterwards. That would need space for a second copy of the files on the target,
+and object storage like S3 has no rename to swap directories with. Removing and
+writing works the same way for both.
+
+Import is a downtime operation: database and files disagree until it has
+completed, and media or documents created while it runs may be lost or break,
+which the summary warns about.
 
 Import only writes the selected package components. Follow-up work on the
 running shop is out of scope and must be triggered by the user: Elasticsearch or

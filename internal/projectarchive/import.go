@@ -2,7 +2,6 @@ package projectarchive
 
 import (
 	"context"
-	"crypto/rand"
 	"fmt"
 	"io"
 	"io/fs"
@@ -11,9 +10,6 @@ import (
 	"github.com/shopware/shopware-cli/logging"
 )
 
-// stagingPrefix names the staging directories of an import.
-const stagingPrefix = ".shopware-import-"
-
 // incompleteHint is added to errors after the import started changing data.
 const incompleteHint = "the import is incomplete (run the import again)"
 
@@ -21,17 +17,16 @@ const incompleteHint = "the import is incomplete (run the import again)"
 type ImportOptions struct {
 	// Archive is the path of the archive to import.
 	Archive string
-	// Contents describes the archive, as returned by Inspect.
+	// Contents describes the archive, as returned by Inspect, which also
+	// verified its payloads.
 	Contents *Contents
 	// Environment runs the file transfer commands.
 	Environment Environment
 	// FileRoots are the roots of all file components, as returned by
 	// ResolveFileRoots for AllFiles: the import replaces or empties each.
 	FileRoots FileRoots
-	// OpenDatabase opens the connection that executes the SQL dump. It is
-	// called only after the files are staged, so the connection cannot time
-	// out while they are extracted.
-	OpenDatabase func(ctx context.Context) (sqlshell.Execer, func(), error)
+	// Database executes the SQL dump.
+	Database sqlshell.Execer
 }
 
 // Import replaces the project's components with the archive's: the tables
@@ -40,63 +35,18 @@ type ImportOptions struct {
 // the archived files. File components missing from the archive are emptied,
 // as the imported database has no rows for them.
 //
-// The files are extracted into staging directories first, so an unwritable
-// target or a corrupt archive fails before the database is touched. They
-// replace the existing files only after the database import, which keeps the
-// window in which database and files disagree short.
-func Import(ctx context.Context, opts ImportOptions) (err error) {
-	staged, err := stageImportFiles(ctx, opts)
-	defer func() {
-		// Also clean up after a cancellation, the staging directories hold a
-		// copy of the files.
-		cleanupCtx := context.WithoutCancel(ctx)
-		for _, s := range staged {
-			if cleanupErr := s.cleanup(cleanupCtx, opts.Environment); cleanupErr != nil {
-				logging.FromContext(ctx).Warnf("Cannot remove the staging directory %s/%s/%s: %v", s.root, s.dirs[0], s.staging, cleanupErr)
-			}
+// The target directories are checked for write access first, so an unwritable
+// target fails before the database is touched. The files are replaced after
+// the database import; a failure while doing so leaves them incomplete.
+func Import(ctx context.Context, opts ImportOptions) error {
+	for _, fc := range fileComponents {
+		if err := checkFiles(ctx, opts.Environment, opts.FileRoots, fc); err != nil {
+			return fmt.Errorf("cannot replace %s files: %w", fc.name, err)
 		}
-	}()
-	if err != nil {
-		return err
 	}
 
 	if err := importDatabase(ctx, opts); err != nil {
 		return err
-	}
-
-	for _, s := range staged {
-		if s.empty {
-			logging.FromContext(ctx).Infof("Removing %s files, as the imported database has no rows for them", s.name)
-		} else {
-			logging.FromContext(ctx).Infof("Replacing %s files", s.name)
-		}
-		if err := s.swap(ctx, opts.Environment); err != nil {
-			// The database and earlier components may already be replaced.
-			return fmt.Errorf("cannot replace %s files, %s: %w", s.name, incompleteHint, err)
-		}
-	}
-
-	return nil
-}
-
-// stageImportFiles extracts the archived files and stages empty directories
-// for the file components to empty. It returns the staged components also on
-// error, so their staging directories can be removed.
-func stageImportFiles(ctx context.Context, opts ImportOptions) ([]*stagedFiles, error) {
-	staging := stagingPrefix + rand.Text()
-	var staged []*stagedFiles
-
-	// stage registers the component before extracting, so a failed extraction
-	// is cleaned up as well.
-	stage := func(fc fileComponent, r io.Reader, empty bool) error {
-		root, err := opts.FileRoots.root(fc)
-		if err != nil {
-			return err
-		}
-		s := &stagedFiles{fileComponent: fc, root: root, staging: staging, empty: empty}
-		staged = append(staged, s)
-
-		return s.stage(ctx, opts.Environment, r)
 	}
 
 	err := walkArchive(opts.Archive, func(entry string, r io.Reader) error {
@@ -104,54 +54,43 @@ func stageImportFiles(ctx context.Context, opts ImportOptions) ([]*stagedFiles, 
 			if entry != fc.entry {
 				continue
 			}
-			logging.FromContext(ctx).Infof("Extracting %s files", fc.name)
-			if err := stage(fc, r, false); err != nil {
-				return fmt.Errorf("cannot prepare the import of %s files: %w", fc.name, err)
+			logging.FromContext(ctx).Infof("Replacing %s files", fc.name)
+			if err := replaceFiles(ctx, opts.Environment, opts.FileRoots, fc, r); err != nil {
+				return fmt.Errorf("cannot replace %s files, %s: %w", fc.name, incompleteHint, err)
 			}
 		}
 
 		return nil
 	})
 	if err != nil {
-		return staged, err
+		return err
 	}
 
-	// The imported database has no rows for files missing from the archive.
 	for _, fc := range fileComponents {
 		if fc.selected(opts.Contents.Components) {
 			continue
 		}
-		archive, err := emptyFilesArchive()
-		if err != nil {
-			return staged, err
-		}
-		if err := stage(fc, archive, true); err != nil {
-			return staged, fmt.Errorf("cannot prepare removing %s files: %w", fc.name, err)
+		logging.FromContext(ctx).Infof("Removing %s files, as the imported database has no rows for them", fc.name)
+		if err := replaceFiles(ctx, opts.Environment, opts.FileRoots, fc, nil); err != nil {
+			return fmt.Errorf("cannot remove %s files, %s: %w", fc.name, incompleteHint, err)
 		}
 	}
 
-	return staged, nil
+	return nil
 }
 
 // importDatabase executes the archived SQL dump.
 func importDatabase(ctx context.Context, opts ImportOptions) error {
-	db, closeDB, err := opts.OpenDatabase(ctx)
-	if err != nil {
-		return fmt.Errorf("cannot import database: %w", err)
-	}
-	defer closeDB()
-
 	return walkArchive(opts.Archive, func(entry string, r io.Reader) error {
 		if entry != databaseEntry {
 			return nil
 		}
 		logging.FromContext(ctx).Infof("Importing database")
-		if _, err := sqlshell.ExecuteStream(ctx, db, r, nil); err != nil {
+		if _, err := sqlshell.ExecuteStream(ctx, opts.Database, r, nil); err != nil {
 			return fmt.Errorf("cannot import database, %s: %w", incompleteHint, err)
 		}
 
-		// The file payloads behind the dump were staged already, so they
-		// are not decompressed again while database and files disagree.
+		// The file payloads behind the dump are applied in a second walk.
 		return fs.SkipAll
 	})
 }

@@ -1,10 +1,10 @@
 package projectarchive
 
 import (
-	"archive/tar"
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +19,10 @@ import (
 const localAdapter = "local"
 
 const shopwareVersionParameter = "kernel.shopware_version"
+
+// stagingPrefix names the directory the files are extracted into before they
+// are moved into place, see replaceScript.
+const stagingPrefix = ".shopware-import-"
 
 // fileComponent describes how a Shopware filesystem is stored in an archive.
 type fileComponent struct {
@@ -64,9 +68,7 @@ func (c fileComponent) selected(components Components) bool {
 // AppleDouble "._" files for extended attributes, which other tars extract as
 // regular files. bsdtar, the tar of macOS, also stores extended attributes like
 // com.apple.provenance, ACLs and file flags as pax headers, which other tars
-// warn about on every file; the --no-* options leave them out. Staging
-// directories left behind by an interrupted import are skipped, so they do not
-// travel into the next target.
+// warn about on every file; the --no-* options leave them out.
 //
 // A running shop keeps adding, writing, and deleting files while they are
 // archived. GNU tar reports this with exit code 1 but still writes a valid
@@ -84,7 +86,7 @@ version=$(tar --version 2>/dev/null) || true
 metadata=
 case $version in *bsdtar*) metadata="--no-xattrs --no-acls --no-fflags" ;; esac
 status=0
-COPYFILE_DISABLE=1 tar -chf - $metadata --exclude='` + stagingPrefix + `*' -C "$root" "$@" || status=$?
+COPYFILE_DISABLE=1 tar -chf - $metadata -C "$root" "$@" || status=$?
 case $version in *'GNU tar'*) [ "$status" -eq 1 ] && exit 0 ;; esac
 exit "$status"`
 
@@ -94,9 +96,9 @@ exit "$status"`
 // follow the target directory:
 //   - dir_mode and file_mode: directories take the mode of the directory, files
 //     the one of an existing file in it, or of the directory without execute
-//     bits when there is none. Staging directories are no reference.
+//     bits when there is none.
 //   - owner_ids and owner_names ("uid:gid", "user:group"): the importing user,
-//     as root the owner of the directory, which stageScript gives them. The
+//     as root the owner of the directory, which replaceScript gives them. The
 //     group is the one of the directory with the setgid bit or on BSD systems
 //     like macOS, where new files always take it, otherwise the user's.
 //   - dir_ids and dir_names: the owner of the directory, and acl "+" when it
@@ -109,7 +111,7 @@ permissions() {
 	dir_names=$(ls -ld "$1/" | awk '{print $3 ":" $4}')
 	acl=$(ls -ld "$1/" | awk '{print substr($1, 11, 1)}')
 	dir_mode=0$(mode "$1/")
-	file=$(find "$1/" -name '` + stagingPrefix + `*' -prune -o -type f -print | head -n 1)
+	file=$(find "$1/" -type f | head -n 1)
 	if [ -n "$file" ]; then
 		file_mode=0$(mode "$file")
 	else
@@ -160,69 +162,65 @@ for dir do
 	)
 done`
 
-// stageScript extracts the tar read from stdin into a new staging directory
-// ($2) below the first directory, which is below the root ($1), and gives the
-// files the owner and modes of permissionsFunction without the permission bits
-// ($3). It does not touch the existing files, so a failed extraction or
-// database import leaves them as is; swapScript replaces them afterwards. The
-// staging directory lives in the first directory instead of the root, as the
-// root may be read-only, like the public directory of a sealed SSH release,
-// while the directories themselves link to writable shared ones. Living there
-// also inherits a setgid group or default ACLs of the directory.
-//
-// Before extracting, it checks that swapScript can remove the existing
-// contents, which needs write access to every directory below the target, so
-// a failing swap does not leave a replaced database with half-removed files.
-const stageScript = `set -e
-` + permissionsFunction + `mkdir -p "$1"
+// checkScript creates the directories below the root ($1) if missing and
+// checks that replaceScript can remove their contents, which needs write access
+// to every directory below them. It runs before the database import, so an
+// unwritable target fails before anything is replaced.
+const checkScript = `set -e
+mkdir -p "$1"
 cd "$1"
-name=$2
-strip=$3
-shift 3
+shift
 mkdir -p "$@"
 for dir in "$@"; do
 	find "$dir/" -type d -exec sh -c 'for d do
 		[ -r "$d" ] && [ -w "$d" ] && [ -x "$d" ] || { echo "no permission to remove the existing contents of $d" >&2; exit 1; }
 	done' sh {} +
+done`
+
+// replaceScript removes the contents of each directory below the root ($1).
+// With a staging directory name ($2), it then extracts the tar read from stdin
+// into it and moves the files into place, with the owner and modes of
+// permissionsFunction without the permission bits ($3). These are read before
+// the old contents are removed, as they follow the existing files.
+//
+// tar does not extract into the root, as it would replace directories that
+// are symlinks into a shared directory, as in SSH deployments, with real ones
+// (only GNU tar has --keep-directory-symlink), and the root may be read-only,
+// like the public directory of a sealed SSH release. The staging directory
+// lives in the first directory instead, which also lets the files inherit its
+// setgid group or default ACLs. find runs commands with "+", so a failing rm,
+// mv or chmod fails the script.
+const replaceScript = `set -e
+` + permissionsFunction + `cd "$1"
+name=$2
+strip=$3
+shift 3
+modes=
+for dir in "$@"; do
+	permissions "$dir"
+	modes="$modes$dir $dir_ids $dir_mode $file_mode
+"
 done
+for dir in "$@"; do
+	find "$dir/" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+done
+[ -n "$name" ] || exit 0
 staging="$1/$name"
 mkdir "$staging"
 tar -xf - --no-same-owner -C "$staging"
 for dir in "$@"; do
-	[ -d "$staging/$dir" ] || continue
-	permissions "$dir"
-	if [ "$(id -u)" = 0 ]; then
-		chown -R "$dir_ids" "$staging/$dir"
-	fi
-	find "$staging/$dir" -mindepth 1 -type d -exec chmod "$dir_mode" {} +
-	find "$staging/$dir" -type f -exec chmod "$file_mode" {} +
-done`
-
-// swapScript replaces the contents of each directory below the root ($1) with
-// the one extracted by stageScript into the staging directory ($2). It moves
-// the contents instead of the directories, as they may be symlinks into a
-// shared directory, as in SSH deployments. tar would replace such symlinks
-// with real directories unless GNU tar's --keep-directory-symlink is used,
-// which bsdtar and BusyBox tar lack. The emptied staging directory is left to
-// cleanupScript.
-// find runs commands with "+", so a failing rm or mv fails the script.
-const swapScript = `set -e
-cd "$1"
-name=$2
-shift 2
-staging="$1/$name"
-for dir in "$@"; do
-	find "$dir/" -mindepth 1 -maxdepth 1 ! -name "$name" -exec rm -rf {} +
 	if [ -d "$staging/$dir" ]; then
 		find "$staging/$dir/" -mindepth 1 -maxdepth 1 -exec sh -c 'mv "$@" "$0"' "$dir/" {} +
 	fi
+done
+rm -rf "$staging"
+printf %s "$modes" | while read -r dir ids dir_mode file_mode; do
+	if [ "$(id -u)" = 0 ]; then
+		chown -R "$ids" "$dir/"
+	fi
+	find "$dir/" -mindepth 1 -type d -exec chmod "$dir_mode" {} +
+	find "$dir/" -type f -exec chmod "$file_mode" {} +
 done`
-
-// cleanupScript removes the staging directory ($2) below the first directory
-// ($3) below the root ($1), if it exists. It runs after every import, whether
-// the staged files were swapped in or not.
-const cleanupScript = `cd "$1" 2>/dev/null || exit 0
-rm -rf "$3/$2"`
 
 // filesystemConfig is a Shopware filesystem configured in shopware.filesystem.
 type filesystemConfig struct {
@@ -376,66 +374,41 @@ func packFiles(ctx context.Context, env Environment, root string, dirs []string,
 	return gz.Close()
 }
 
-// stagedFiles are the files of a component extracted into a staging
-// directory, see stage.
-type stagedFiles struct {
-	fileComponent
-	root string
-	// staging is the name of the staging directory below the first of dirs.
-	staging string
-	// empty reports whether an empty archive was staged, so the swap
-	// empties the directories.
-	empty bool
-}
-
-// stage extracts the tar.gz read from r into the staging directory below the
-// first of the component's directories, without touching the existing files.
-func (s *stagedFiles) stage(ctx context.Context, env Environment, r io.Reader) error {
-	gz, err := gzip.NewReader(r)
+// checkFiles prepares the directories of the component for replaceFiles, see
+// checkScript.
+func checkFiles(ctx context.Context, env Environment, roots FileRoots, fc fileComponent) error {
+	root, err := roots.root(fc)
 	if err != nil {
 		return err
 	}
-	// Stop after the first member, so zero padding behind it is not
-	// mistaken for another one.
-	gz.Multistream(false)
 
-	args := append([]string{s.root, s.staging, s.stripMode}, s.dirs...)
-	if _, err := runScript(ctx, env, stageScript, args, gz, nil); err != nil {
-		return err
-	}
-
-	// tar may stop reading at its end-of-archive marker, before gzip has
-	// verified the checksum at the end of the stream.
-	_, err = io.Copy(io.Discard, gz)
+	_, err = runScript(ctx, env, checkScript, append([]string{root}, fc.dirs...), nil, nil)
 
 	return err
 }
 
-// emptyFilesArchive returns an empty tar.gz. Staging it makes the swap empty
-// the directories with the same checks and symlink handling as replacing them.
-func emptyFilesArchive() (io.Reader, error) {
-	var archive bytes.Buffer
-	gz := gzip.NewWriter(&archive)
-	err := errors.Join(tar.NewWriter(gz).Close(), gz.Close())
+// replaceFiles replaces the contents of the component's directories with the
+// tar.gz read from r, or removes them when r is nil, see replaceScript.
+func replaceFiles(ctx context.Context, env Environment, roots FileRoots, fc fileComponent, r io.Reader) error {
+	root, err := roots.root(fc)
+	if err != nil {
+		return err
+	}
 
-	return &archive, err
-}
+	var staging string
+	var stdin io.Reader
+	if r != nil {
+		gz, err := gzip.NewReader(r)
+		if err != nil {
+			return err
+		}
+		// Stop after the first member, so zero padding behind it is not
+		// mistaken for another one.
+		gz.Multistream(false)
+		staging, stdin = stagingPrefix+rand.Text(), gz
+	}
 
-// swap replaces the directories with the staged files. The emptied staging
-// directory stays until cleanup.
-func (s *stagedFiles) swap(ctx context.Context, env Environment) error {
-	return s.run(ctx, env, swapScript, nil, nil)
-}
-
-// cleanup removes the staging directory, if it exists.
-func (s *stagedFiles) cleanup(ctx context.Context, env Environment) error {
-	return s.run(ctx, env, cleanupScript, nil, nil)
-}
-
-// run runs script with the root, the staging directory name and the
-// component's directories as arguments.
-func (s *stagedFiles) run(ctx context.Context, env Environment, script string, stdin io.Reader, stdout io.Writer) error {
-	_, err := runScript(ctx, env, script, append([]string{s.root, s.staging}, s.dirs...), stdin, stdout)
+	_, err = runScript(ctx, env, replaceScript, append([]string{root, staging, fc.stripMode}, fc.dirs...), stdin, nil)
 
 	return err
 }
@@ -445,41 +418,15 @@ func (s *stagedFiles) run(ctx context.Context, env Environment, script string, s
 func runScript(ctx context.Context, env Environment, script string, args []string, stdin io.Reader, stdout io.Writer) (string, error) {
 	process := env.Command(ctx, "sh", append([]string{"-c", script, "sh"}, args...)...)
 	var stderr bytes.Buffer
-	var input *recordingReader
-	if stdin != nil {
-		input = &recordingReader{r: stdin}
-		process.Cmd.Stdin = input
-	}
+	process.Cmd.Stdin = stdin
 	process.Cmd.Stdout = stdout
 	process.Cmd.Stderr = &stderr
 
 	if err := process.Run(); err != nil {
-		err = withStderr(err, stderr.String())
-		// A failed read, e.g. of a corrupt payload, ends the input early,
-		// so the command fails on it. Its exit status hides the cause.
-		if input != nil && input.err != nil {
-			return "", fmt.Errorf("%w (%w)", input.err, err)
-		}
-
-		return "", err
+		return "", withStderr(err, stderr.String())
 	}
 
 	return stderr.String(), nil
-}
-
-// recordingReader remembers the first error of r other than io.EOF.
-type recordingReader struct {
-	r   io.Reader
-	err error
-}
-
-func (r *recordingReader) Read(p []byte) (int, error) {
-	n, err := r.r.Read(p)
-	if err != nil && !errors.Is(err, io.EOF) && r.err == nil {
-		r.err = err
-	}
-
-	return n, err
 }
 
 // commandError adds the captured stderr of a failed command to its error.
