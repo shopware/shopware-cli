@@ -65,6 +65,10 @@ func createArgs(name string, options runtime.CreateContainerOptions, withEnv, in
 // an env file.
 const envFileLineLimit = 64 * 1024
 
+// byteOrderMark starts a name that the engine client would read differently,
+// because it strips the mark from the first line of an env file.
+const byteOrderMark = "\ufeff"
+
 // envFile renders env in the engine's env-file format, which has no quoting.
 // Errors never contain a value, because values can be credentials.
 func envFile(env map[string]string) (string, error) {
@@ -78,7 +82,7 @@ func envFile(env map[string]string) (string, error) {
 
 	for _, key := range keys {
 		if key == "" || strings.ContainsAny(key, "=\x00") || strings.ContainsFunc(key, unicode.IsSpace) ||
-			strings.HasPrefix(key, "#") || !utf8.ValidString(key) {
+			strings.HasPrefix(key, "#") || strings.HasPrefix(key, byteOrderMark) || !utf8.ValidString(key) {
 			return "", fmt.Errorf("cannot pass environment variable %q to a container: invalid name", key)
 		}
 

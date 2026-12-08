@@ -21,7 +21,7 @@ import (
 // absent container is not a failure.
 func (r *Runtime) removeDetached(ctx context.Context, container string) error {
 	if _, err := r.runDetached(ctx, runtime.Options{}, "rm", "--force", "--volumes", container); err != nil {
-		return fmt.Errorf("cannot remove container %s: %w", shortID(container), err)
+		return fmt.Errorf("cannot remove container: %w", err)
 	}
 
 	return nil

@@ -4,8 +4,8 @@ const (
 	// ContainerLabelRole names what the CLI created a container for. It
 	// shares its namespace with the labels of the CLI's other containers.
 	ContainerLabelRole = "com.shopware-cli.role"
-	// ContainerRoleCommand marks a container that serves the commands of one
-	// CLI run. A container runtime removes stopped ones that a killed CLI left behind.
+	// ContainerRoleCommand marks a container that exists only to run commands.
+	// A container runtime removes stopped ones that a killed CLI left behind.
 	// Containers that are meant to stay never carry it.
 	ContainerRoleCommand = "command"
 )

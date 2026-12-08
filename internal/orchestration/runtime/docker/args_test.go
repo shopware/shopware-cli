@@ -60,6 +60,7 @@ func TestEnvironmentThatTheEnvFileCannotHoldIsRejected(t *testing.T) {
 		"null byte in value":  {"TOKEN": "second\x00"},
 		"invalid text":        {"TOKEN": "second\xff"},
 		"comment as name":     {"#TOKEN": "second"},
+		"byte order mark":     {"\ufeff": "second"},
 		"value beyond limit":  {"TOKEN": strings.Repeat("second", 64*1024/len("second"))},
 	} {
 		t.Run(name, func(t *testing.T) {
