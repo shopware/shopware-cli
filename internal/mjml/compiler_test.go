@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
 func TestGetOutputPath(t *testing.T) {
@@ -54,7 +56,7 @@ func newMockExec(t *testing.T, scriptContent string) {
 	}
 
 	npxPath := filepath.Join(binDir, "npx")
-	err := os.WriteFile(npxPath, []byte(scriptContent), 0755)
+	err := os.WriteFile(npxPath, []byte(testhelper.ShellScript(t, scriptContent)), 0755)
 	if err != nil {
 		t.Fatalf("failed to write mock npx script: %v", err)
 	}
@@ -70,8 +72,7 @@ func setupMockCompiler(t *testing.T, output string) {
 	t.Setenv("MJML_STDERR", "")
 	t.Setenv("MJML_EXIT", "0")
 	t.Setenv("MJML_ARGS", "")
-	newMockExec(t, `#!/bin/sh
-if [ -n "$MJML_ARGS" ]; then
+	newMockExec(t, `if [ -n "$MJML_ARGS" ]; then
   printf '%s\n' "$@" > "$MJML_ARGS"
 fi
 printf '%s' "$MJML_STDOUT"

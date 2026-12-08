@@ -38,7 +38,8 @@ func buildStorage(*Environment, service) composeService {
 // buckets once the storage is healthy; web waits for it to complete.
 func buildStorageInit(*Environment, service) composeService {
 	return composeService{
-		Image:      storageRcImage,
+		Image: storageRcImage,
+		// Shell inside the rustfs image. Compose runs this in the container.
 		Entrypoint: []string{"/bin/sh", "-c"},
 		Command: []string{fmt.Sprintf(
 			"rc alias set storage http://storage:9000 %s %s && rc mb --ignore-existing storage/shopware-private && rc mb --ignore-existing storage/shopware-public && rc anonymous set download storage/shopware-public",

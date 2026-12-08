@@ -231,7 +231,7 @@ func TestDumpTCPOverrideBeforeSocketDiscovery(t *testing.T) {
 	chdirOutsideProject(t)
 	t.Setenv("DATABASE_URL", "mysql://app:secret@localhost/shop")
 	php := filepath.Join(t.TempDir(), "php")
-	require.NoError(t, os.WriteFile(php, []byte("#!/bin/sh\ncase \"$*\" in *default_socket*) printf /tmp/discovered.sock ;; *) echo \"PHP 8.5.12\" ;; esac\n"), 0o755))
+	require.NoError(t, os.WriteFile(php, []byte(testhelper.ShellScript(t, "case \"$*\" in *default_socket*) printf /tmp/discovered.sock ;; *) echo \"PHP 8.5.12\" ;; esac\n")), 0o755))
 	t.Setenv("PHP_BINARY", php)
 	cfg, err := assembleConnectionURI(newDumpFlagCommand(t, map[string]string{"host": "127.0.0.1", "port": "3307"}))
 	require.NoError(t, err)

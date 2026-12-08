@@ -205,7 +205,8 @@ func TestPrepareComposerAutoloadUpdatesCacheOnEveryRun(t *testing.T) {
 	// the directory it runs in.
 	t.Setenv("COMPOSER_POLICY_ADVISORIES_BLOCK", "1")
 	runsLog := filepath.Join(t.TempDir(), "runs.log")
-	fakeTool(t, "composer", "echo \"$* advisories=$COMPOSER_POLICY_ADVISORIES_BLOCK\" >> '"+runsLog+"'\n/bin/mkdir -p vendor\n: > vendor/autoload.php\n")
+	mkdirBin := testhelper.CommandPath(t, "mkdir")
+	fakeTool(t, "composer", "echo \"$* advisories=$COMPOSER_POLICY_ADVISORIES_BLOCK\" >> '"+runsLog+"'\n"+mkdirBin+" -p vendor\n: > vendor/autoload.php\n")
 
 	rootDir := t.TempDir()
 	composerJSON := []byte(`{"name": "acme/plugin", "require": {"shopware/core": "~6.6.0"}}`)
@@ -261,7 +262,10 @@ func TestPrepareComposerAutoloadUpdatesCacheOnEveryRun(t *testing.T) {
 func TestPrepareComposerAutoloadRunsComposerOneAtATime(t *testing.T) {
 	// A fake composer fails when another one is still running.
 	running := filepath.Join(t.TempDir(), "running")
-	fakeTool(t, "composer", "if [ -e '"+running+"' ]; then exit 1; fi\n: > '"+running+"'\n/bin/sleep 0.3\n/bin/rm '"+running+"'\n/bin/mkdir -p vendor\n: > vendor/autoload.php\n")
+	sleepBin := testhelper.CommandPath(t, "sleep")
+	rmBin := testhelper.CommandPath(t, "rm")
+	mkdirBin := testhelper.CommandPath(t, "mkdir")
+	fakeTool(t, "composer", "if [ -e '"+running+"' ]; then exit 1; fi\n: > '"+running+"'\n"+sleepBin+" 0.3\n"+rmBin+" '"+running+"'\n"+mkdirBin+" -p vendor\n: > vendor/autoload.php\n")
 
 	rootDir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "composer.json"), []byte(`{"require": {"shopware/core": "*"}}`), 0o644))

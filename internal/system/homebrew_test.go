@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
 func TestIsUnderHomebrew(t *testing.T) {
@@ -17,7 +19,7 @@ func TestIsUnderHomebrew(t *testing.T) {
 
 	prefix := t.TempDir()
 	binDir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(binDir, "brew"), []byte("#!/bin/sh\necho "+prefix+"\n"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(binDir, "brew"), []byte(testhelper.ShellScript(t, "echo "+prefix+"\n")), 0o755))
 	t.Setenv("PATH", binDir)
 
 	assert.True(t, IsUnderHomebrew(filepath.Join(prefix, "bin", "shopware-cli")))

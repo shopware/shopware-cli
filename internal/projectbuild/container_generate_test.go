@@ -149,7 +149,7 @@ func TestContainerBuildCommandShellQuoting(t *testing.T) {
 		t.Skip("printed command targets POSIX shells")
 	}
 	dir := t.TempDir()
-	testhelper.WriteFile(t, filepath.Join(dir, "docker"), "#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
+	testhelper.WriteFile(t, filepath.Join(dir, "docker"), testhelper.ShellScript(t, "printf '%s\\n' \"$@\"\n"))
 	require.NoError(t, os.Chmod(filepath.Join(dir, "docker"), 0o755))
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	root := "/a shop/it's $(printf injected); $HOME"

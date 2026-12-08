@@ -71,12 +71,13 @@ func TestCanceledInstallationIsNotReused(t *testing.T) {
 	t.Setenv("CANCEL_INSTALL", "1")
 	previous := toolDirectory
 	t.Cleanup(func() { setToolDirectory(previous) })
+	sleepBin := testhelper.CommandPath(t, "sleep")
 	fakeTools(t, map[string]string{
 		"php":  "printf 'PHP 8.2.0 (cli)'",
 		"node": "printf 'v20.0.0'",
 		"composer": `if [ "$CANCEL_INSTALL" = "1" ]; then
   : > "$INSTALL_READY"
-  exec /bin/sleep 30
+  exec ` + sleepBin + ` 30
 fi`,
 		"npm": ": > installed",
 	})
@@ -113,10 +114,11 @@ func TestTimedOutInstallationIsNotPublished(t *testing.T) {
 	t.Setenv("INSTALL_READY", ready)
 	previous := toolDirectory
 	t.Cleanup(func() { setToolDirectory(previous) })
+	sleepBin := testhelper.CommandPath(t, "sleep")
 	fakeTools(t, map[string]string{
 		"php":      "printf 'PHP 8.2.0 (cli)'",
 		"node":     "printf 'v20.0.0'",
-		"composer": `: > "$INSTALL_READY"; exec /bin/sleep 30`,
+		"composer": `: > "$INSTALL_READY"; exec ` + sleepBin + ` 30`,
 		"npm":      ":",
 	})
 	ctx, cancel := context.WithCancelCause(t.Context())

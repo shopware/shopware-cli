@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/testhelper"
 	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
@@ -332,10 +333,11 @@ func TestRectorSyntaxErrorsOutsideSourcesRemainFailures(t *testing.T) {
 }
 
 func TestRectorPreservesComposerFilesAfterFix(t *testing.T) {
+	composerScript := testhelper.ShellScript(t, "printf 'changed' > composer.json\nprintf 'generated' > composer.lock\n"+testhelper.CommandPath(t, "mkdir")+" -p vendor\n: > vendor/autoload.php\n")
 	fakeTool(t, "php", `if [ ! -f composer.lock ]; then exit 3; fi
 printf '{"totals":{"changed_files":0,"errors":0}}'`)
 	composer := filepath.Join(os.Getenv("PATH"), "composer")
-	require.NoError(t, os.WriteFile(composer, []byte("#!/bin/sh\nprintf 'changed' > composer.json\nprintf 'generated' > composer.lock\n/bin/mkdir -p vendor\n: > vendor/autoload.php\n"), 0o755))
+	require.NoError(t, os.WriteFile(composer, []byte(composerScript), 0o755))
 	for _, lockExists := range []bool{false, true} {
 		name := "without lock"
 		if lockExists {
@@ -479,9 +481,10 @@ func TestRectorPreservesComposerFilesOnPreparationFailure(t *testing.T) {
 }
 
 func TestRectorDependenciesAndReporting(t *testing.T) {
+	mkdirBin := testhelper.CommandPath(t, "mkdir")
 	fakeTools(t, map[string]string{
 		"composer": `printf '%s' "$* advisories=$COMPOSER_POLICY_ADVISORIES_BLOCK" > "$RECTOR_ROOT/composer-args"
-/bin/mkdir -p vendor/composer
+` + mkdirBin + ` -p vendor/composer
 printf '{"packages":[{"name":"shopware/core","version":"6.7.0.0"}]}' > vendor/composer/installed.json
 : > vendor/autoload.php
 `,
@@ -579,8 +582,9 @@ exit "$RECTOR_EXIT"
 }
 
 func TestRectorExtensionReportsCachedPaths(t *testing.T) {
+	mkdirBin := testhelper.CommandPath(t, "mkdir")
 	fakeTools(t, map[string]string{
-		"composer": "/bin/mkdir -p vendor\n: > vendor/autoload.php\n",
+		"composer": mkdirBin + " -p vendor\n: > vendor/autoload.php\n",
 		"php": `printf '{"totals":{"changed_files":1,"errors":1},"changed_files":["../../../../src/changed.php"],"errors":[{"file":"../../../../src/broken.php","message":"Syntax error","line":2}]}'
 exit 1`,
 	})
