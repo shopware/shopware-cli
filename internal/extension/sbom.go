@@ -220,26 +220,11 @@ func GenerateSBOM(ctx context.Context, ext Extension, root string, opts SBOMOpti
 		devSet[name] = true
 	}
 
-	installedByName := make(map[string]composer.LockPackage, len(installed.packages))
-	for _, pkg := range installed.packages {
-		installedByName[pkg.Name] = pkg
-	}
-
 	bundledComposer := make(map[string]string, len(base.Components))
 	for _, component := range base.Components {
 		extComponent := ExtensionComponent{Component: component}
 		name := strings.TrimPrefix(component.Group+"/"+component.Name, "/")
 		bundledComposer[name] = component.BOMRef
-
-		// go-composer copies licenses and dist hashes as they are; normalize them
-		// like the extension's own license and drop malformed digests.
-		extComponent.Licenses = nil
-		for _, license := range installedByName[name].License {
-			extComponent.Licenses = append(extComponent.Licenses, sbomLicense(license))
-		}
-		extComponent.Hashes = slices.DeleteFunc(slices.Clone(component.Hashes), func(hash sbom.Hash) bool {
-			return !isValidSBOMHash(hash)
-		})
 
 		if devSet[name] {
 			extComponent.Properties = append(extComponent.Properties, sbomProperty{Name: "shopware-cli:composer:dev", Value: "true"})

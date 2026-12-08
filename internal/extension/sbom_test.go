@@ -243,6 +243,32 @@ func TestGenerateSBOMForPlugin(t *testing.T) {
 	assert.Equal(t, []string{"pkg:npm/tiny-peer@1.0.0"}, edges["pkg:npm/tiny-helper@2.0.0"])
 }
 
+func TestGenerateSBOMLinksVendorPrefixedComposerPackages(t *testing.T) {
+	dir := writeSBOMTestPlugin(t)
+	// php-http/discovery is a regular package, not a platform requirement.
+	testhelper.WriteFile(t, filepath.Join(dir, "vendor", "composer", "installed.json"), `{
+  "packages": [
+    {"name": "acme/bundled-lib", "version": "2.1.4", "type": "library", "require": {"php-http/discovery": "^1.0"}},
+    {"name": "php-http/discovery", "version": "1.20.0", "type": "library"}
+  ]
+}`)
+
+	ext, err := GetExtensionByFolder(t.Context(), dir)
+	require.NoError(t, err)
+
+	bom, err := GenerateSBOM(t.Context(), ext, dir, SBOMOptions{})
+	require.NoError(t, err)
+
+	for _, dependency := range bom.Dependencies {
+		if dependency.Ref == "pkg:composer/acme/bundled-lib@2.1.4" {
+			assert.Equal(t, []string{"pkg:composer/php-http/discovery@1.20.0"}, dependency.DependsOn)
+			return
+		}
+	}
+
+	t.Fatal("no dependencies for acme/bundled-lib")
+}
+
 func TestGenerateSBOMWithoutBundledDependencies(t *testing.T) {
 	dir := writeSBOMTestPlugin(t)
 	require.NoError(t, os.RemoveAll(filepath.Join(dir, "vendor")))
