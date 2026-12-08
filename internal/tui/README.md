@@ -220,14 +220,16 @@ no credentials; email addresses must not include a display name. Combine these
 checks with domain validators, such as `install.ValidateAdminPassword`, at the
 call site.
 
-### Checkbox
+### Switch
+
+Two-position slider: knob left is off, knob right is on.
 
 ```go
-tui.Checkbox(checked, focused, "Show password")
+tui.NewSwitch(tui.SwitchOptions{Label: "Show password", On: true}).Render()
 ```
 
 ```text
-[x] Show password    (muted; brand + bold when focused)
+Show password  ──●  On    (muted; brand + bold when focused)
 ```
 
 ### ButtonRow / ConfirmButtons
@@ -248,7 +250,7 @@ tui.ConfirmButtons("Initialize now", "No, skip", confirmYes)
 
 Embed in a wizard; `HandleKey` owns focus navigation, enter flow, and
 validation — the wizard decides what a submit means. Enter submits from the
-password field and the checkbox, space toggles the checkbox.
+password field and the switch; left is off, right is on, space flips it.
 
 ```go
 type myWizard struct {
@@ -274,7 +276,7 @@ admin
 Choose a password  at least 8 characters
 ********
 
-[ ] Show password
+Show password  ●──  Off
 ```
 
 ### Key helpers

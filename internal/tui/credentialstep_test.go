@@ -39,7 +39,7 @@ func TestCredentialStep_FocusMovesAndClamps(t *testing.T) {
 	c.HandleKey(credKey(tea.KeyTab))
 	assert.Equal(t, CredFocusShowPassword, c.FocusTarget())
 
-	// Tab past the checkbox stays on the checkbox.
+	// Tab past the switch stays on the switch.
 	c.HandleKey(credKey(tea.KeyTab))
 	assert.Equal(t, CredFocusShowPassword, c.FocusTarget())
 
@@ -81,7 +81,7 @@ func TestCredentialStep_ShortPasswordBlocksSubmit(t *testing.T) {
 	assert.Empty(t, c.PasswordErr())
 }
 
-func TestCredentialStep_CheckboxTogglesEcho(t *testing.T) {
+func TestCredentialStep_SwitchTogglesEcho(t *testing.T) {
 	c := testCreds()
 	c.Focus(CredFocusShowPassword)
 	require.True(t, c.PasswordMasked(), "password starts masked")
@@ -93,21 +93,56 @@ func TestCredentialStep_CheckboxTogglesEcho(t *testing.T) {
 	c.HandleKey(credKey(tea.KeySpace))
 	assert.True(t, c.PasswordMasked())
 
-	// Typed keys are swallowed while the checkbox has focus.
+	// Typed keys are swallowed while the switch has focus.
 	c.HandleKey(tea.KeyPressMsg(tea.Key{Code: 'x', Text: "x"}))
 	assert.Equal(t, "shopware", c.Password())
 }
 
-func TestCredentialStep_EnterOnCheckboxSubmits(t *testing.T) {
+func TestCredentialStep_ArrowsSetEcho(t *testing.T) {
+	c := testCreds()
+	c.Focus(CredFocusShowPassword)
+
+	_, submitted := c.HandleKey(credKey(tea.KeyRight))
+	assert.False(t, submitted)
+	assert.False(t, c.PasswordMasked())
+
+	// Right means on, so a second press keeps the password visible.
+	c.HandleKey(credKey(tea.KeyRight))
+	assert.False(t, c.PasswordMasked())
+
+	c.HandleKey(credKey(tea.KeyLeft))
+	assert.True(t, c.PasswordMasked())
+
+	// l and h mirror right and left, as in ConfirmNav.
+	c.HandleKey(tea.KeyPressMsg(tea.Key{Code: 'l', Text: "l"}))
+	assert.False(t, c.PasswordMasked())
+
+	c.HandleKey(tea.KeyPressMsg(tea.Key{Code: 'h', Text: "h"}))
+	assert.True(t, c.PasswordMasked())
+}
+
+func TestCredentialStep_ArrowsInPasswordFieldKeepMask(t *testing.T) {
+	c := testCreds()
+	c.Focus(CredFocusPassword)
+
+	c.HandleKey(credKey(tea.KeyRight))
+	assert.True(t, c.PasswordMasked())
+
+	// h and l stay typeable outside the switch.
+	c.HandleKey(tea.KeyPressMsg(tea.Key{Code: 'l', Text: "l"}))
+	assert.Equal(t, "shopwarel", c.Password())
+}
+
+func TestCredentialStep_EnterOnSwitchSubmits(t *testing.T) {
 	c := testCreds()
 	c.Focus(CredFocusShowPassword)
 
 	_, submitted := c.HandleKey(credKey(tea.KeyEnter))
 	assert.True(t, submitted)
-	assert.True(t, c.PasswordMasked(), "enter must not toggle the checkbox")
+	assert.True(t, c.PasswordMasked(), "enter must not toggle the switch")
 }
 
-func TestCredentialStep_EnterOnCheckboxWithBadPasswordRefocusesPassword(t *testing.T) {
+func TestCredentialStep_EnterOnSwitchWithBadPasswordRefocusesPassword(t *testing.T) {
 	c := testCreds()
 	c.SetPassword("short")
 	c.Focus(CredFocusShowPassword)
@@ -155,7 +190,7 @@ func TestCredentialStep_Render(t *testing.T) {
 	assert.Contains(t, out, "Choose a username")
 	assert.Contains(t, out, "Choose a password")
 	assert.Contains(t, out, "password must be at least 8 characters long")
-	assert.Contains(t, out, "[ ] Show password")
+	assert.Contains(t, out, "Show password  ●──  Off")
 	assert.NotContains(t, out, "short", "masked password must not leak into the view")
 }
 
@@ -181,5 +216,5 @@ func TestCredentialStep_FooterHint(t *testing.T) {
 	assert.Contains(t, ansi.Strip(c.FooterHint("Install")), "Install")
 
 	c.Focus(CredFocusShowPassword)
-	assert.Contains(t, ansi.Strip(c.FooterHint("Install")), "Toggle")
+	assert.Contains(t, ansi.Strip(c.FooterHint("Install")), "←/→")
 }
