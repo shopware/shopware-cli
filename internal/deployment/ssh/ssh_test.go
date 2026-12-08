@@ -22,9 +22,9 @@ func TestSSHCreateBuildsLocallyAndRetainsArchive(t *testing.T) {
 	}
 	root := t.TempDir()
 	bin := t.TempDir()
-	testhelper.WriteFile(t, filepath.Join(bin, "php"), "#!/bin/sh\n[ \"$1\" = bin/ci ] || exit 1\nprintf built > generated.txt\n")
+	testhelper.WriteFile(t, filepath.Join(bin, "php"), testhelper.ShellScript(t, "[ \"$1\" = bin/ci ] || exit 1\nprintf built > generated.txt\n"))
 	require.NoError(t, os.Chmod(filepath.Join(bin, "php"), 0o755))
-	testhelper.WriteFile(t, filepath.Join(bin, "ssh"), "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$SSH_ARGS_LOG\"\nexit 99\n")
+	testhelper.WriteFile(t, filepath.Join(bin, "ssh"), testhelper.ShellScript(t, "printf '%s\\n' \"$@\" > \"$SSH_ARGS_LOG\"\nexit 99\n"))
 	require.NoError(t, os.Chmod(filepath.Join(bin, "ssh"), 0o755))
 	sshArgsLog := filepath.Join(bin, "ssh-args.log")
 	t.Setenv("SSH_ARGS_LOG", sshArgsLog)

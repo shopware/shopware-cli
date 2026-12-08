@@ -22,10 +22,9 @@ func fakePruneGroup(t *testing.T, parallelism int) (*sshGroup, string) {
 		t.Skip("fake SSH requires a POSIX shell")
 	}
 	bin := t.TempDir()
-	testhelper.WriteFile(t, filepath.Join(bin, "ssh"), `#!/bin/sh
-for arg do command="$arg"; done
-exec /bin/sh -c "$command"
-`)
+	testhelper.WriteFile(t, filepath.Join(bin, "ssh"), testhelper.ShellScript(t, `for arg do command="$arg"; done
+exec sh -c "$command"
+`))
 	require.NoError(t, os.Chmod(filepath.Join(bin, "ssh"), 0o755))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("PRUNE_TEST_ROOT", bin)
@@ -33,8 +32,7 @@ exec /bin/sh -c "$command"
 	var hosts []sshHost
 	for _, name := range []string{"z-empty", "m-failed", "a-success"} {
 		worker := filepath.Join(bin, name)
-		testhelper.WriteFile(t, worker, `#!/bin/sh
-name=${0##*/}
+		testhelper.WriteFile(t, worker, testhelper.ShellScript(t, `name=${0##*/}
 for arg do payload="$arg"; done
 printf '%s' "$payload" > "$PRUNE_TEST_ROOT/$name.request"
 if [ -n "$PRUNE_TEST_SERIAL" ]; then
@@ -47,7 +45,7 @@ case "$name" in
     z-empty) echo '{"deployments":[],"artifacts":[]}' ;;
     *) echo '{"deployments":[{"reference":"old"}],"artifacts":["old.tar.gz"]}' ;;
 esac
-`)
+`))
 		require.NoError(t, os.Chmod(worker, 0o755))
 		backend, err := New(t.TempDir(), "", &shop.Config{}, &shop.EnvironmentConfig{
 			Type: "ssh",
@@ -133,7 +131,7 @@ func TestSSHGroupPruneCancelled(t *testing.T) {
 func TestSSHGroupPrunePreservesFailedHostProgress(t *testing.T) {
 	g, bin := fakePruneGroup(t, 2)
 	worker := filepath.Join(bin, "m-failed")
-	require.NoError(t, os.WriteFile(worker, []byte("#!/bin/sh\necho '{\"deployments\":[{\"reference\":\"removed\"}],\"artifacts\":[],\"artifact_skip_reasons\":[\"unknown metadata\"],\"incomplete_deployments\":[\"unfinished\"]}'\nexit 42\n"), 0755))
+	require.NoError(t, os.WriteFile(worker, []byte(testhelper.ShellScript(t, "echo '{\"deployments\":[{\"reference\":\"removed\"}],\"artifacts\":[],\"artifact_skip_reasons\":[\"unknown metadata\"],\"incomplete_deployments\":[\"unfinished\"]}'\nexit 42\n")), 0755))
 	result, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{})
 	require.Error(t, err)
 	require.Len(t, result.Hosts, 3)
