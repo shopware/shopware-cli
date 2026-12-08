@@ -38,11 +38,11 @@ func (p PHPCSFixer) Check(ctx context.Context, config ToolConfig, execution *Too
 	return p.Format(ctx, config, execution, true)
 }
 
-const phpCsFixerProjectConfig = ".php-cs-fixer.dist.php"
+const phpCsFixerConfigFile = ".php-cs-fixer.dist.php"
 
 func (p PHPCSFixer) getConfigPath(toolDirectory, rootDir string) string {
-	if _, err := os.Stat(path.Join(rootDir, phpCsFixerProjectConfig)); err == nil {
-		return path.Join(rootDir, phpCsFixerProjectConfig)
+	if _, err := os.Stat(path.Join(rootDir, phpCsFixerConfigFile)); err == nil {
+		return path.Join(rootDir, phpCsFixerConfigFile)
 	}
 
 	return path.Join(toolDirectory, "php", "configs", "php-cs-fixer.dist.php")
@@ -54,10 +54,11 @@ func (p PHPCSFixer) Format(ctx context.Context, config ToolConfig, execution *To
 	}
 	configPath := p.getConfigPath(config.ToolDirectory, config.RootDir)
 	// The default override path mode replaces a Finder that defines its directories,
-	// dropping the project's exclusions. Intersection mode keeps them but rejects a
-	// Finder without directories, which override mode completes instead.
+	// dropping the extension's exclusions. Intersection mode keeps them but rejects a
+	// Finder without directories, which override mode completes instead. Projects keep
+	// override mode, so a root Finder does not decide which plugin files are checked.
 	pathMode := "override"
-	if configPath == path.Join(config.RootDir, phpCsFixerProjectConfig) {
+	if !config.IsProject && configPath == path.Join(config.RootDir, phpCsFixerConfigFile) {
 		pathMode = "intersection"
 	}
 	operation := OperationFormat

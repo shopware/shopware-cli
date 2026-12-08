@@ -335,18 +335,19 @@ printf '{"files":[]}'
 `), 0o755))
 
 	for _, scenario := range []struct {
-		name                            string
-		projectConfig, incompleteFinder bool
-		modes                           []string
+		name                                   string
+		ownConfig, incompleteFinder, isProject bool
+		modes                                  []string
 	}{
-		{"built-in config", false, false, []string{"override"}},
-		{"project config", true, false, []string{"intersection"}},
-		{"project config without Finder directories", true, true, []string{"intersection", "override"}},
+		{"built-in config", false, false, false, []string{"override"}},
+		{"extension config", true, false, false, []string{"intersection"}},
+		{"extension config without Finder directories", true, true, false, []string{"intersection", "override"}},
+		{"project root config", true, false, true, []string{"override"}},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			root := t.TempDir()
 			require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte("{}"), 0o644))
-			if scenario.projectConfig {
+			if scenario.ownConfig {
 				require.NoError(t, os.WriteFile(filepath.Join(root, ".php-cs-fixer.dist.php"), []byte("<?php"), 0o644))
 			}
 			modesPath := filepath.Join(t.TempDir(), "modes")
@@ -356,7 +357,7 @@ printf '{"files":[]}'
 				t.Setenv("TOOL_INCOMPLETE_FINDER", "1")
 			}
 
-			result := runCheckTool(t, PHPCSFixer{}, ToolConfig{RootDir: root, ToolDirectory: tools, SourceDirectories: []string{root}})
+			result := runCheckTool(t, PHPCSFixer{}, ToolConfig{RootDir: root, ToolDirectory: tools, SourceDirectories: []string{root}, IsProject: scenario.isProject})
 
 			assert.Empty(t, result.Errors)
 			modes, err := os.ReadFile(modesPath)
