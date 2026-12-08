@@ -2,6 +2,7 @@ package project
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"github.com/shopware/shopware-cli/internal/executor"
 	"github.com/shopware/shopware-cli/internal/projectarchive"
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/sqlshell"
 	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/internal/tui"
@@ -109,22 +111,19 @@ confirmation, which is required without an interactive terminal.`,
 			return err
 		}
 
-		dbConn, err := cmdExecutor.DatabaseConnection(cmd.Context())
-		if err != nil {
-			return err
-		}
-		db, closeDB, err := dbConn.Open(cmd.Context())
-		if err != nil {
-			return err
-		}
-		defer closeDB()
-
 		err = projectarchive.Import(cmd.Context(), projectarchive.ImportOptions{
 			Archive:     archive,
 			Contents:    contents,
 			Environment: cmdExecutor,
 			FileRoots:   fileRoots,
-			Database:    db,
+			OpenDatabase: func(ctx context.Context) (sqlshell.Execer, func(), error) {
+				dbConn, err := cmdExecutor.DatabaseConnection(ctx)
+				if err != nil {
+					return nil, nil, err
+				}
+
+				return dbConn.Open(ctx)
+			},
 		})
 		if err != nil {
 			return err

@@ -25,8 +25,10 @@ type ImportOptions struct {
 	// FileRoots are the roots of all file components, as returned by
 	// ResolveFileRoots for AllFiles: the import replaces or empties each.
 	FileRoots FileRoots
-	// Database executes the SQL dump.
-	Database sqlshell.Execer
+	// OpenDatabase opens the connection that executes the SQL dump. It is only
+	// called after the file checks, which can take a while, so an idle
+	// connection does not exceed the server's wait_timeout.
+	OpenDatabase func(context.Context) (sqlshell.Execer, func(), error)
 }
 
 // Import replaces the project's components with the archive's: the tables
@@ -85,8 +87,14 @@ func importDatabase(ctx context.Context, opts ImportOptions) error {
 		if entry != databaseEntry {
 			return nil
 		}
+		db, closeDB, err := opts.OpenDatabase(ctx)
+		if err != nil {
+			return err
+		}
+		defer closeDB()
+
 		logging.FromContext(ctx).Infof("Importing database")
-		if _, err := sqlshell.ExecuteStream(ctx, opts.Database, r, nil); err != nil {
+		if _, err := sqlshell.ExecuteStream(ctx, db, r, nil); err != nil {
 			return fmt.Errorf("cannot import database, %s: %w", incompleteHint, err)
 		}
 

@@ -105,7 +105,9 @@ func importArchive(t *testing.T, archive, project string, database sqlshell.Exec
 		Contents:    contents,
 		Environment: executor.NewLocal(project),
 		FileRoots:   localFileRoots(project),
-		Database:    database,
+		OpenDatabase: func(context.Context) (sqlshell.Execer, func(), error) {
+			return database, func() {}, nil
+		},
 	})
 }
 

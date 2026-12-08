@@ -21,7 +21,8 @@ const localAdapter = "local"
 const shopwareVersionParameter = "kernel.shopware_version"
 
 // stagingPrefix names the directory the files are extracted into before they
-// are moved into place, see replaceScript.
+// are moved into place, see replaceScript. A killed import leaves it behind
+// until the next import removes it, so exports and the mode probe skip it.
 const stagingPrefix = ".shopware-import-"
 
 // fileComponent describes how a Shopware filesystem is stored in an archive.
@@ -86,7 +87,7 @@ version=$(tar --version 2>/dev/null) || true
 metadata=
 case $version in *bsdtar*) metadata="--no-xattrs --no-acls --no-fflags" ;; esac
 status=0
-COPYFILE_DISABLE=1 tar -chf - $metadata -C "$root" "$@" || status=$?
+COPYFILE_DISABLE=1 tar -chf - $metadata --exclude='` + stagingPrefix + `*' -C "$root" "$@" || status=$?
 case $version in *'GNU tar'*) [ "$status" -eq 1 ] && exit 0 ;; esac
 exit "$status"`
 
@@ -111,7 +112,7 @@ permissions() {
 	dir_names=$(ls -ld "$1/" | awk '{print $3 ":" $4}')
 	acl=$(ls -ld "$1/" | awk '{print substr($1, 11, 1)}')
 	dir_mode=0$(mode "$1/")
-	file=$(find "$1/" -type f | head -n 1)
+	file=$(find "$1/" -name '` + stagingPrefix + `*' -prune -o -type f -print | head -n 1)
 	if [ -n "$file" ]; then
 		file_mode=0$(mode "$file")
 	else
