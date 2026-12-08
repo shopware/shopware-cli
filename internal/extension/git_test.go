@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
 func gitRun(t *testing.T, dir string, args ...string) {
@@ -122,7 +124,7 @@ func TestGitCopyFolderOutsideGitRepository(t *testing.T) {
 
 func TestGitCopyFolderKeepsOtherGitErrors(t *testing.T) {
 	fakeGitDir := t.TempDir()
-	script := "#!/bin/sh\necho \"fatal: detected dubious ownership in repository at '$2'\" >&2\nexit 128\n"
+	script := testhelper.ShellScript(t, "echo \"fatal: detected dubious ownership in repository at '$2'\" >&2\nexit 128\n")
 	require.NoError(t, os.WriteFile(filepath.Join(fakeGitDir, "git"), []byte(script), 0o755))
 	t.Setenv("PATH", fakeGitDir)
 

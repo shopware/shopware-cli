@@ -59,7 +59,7 @@ func TestToolExecutionRunDeliversDiagnosticsWithoutReportingFailure(t *testing.T
 		delivered = true
 		assert.Equal(t, "output", subprocess.Stdout)
 	}
-	subprocess := execution.Run(OperationCheck, exec.CommandContext(t.Context(), "/bin/sh", "-c", "printf output; exit 1"))
+	subprocess := execution.Run(OperationCheck, exec.CommandContext(t.Context(), "sh", "-c", "printf output; exit 1"))
 	assert.True(t, delivered)
 	require.Error(t, subprocess.Err)
 	cause := errors.New("cannot parse output")
@@ -88,7 +88,7 @@ func TestToolExecutionRunTelemetry(t *testing.T) {
 			execution.onSubprocess = func(result SubprocessResult) {
 				tags = subprocessTelemetryTags("test", result)
 			}
-			result := execution.Run(OperationCheck, exec.CommandContext(t.Context(), "/bin/sh", "-c", tt.script))
+			result := execution.Run(OperationCheck, exec.CommandContext(t.Context(), "sh", "-c", tt.script))
 			assert.Equal(t, "check", result.Operation)
 			require.NotNil(t, result.ProcessState)
 			assert.Equal(t, tt.code, result.ProcessState.ExitCode())
@@ -185,7 +185,7 @@ func TestToolExecutionRunTelemetryWithoutChildCPUTime(t *testing.T) {
 	execution.onSubprocess = func(result SubprocessResult) {
 		tags = subprocessTelemetryTags("test", result)
 	}
-	execution.Run(OperationCheck, exec.CommandContext(t.Context(), "/bin/sh", "-c", "exit 0"))
+	execution.Run(OperationCheck, exec.CommandContext(t.Context(), "sh", "-c", "exit 0"))
 
 	assert.Equal(t, "true", tags[tracking.TagStarted])
 	assert.NotContains(t, tags, tracking.TagCPUMS)

@@ -50,7 +50,7 @@ func TestResolveComposerPrefersPath(t *testing.T) {
 
 	binDir := t.TempDir()
 	composerPath := filepath.Join(binDir, "composer")
-	assert.NoError(t, os.WriteFile(composerPath, []byte("#!/bin/sh\n"), 0o755))
+	assert.NoError(t, os.WriteFile(composerPath, []byte("stub\n"), 0o755))
 	t.Setenv("PATH", binDir)
 	t.Setenv("SHOPWARE_CLI_CACHE_DIR", t.TempDir())
 

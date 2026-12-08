@@ -18,7 +18,7 @@ require (
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/dustin/go-humanize v1.1.0
 	github.com/evanw/esbuild v0.28.2
-	github.com/go-sql-driver/mysql v1.10.2
+	github.com/go-sql-driver/mysql v1.11.0
 	github.com/gofrs/flock v0.13.2
 	github.com/gorilla/schema v1.4.1
 	github.com/invopop/jsonschema v0.14.0
@@ -29,13 +29,13 @@ require (
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/otiai10/copy v1.14.1
 	github.com/pb33f/ordered-map/v2 v2.3.2
-	github.com/shyim/go-composer v0.1.4
-	github.com/shyim/go-composer/sbom v0.1.1
+	github.com/shyim/go-composer v0.1.5
+	github.com/shyim/go-composer/sbom v0.1.2
 	github.com/shyim/go-endoflife-api v0.0.0-20260630085844-dc60358f29eb
 	github.com/shyim/go-htmlprinter v0.0.0-20250417052954-e3e325d9ba3f
 	github.com/shyim/go-php-discover v0.0.0-20260802092855-da3bc85f491c
 	github.com/shyim/go-phplint v0.2.6
-	github.com/shyim/go-spdx v0.0.0-20260602055701-a935a2772ac1
+	github.com/shyim/go-spdx v0.0.0-20261118115346-13bae9de376b
 	github.com/shyim/go-version v0.0.0-20250828113848-97ec77491b32
 	github.com/smallstep/truststore v0.13.0
 	github.com/spf13/cobra v1.10.2

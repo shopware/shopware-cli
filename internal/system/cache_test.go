@@ -300,7 +300,7 @@ func TestGitHubActionsCacheSymlinksAndPermissions(t *testing.T) {
 
 	// Create an executable file
 	execFile := filepath.Join(sourceDir, "executable")
-	err := os.WriteFile(execFile, []byte("#!/bin/bash\necho hello"), 0755)
+	err := os.WriteFile(execFile, []byte("echo hello\n"), 0755)
 	require.NoError(t, err)
 
 	// Create a regular file

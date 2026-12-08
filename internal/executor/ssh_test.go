@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
 func testSSHExecutor() *SSHExecutor {
@@ -46,7 +47,7 @@ func TestSSHRemotePHPCommandStreams(t *testing.T) {
 		t.Skip("fixture uses POSIX shell")
 	}
 	bin := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\ncat\nprintf diagnostic >&2\n"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "ssh"), []byte(testhelper.ShellScript(t, "cat\nprintf diagnostic >&2\n")), 0o755))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	e := testSSHExecutor()
 	e.directory = "/does/not/exist/current"

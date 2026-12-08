@@ -25,7 +25,7 @@ func writeEnvCompletionConfig(t *testing.T, dir, name, content string) string {
 func writeEnvCompletionProject(t *testing.T, dir string) {
 	t.Helper()
 
-	writeEnvCompletionConfig(t, dir, "bin/console", "#!/bin/sh\n")
+	writeEnvCompletionConfig(t, dir, "bin/console", "<?php\n")
 	writeEnvCompletionConfig(t, dir, "composer.json", `{"require": {"shopware/core": "*"}}`)
 }
 

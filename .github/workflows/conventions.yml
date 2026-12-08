@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@v2.23.0
+        uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: block
           disable-sudo: true
@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up convention tools
-        uses: jdx/mise-action@v5.3.0
+        uses: jdx/mise-action@v5.5.0
         with:
           install_args: --locked ast-grep
 
