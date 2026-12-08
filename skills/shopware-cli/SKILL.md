@@ -158,6 +158,11 @@ to inspect it; that argument is forwarded to the script and can still run it.
 
 Know which environment will be affected before proceeding.
 
+`shopware-cli project import` replaces the database and the media and private
+files of the environment with an archive, including the admin credentials. Run
+it with `--dry-run` first, show the plan to the user, and only pass `--force`
+when they confirmed replacing that environment.
+
 ### Remote changes
 
 Treat account operations that authenticate, log out, upload, push, publish, or
@@ -486,7 +491,9 @@ Prefer Shopware CLI's supported authentication and configuration mechanisms
 instead of manipulating credential storage directly.
 
 Database dumps and other exports may contain sensitive customer or shop data.
-Treat their creation, storage, and sharing accordingly.
+Treat their creation, storage, and sharing accordingly. `project export`
+archives also contain the public and private files, such as invoices, which
+`--anonymize` does not anonymize.
 
 `project dump --anonymize` also merges the `anonymize` section from each
 installed extension's `.config/shopware-extension.yml`: `tables` are column

@@ -1,5 +1,3 @@
-//go:build importexport
-
 package project
 
 import (
