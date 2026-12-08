@@ -326,6 +326,55 @@ func TestPHPCSFixerInvocation(t *testing.T) {
 	}
 }
 
+func TestPHPCSFixerPathMode(t *testing.T) {
+	tools := t.TempDir()
+	binDir := filepath.Join(tools, "php", "vendor", "bin")
+	require.NoError(t, os.MkdirAll(binDir, 0o755))
+	// Records the path mode of every run and rejects intersection like PHP-CS-Fixer
+	// does for a Finder without directories.
+	require.NoError(t, os.WriteFile(filepath.Join(binDir, "php-cs-fixer"), []byte(`#!/bin/sh
+while [ $# -gt 0 ]; do [ "$1" = --path-mode ] && mode=$2; shift; done
+echo "$mode" >> "$TOOL_MODES"
+if [ "$mode" = intersection ] && [ -n "$TOOL_INCOMPLETE_FINDER" ]; then
+	echo 'Cannot create intersection with not-fully defined Finder in configuration file.' >&2
+	exit 16
+fi
+printf '{"files":[]}'
+`), 0o755))
+
+	for _, scenario := range []struct {
+		name                                   string
+		ownConfig, incompleteFinder, isProject bool
+		modes                                  []string
+	}{
+		{"built-in config", false, false, false, []string{"override"}},
+		{"extension config", true, false, false, []string{"intersection"}},
+		{"extension config without Finder directories", true, true, false, []string{"intersection", "override"}},
+		{"project root config", true, false, true, []string{"override"}},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			root := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte("{}"), 0o644))
+			if scenario.ownConfig {
+				require.NoError(t, os.WriteFile(filepath.Join(root, ".php-cs-fixer.dist.php"), []byte("<?php"), 0o644))
+			}
+			modesPath := filepath.Join(t.TempDir(), "modes")
+			t.Setenv("TOOL_MODES", modesPath)
+			t.Setenv("TOOL_INCOMPLETE_FINDER", "")
+			if scenario.incompleteFinder {
+				t.Setenv("TOOL_INCOMPLETE_FINDER", "1")
+			}
+
+			result := runCheckTool(t, PHPCSFixer{}, ToolConfig{RootDir: root, ToolDirectory: tools, SourceDirectories: []string{root}, IsProject: scenario.isProject})
+
+			assert.Empty(t, result.Errors)
+			modes, err := os.ReadFile(modesPath)
+			require.NoError(t, err)
+			assert.Equal(t, scenario.modes, strings.Fields(string(modes)))
+		})
+	}
+}
+
 func TestPHPToolsShareLowestDependenciesWithCustomConfigs(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("TOOL_ROOT", root)
