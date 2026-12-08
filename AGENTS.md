@@ -57,9 +57,11 @@ points.
 - **`internal/deployment/`** - Deployment backends, see `docs/deployment.md`
 
 The experimental `project deploy` commands require the `deployment` build tag
-(for now), see `docs/deployment.md`. Without the tag, build, vet and lint skip
-their files; prefix a task with `GOFLAGS=-tags=deployment` to include them, e.g.
-`GOFLAGS=-tags=deployment mise run lint`.
+(for now), see `docs/deployment.md`, and the experimental `project export` and
+`project import` commands the `importexport` build tag, see
+`docs/adr/2026-08-11-project-import-export.md`. Without the tag, build, vet and
+lint skip their files; prefix a task with `GOFLAGS=-tags=<tag>` to include them,
+e.g. `GOFLAGS=-tags=deployment mise run lint`.
 
 ### Configuration Files
 
