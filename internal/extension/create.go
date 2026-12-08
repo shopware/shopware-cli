@@ -25,6 +25,14 @@ type CreateOptions struct {
 	Vendor string
 	Type   ExtensionType
 	Store  bool
+	Generators []string
+}
+
+type ExtensionInfo struct {
+	Options CreateOptions
+	ProjectDir string
+	TechnicalName string
+	ExtensionDir string
 }
 
 // Create writes extension scaffolding in the closest Shopware project.
@@ -33,14 +41,14 @@ func Create(ctx context.Context, opts CreateOptions) (err error) {
 
 	logger.Info("Creating extension...")
 
-	var createFiles func(string, string, string) error
+	var createBaseFiles func(string, string, string) error
 	switch opts.Type {
-	case Plugin:
-		createFiles = scaffolding.CreatePluginFiles
-	case Theme:
-		createFiles = scaffolding.CreateThemeFiles
-	default:
-		return fmt.Errorf("unsupported extension type %q", opts.Type)
+		case Plugin:
+			createBaseFiles = scaffolding.CreatePluginFiles
+		case Theme:
+			createBaseFiles = scaffolding.CreateThemeFiles
+		default:
+			return fmt.Errorf("unsupported extension type %q", opts.Type)
 	}
 
 	projectDir, err := shop.FindClosestShopwareProject(false)
@@ -67,8 +75,32 @@ func Create(ctx context.Context, opts CreateOptions) (err error) {
 		}
 	}()
 
-	if err = createFiles(extensionDir, opts.Name, opts.Vendor); err != nil {
+	if err = createBaseFiles(extensionDir, opts.Name, opts.Vendor); err != nil {
 		return fmt.Errorf("create extension files: %w", err)
+	}
+
+	generatorsMap := scaffolding.GeneratorsByTitle()
+
+	pluginInfo := scaffolding.PluginInfo{
+		Dir: extensionDir,
+		Namespace:         scaffolding.DeriveNamespace(opts.Vendor, opts.Name),
+		ClassName:       scaffolding.DeriveClassName(opts.Vendor, opts.Name),
+	}
+	
+	// Run the selected generators for the plugin.
+	for _, title := range opts.Generators {
+		generator, ok := generatorsMap[title]
+		if !ok {
+			return fmt.Errorf("unknown generator %q", title)
+		}
+
+		result, err := generator.Run(pluginInfo, nil)
+		if err != nil {
+			return fmt.Errorf("run generator %q: %w", title, err)
+		}
+
+		// result.Created, result.Updated and result.Skipped contain the paths.
+		_ = result
 	}
 
 	logger.Infof("✓ Extension successfully created in %s", extensionDir)
@@ -95,3 +127,13 @@ func deriveExtensionDirectoryName(projectDir string, store bool, technicalName s
 
 	return filepath.Join(projectDir, "custom", pluginDir, technicalName)
 }
+
+/**
+Todos:
+- generators only for plugins
+- ask for entity name and fields
+- check shopware version in create workflow
+- remove add command?
+- add a summary and confirmation step
+- better naming for generatros "name" and "title" variables
+ */

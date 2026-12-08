@@ -59,7 +59,7 @@ func newCreateCmd() *cobra.Command {
 			shouldRunForm := missing(isProvided, opts.Store) && system.IsInteractionEnabled(cmd.Context())
 
 			if shouldRunForm {
-				if err := runInteractiveCreateFormWithValidation(opts, isProvided); err != nil {
+				if err := runValidatedForm(opts); err != nil {
 					return fmt.Errorf("running create form: %w", err)
 				}
 			}
