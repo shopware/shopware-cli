@@ -345,6 +345,22 @@ prepares tools, dependencies and files in the selected environment. The runtime
 owns the disposable container and its cleanup. Persistent service containers
 have a separate lifecycle and survive commands executed inside them.
 
+The Docker runtime talks to the engine through its client, `docker` by
+default. Each command runs in a container of its own, which the runtime
+creates, attaches to the caller's streams and removes afterwards. A missing
+image is pulled first. The command's name replaces the image's entrypoint, and
+the exit code is the one the engine recorded. Environment values reach the
+engine through an env file on the client's input, so they never appear in its
+arguments.
+
+Creation and removal do not inherit cancellation, so a cancelled command leaves
+no container behind. `Stop` and `Kill` send `SIGTERM` and `SIGKILL` to the
+container. Only a CLI that dies without a catchable signal leaves its container.
+Command containers therefore carry the label `com.shopware-cli.role=command`,
+and the first one a CLI process creates removes stopped containers with that
+label that are older than twelve hours. Containers that are meant to stay, such
+as services, never carry it.
+
 Define images for disposable containers as shared constants, for example in the
 executor package. Reuse the same images for similar tasks to avoid unnecessary
 image pulls and keep image maintenance effort low.

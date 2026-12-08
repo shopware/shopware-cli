@@ -47,9 +47,10 @@ points.
 - **`internal/executor/`** - Runs console, Composer, PHP and npm commands in the
   project's environment (local, Docker or SSH)
 - **`internal/orchestration/`** - Command execution with `runtime` contracts,
-  `runtime/local` for host processes and `executor` for commands with PHP and
-  Node.js builders. Commands get their executor from
-  `orchestration.NewExecutor()`, the single place that selects the runtime (see
+  `runtime/local` for host processes, `runtime/docker` for disposable
+  containers, and `executor` for commands with PHP and Node.js builders.
+  Commands get their executor from `orchestration.NewExecutor()`, the single
+  place that selects the runtime (see
   `docs/adr/2026-11-10-execution-runtime-model.md`). Tests of code that runs
   commands use the fake runtime in `runtime/runtimetest` and pass it explicitly
   through `executor.New`. Only tests of process behaviour start real processes
