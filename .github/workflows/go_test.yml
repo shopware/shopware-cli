@@ -72,6 +72,11 @@ jobs:
         env:
           GOFLAGS: -tags=deployment
 
+      - name: Test experimental import and export commands (sandboxed, no network)
+        run: ./scripts/run-tests.sh -v ./cmd/project
+        env:
+          GOFLAGS: -tags=importexport
+
       - name: Upload code coverage
         uses: codecov/codecov-action@v7.1.1
         with:
