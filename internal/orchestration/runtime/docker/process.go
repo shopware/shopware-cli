@@ -105,6 +105,8 @@ func (p *disposableProcess) signal(ctx context.Context, name string) error {
 		switch {
 		case p.ended(), stateErr == nil && status == "exited":
 			return nil
+		case ctx.Err() != nil:
+			return fmt.Errorf("cannot signal container: %w", ctx.Err())
 		case stateErr == nil && status == "running" && !startedMeanwhile:
 			startedMeanwhile = true
 		case stateErr == nil && status == "created":

@@ -50,15 +50,9 @@ func New(host runtime.Runtime, options Options) *Runtime {
 
 // Start creates a container for the command and starts it with the caller's
 // streams attached. A missing image is pulled first, with progress on Stderr.
-//
-// The command's name replaces the image's entrypoint. Dir and Env apply inside
-// the container. An executable that is missing in the image is reported by the
-// container's init process as exit code 127.
-//
-// The container is removed after completion and after cancellation, also when
-// nobody calls Wait. Only when the CLI itself is killed without a catchable
-// signal does the container stay behind. The first Start in a CLI process
-// removes such leftovers of earlier runs once they have stopped.
+// The command's name replaces the image's entrypoint, and an executable that
+// is missing in the image ends with exit code 127. The container is removed
+// after completion and after cancellation, also when nobody calls Wait.
 func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams runtime.Options) (runtime.Process, error) {
 	if streams.TTY {
 		return nil, fmt.Errorf("cannot start container command with a terminal: %w", runtime.ErrUnsupported)
