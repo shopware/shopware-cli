@@ -1,6 +1,9 @@
 package extension
 
 import (
+	"fmt"
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
@@ -8,10 +11,67 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/extension"
 	"github.com/shopware/shopware-cli/internal/extension/scaffolding"
+	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/internal/tui"
 )
 
+var extensionFormTheme = huh.ThemeFunc(func(isDark bool) *huh.Styles {
+	s := huh.ThemeCharm(isDark)
+	s.Focused.Title = s.Focused.Title.Foreground(tui.BlueColor)
+	s.Blurred.Title = s.Blurred.Title.Foreground(tui.BlueColor)
+	s.Group.Title = s.Group.Title.Foreground(tui.BlueColor)
+	return s
+})
+
 func runValidatedForm(opts *extension.CreateOptions) error {
+	for {
+		if err := runExtensionOptionsForm(opts); err != nil {
+			return err
+		}
+
+		choice := "proceed"
+		summaryGroup := huh.NewGroup(
+			huh.NewNote().Title("Summary").Description(extensionSummary(opts)),
+			huh.NewSelect[string]().
+				Title("What would you like to do?").
+				Options(
+					huh.NewOption("Proceed", "proceed"),
+					huh.NewOption("Restart form", "restart"),
+					huh.NewOption("Cancel", "cancel"),
+				).
+				Value(&choice),
+		)
+		if err := huh.NewForm(summaryGroup).WithTheme(extensionFormTheme).Run(); err != nil {
+			return err
+		}
+
+		switch choice {
+		case "proceed":
+			return nil
+		case "cancel":
+			return tracking.NewCancelled("extension creation cancelled")
+		}
+	}
+}
+
+func extensionSummary(opts *extension.CreateOptions) string {
+	vendor := opts.Vendor
+	if vendor == "" {
+		vendor = "(none)"
+	}
+	store := "No"
+	if opts.Store {
+		store = "Yes"
+	}
+	options := "(none)"
+	if len(opts.Generators) > 0 {
+		options = "\n  - " + strings.Join(opts.Generators, "\n  - ")
+	}
+
+	return fmt.Sprintf("Type: %s\nName: %s\nVendor: %s\nStore: %s\nExtra options: %s", opts.Type, opts.Name, vendor, store, options)
+}
+
+func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 	var fields []huh.Field
 
 	fields = append(fields,
@@ -55,7 +115,7 @@ func runValidatedForm(opts *extension.CreateOptions) error {
 
 		for _, generator := range scaffolding.Generators() {
 			if generator.Title == focusedOption {
-				text = generator.Title + "\n" + generator.Help
+				text = generator.Title + "\n" + generator.Description
 				break
 			}
 		}
@@ -67,25 +127,15 @@ func runValidatedForm(opts *extension.CreateOptions) error {
 			Render(text)
 	}, &focusedOption))
 
-	fields = append(fields, huh.NewConfirm())
-
 	if len(fields) == 0 {
 		return nil
 	}
 
-	theme := huh.ThemeFunc(func(isDark bool) *huh.Styles {
-		s := huh.ThemeCharm(isDark)
-		s.Focused.Title = s.Focused.Title.Foreground(tui.BlueColor)
-		s.Blurred.Title = s.Blurred.Title.Foreground(tui.BlueColor)
-		s.Group.Title = s.Group.Title.Foreground(tui.BlueColor)
-		return s
-	})
-
 	group := huh.NewGroup(fields...).
 		Title("CREATING A SHOPWARE EXTENSION\n------------------------------").
-		WithTheme(theme)
+		WithTheme(extensionFormTheme)
 
-	return huh.NewForm(group).WithTheme(theme).Run()
+	return huh.NewForm(group).WithTheme(extensionFormTheme).Run()
 }
 
 func generatorNames() []string {

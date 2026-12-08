@@ -32,7 +32,7 @@ type Generator struct {
 	// It is empty for generators that take no arguments.
 	Args string
 	Title string
-	Help string
+	Description string
 
 	build func(plugin PluginInfo, args []string) (output, error)
 }

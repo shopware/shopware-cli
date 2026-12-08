@@ -28,18 +28,25 @@ type CreateOptions struct {
 	Generators []string
 }
 
+type ExtensionInfo struct {
+	Options CreateOptions
+	ProjectDir string
+	TechnicalName string
+	ExtensionDir string
+}
+
 // Create writes extension scaffolding in the closest Shopware project.
 func Create(ctx context.Context, opts CreateOptions) (err error) {
 	logger := logging.FromContext(ctx)
 
 	logger.Info("Creating extension...")
 
-	var createFiles func(string, string, string) error
+	var createBaseFiles func(string, string, string) error
 	switch opts.Type {
 		case Plugin:
-			createFiles = scaffolding.CreatePluginFiles
+			createBaseFiles = scaffolding.CreatePluginFiles
 		case Theme:
-			createFiles = scaffolding.CreateThemeFiles
+			createBaseFiles = scaffolding.CreateThemeFiles
 		default:
 			return fmt.Errorf("unsupported extension type %q", opts.Type)
 	}
@@ -68,23 +75,21 @@ func Create(ctx context.Context, opts CreateOptions) (err error) {
 		}
 	}()
 
-	if err = createFiles(extensionDir, opts.Name, opts.Vendor); err != nil {
+	if err = createBaseFiles(extensionDir, opts.Name, opts.Vendor); err != nil {
 		return fmt.Errorf("create extension files: %w", err)
 	}
 
-	generatorsByTitle := make(map[string]scaffolding.Generator)
-	for _, generator := range scaffolding.Generators() {
-		generatorsByTitle[generator.Title] = generator
-	}
+	generatorsMap := scaffolding.GeneratorsByTitle()
 
 	pluginInfo := scaffolding.PluginInfo{
 		Dir: extensionDir,
 		Namespace:         scaffolding.DeriveNamespace(opts.Vendor, opts.Name),
 		ClassName:       scaffolding.DeriveClassName(opts.Vendor, opts.Name),
-	} 
+	}
 	
+	// Run the selected generators for the plugin.
 	for _, title := range opts.Generators {
-		generator, ok := generatorsByTitle[title]
+		generator, ok := generatorsMap[title]
 		if !ok {
 			return fmt.Errorf("unknown generator %q", title)
 		}
