@@ -96,6 +96,12 @@ writes them through the project's existing Flysystem configuration in
 `shopware.filesystem.private`). Only the `local` and `amazon-s3` adapters are
 supported. Any other adapter is rejected with a clear error.
 
+From the public filesystem, only `media/` and `thumbnail/` are part of an
+archive. Other public files, such as the compiled theme, bundles, or the
+project's `index.php` when the public root is the project's `public/` directory,
+are neither exported nor touched on import; other entries of `public.tar.gz` are
+ignored. The private filesystem is transferred as a whole.
+
 `--anonymize` and `ConfigDump` rules apply only to the SQL dumper. They do not
 sanitize public or private files. File components are transferred as stored.
 Private files can include invoices, documents, and other sensitive shop data;
@@ -150,12 +156,12 @@ skips the confirmation and is required without an interactive terminal or with
 `--no-interaction`, so unattended imports authorize the replacement explicitly.
 
 Before it writes anything, import verifies the archive by reading every payload
-completely and checks that it can remove the contents of the target
-directories. A corrupt archive or an unwritable target then fails before
-anything is replaced. Import then replaces the database and afterwards the files
-of each filesystem: it removes the existing files and writes the archived ones
-in their place. A failure while the files are replaced leaves them incomplete,
-and the import has to be run again.
+completely and checks that it can remove the contents of the target directories.
+A corrupt archive or an unwritable target then fails before anything is
+replaced. Import then replaces the database and afterwards the files of each
+filesystem: it removes the existing contents of these directories and writes the
+archived ones in their place. A failure while the files are replaced leaves them
+incomplete, and the import has to be run again.
 
 Import does not stage the files next to the existing ones to swap them in
 afterwards. That would need space for a second copy of the files on the target,
@@ -211,8 +217,8 @@ renaming a required `format_version` 1 field requires a new `format_version`.
 ### Compression and storage
 
 Inner payloads may be compressed on their own (`public.tar.gz`,
-`private.tar.gz`, `database.sql.gz`). The outer file is the tar that export
-writes and import reads; gzip or zstd wrapping of that tar is optional.
+`private.tar.gz`). The outer file is the tar that export writes and import
+reads; gzip or zstd wrapping of that tar is optional.
 
 The first implementation writes and reads that tar on the local filesystem.
 Where the shop's public and private files themselves live is determined only by
