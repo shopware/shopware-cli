@@ -90,3 +90,27 @@ func TestExecutorOnAnotherRuntimeKeepsItsDefaults(t *testing.T) {
 	assert.Empty(t, first.Started("node"))
 	assert.Len(t, first.Started("php"), 1, "the original keeps its runtime")
 }
+
+func TestEnvironmentCanBeDroppedAndReplaced(t *testing.T) {
+	target := runtimetest.New(func(runtime.Command) runtimetest.Reply { return runtimetest.Reply{} })
+	base := executor.New(target).WithEnv(map[string]string{"BASE": "base"})
+	command := base.Command("first").WithEnv(map[string]string{"EXTRA": "extra"})
+
+	for _, cmd := range []*executor.Command{
+		base.WithoutEnv().WithEnv(map[string]string{"ONLY": "only"}).Command("replaced"),
+		command.WithoutEnv(),
+		command.WithoutEnv().WithEnv(map[string]string{"ONLY": "only"}),
+		command,
+	} {
+		_, err := cmd.Run(t.Context(), executor.Options{})
+		require.NoError(t, err)
+	}
+
+	assert.Equal(t, map[string]string{"ONLY": "only"}, target.Only(t, "replaced").Env)
+
+	first := target.Started("first")
+	require.Len(t, first, 3)
+	assert.Empty(t, first[0].Env)
+	assert.Equal(t, map[string]string{"ONLY": "only"}, first[1].Env)
+	assert.Equal(t, map[string]string{"BASE": "base", "EXTRA": "extra"}, first[2].Env, "the original keeps its environment")
+}

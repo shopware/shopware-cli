@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -136,9 +137,8 @@ func TestDerivedRuntimeOverridesOnlyWhatItNames(t *testing.T) {
 		User:   "1000:1000",
 		Mounts: []runtime.ContainerMount{{Source: "/project", Target: "/project"}},
 	})
-	derived := base.WithImage("node:1").WithUser("node").WithMounts(runtime.ContainerMount{Source: "/cache", Target: "/cache"})
 
-	for _, target := range []*docker.Runtime{derived, base.WithImage("node:2"), base} {
+	for _, target := range []*docker.Runtime{base.WithImage("node:1").WithUser("node"), base.WithImage("node:2"), base} {
 		process, err := target.Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
 		require.NoError(t, err)
 
@@ -148,13 +148,60 @@ func TestDerivedRuntimeOverridesOnlyWhatItNames(t *testing.T) {
 
 	created := host.called("create")
 	require.Len(t, created, 3)
+
+	settings := func(args []string) []string { return args[slices.Index(args, "--user"):] }
+	project := "type=bind,source=/project,target=/project"
+
+	assert.Equal(t, []string{"--user", "node", "--mount", project, "--entrypoint", "true", "node:1"}, settings(created[0].args))
+	assert.Equal(t, []string{"--user", "1000:1000", "--mount", project, "--entrypoint", "true", "node:2"},
+		settings(created[1].args), "what is not named comes from the base")
+	assert.Equal(t, []string{"--user", "1000:1000", "--mount", project, "--entrypoint", "true", "php:1"},
+		settings(created[2].args), "the base stays unchanged")
+}
+
+func TestDerivedRuntimeAddsReplacesAndDropsMounts(t *testing.T) {
+	host := &fakeHost{}
+	base := docker.New(host, docker.Options{Image: "php:1", Mounts: []runtime.ContainerMount{
+		{Source: "/project", Target: "/project"},
+		{Type: runtime.MountVolume, Source: "tools", Target: "/tools"},
+	}})
+	derived := base.WithMounts(
+		runtime.ContainerMount{Type: runtime.MountVolume, Source: "cache", Target: "/cache"},
+		runtime.ContainerMount{Source: "/other", Target: "/project", ReadOnly: true},
+	)
+
+	replaced := base.WithoutMounts().WithMounts(runtime.ContainerMount{Source: "/only", Target: "/only"})
+
+	for _, target := range []*docker.Runtime{derived, replaced, base} {
+		process, err := target.Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+		require.NoError(t, err)
+
+		_, err = process.Wait()
+		require.NoError(t, err)
+	}
+
+	mounts := func(args []string) []string {
+		var specs []string
+
+		for at, arg := range args {
+			if arg == "--mount" {
+				specs = append(specs, args[at+1])
+			}
+		}
+
+		return specs
+	}
+
+	created := host.called("create")
+	require.Len(t, created, 3)
 	assert.Equal(t, []string{
-		"--user", "node", "--mount", "type=bind,source=/cache,target=/cache", "--entrypoint", "true", "node:1",
-	}, created[0].args[len(created[0].args)-7:])
+		"type=bind,source=/other,target=/project,readonly",
+		"type=volume,source=tools,target=/tools",
+		"type=volume,source=cache,target=/cache",
+	}, mounts(created[0].args))
+	assert.Equal(t, []string{"type=bind,source=/only,target=/only"}, mounts(created[1].args))
 	assert.Equal(t, []string{
-		"--user", "1000:1000", "--mount", "type=bind,source=/project,target=/project", "--entrypoint", "true", "node:2",
-	}, created[1].args[len(created[1].args)-7:], "what is not named comes from the base")
-	assert.Equal(t, []string{
-		"--user", "1000:1000", "--mount", "type=bind,source=/project,target=/project", "--entrypoint", "true", "php:1",
-	}, created[2].args[len(created[2].args)-7:], "the base stays unchanged")
+		"type=bind,source=/project,target=/project",
+		"type=volume,source=tools,target=/tools",
+	}, mounts(created[2].args), "the base stays unchanged")
 }
