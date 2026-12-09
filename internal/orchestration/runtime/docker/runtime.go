@@ -65,11 +65,31 @@ func (r *Runtime) WithUser(user string) *Runtime {
 	return &derived
 }
 
-// WithMounts returns a runtime whose commands get these mounts in place of
-// the ones of r, see WithImage.
+// WithMounts returns a runtime whose commands also get these mounts, see
+// WithImage. A mount replaces one of r that has the same target.
 func (r *Runtime) WithMounts(mounts ...runtime.ContainerMount) *Runtime {
 	derived := *r
-	derived.options.Mounts = slices.Clone(mounts)
+	derived.options.Mounts = slices.Clone(r.options.Mounts)
+
+	for _, mount := range mounts {
+		at := slices.IndexFunc(derived.options.Mounts, func(existing runtime.ContainerMount) bool {
+			return existing.Target == mount.Target
+		})
+		if at < 0 {
+			derived.options.Mounts = append(derived.options.Mounts, mount)
+		} else {
+			derived.options.Mounts[at] = mount
+		}
+	}
+
+	return &derived
+}
+
+// WithoutMounts returns a runtime whose commands get no mounts, see WithImage.
+// Followed by WithMounts it replaces the mounts of r.
+func (r *Runtime) WithoutMounts() *Runtime {
+	derived := *r
+	derived.options.Mounts = nil
 
 	return &derived
 }
