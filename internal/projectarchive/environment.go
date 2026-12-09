@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,11 @@ const localAdapter = "local"
 
 const shopwareVersionParameter = "kernel.shopware_version"
 
+// stagingPrefix names the directory the files are extracted into before they
+// are moved into place, see replaceScript. A killed import leaves it behind
+// until the next import removes it, so exports and the mode probe skip it.
+const stagingPrefix = ".shopware-import-"
+
 // fileComponent describes how a Shopware filesystem is stored in an archive.
 type fileComponent struct {
 	name  string
@@ -28,13 +34,19 @@ type fileComponent struct {
 	dirs []string
 	// public distinguishes the public from the private filesystem.
 	public bool
+	// stripMode are the permission bits in octal that imported files and
+	// directories never get, whatever the target's modes are.
+	stripMode string
 }
 
 // The public filesystem, of which only media and thumbnails belong to an
-// archive, and the whole private filesystem.
+// archive, and the whole private filesystem. Private files like invoices are
+// never accessible to other users of the host; Flysystem even creates them
+// with mode 0600. Removing only the bits of others keeps group and ACL based
+// access of the web server working.
 var (
-	publicFiles    = fileComponent{name: "public", entry: publicFilesEntry, dirs: []string{"media", "thumbnail"}, public: true}
-	privateFiles   = fileComponent{name: "private", entry: privateFilesEntry, dirs: []string{"."}}
+	publicFiles    = fileComponent{name: "public", entry: publicFilesEntry, dirs: []string{"media", "thumbnail"}, public: true, stripMode: "0"}
+	privateFiles   = fileComponent{name: "private", entry: privateFilesEntry, dirs: []string{"."}, stripMode: "7"}
 	fileComponents = []fileComponent{publicFiles, privateFiles}
 )
 
@@ -75,9 +87,141 @@ version=$(tar --version 2>/dev/null) || true
 metadata=
 case $version in *bsdtar*) metadata="--no-xattrs --no-acls --no-fflags" ;; esac
 status=0
-COPYFILE_DISABLE=1 tar -chf - $metadata -C "$root" "$@" || status=$?
+COPYFILE_DISABLE=1 tar -chf - $metadata --exclude='` + stagingPrefix + `*' -C "$root" "$@" || status=$?
 case $version in *'GNU tar'*) [ "$status" -eq 1 ] && exit 0 ;; esac
 exit "$status"`
+
+// permissionsFunction defines permissions, which sets the owner and modes
+// that files imported into a directory ($1) get, without the permission bits
+// ($strip) they never get. The source's are meaningless in the target, so they
+// follow the target directory:
+//   - dir_mode and file_mode: directories take the mode of the directory, files
+//     the one of an existing file in it, or of the directory without execute
+//     bits when there is none.
+//   - owner_ids and owner_names ("uid:gid", "user:group"): the importing user,
+//     as root the owner of the directory, which replaceScript gives them. The
+//     group is the one of the directory with the setgid bit or on BSD systems
+//     like macOS, where new files always take it, otherwise the user's.
+//   - dir_ids and dir_names: the owner of the directory, and acl "+" when it
+//     has ACLs, as ls shows them.
+//
+// Names fall back to IDs for users and groups without a name.
+const permissionsFunction = `mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+permissions() {
+	dir_ids=$(ls -nd "$1/" | awk '{print $3 ":" $4}')
+	dir_names=$(ls -ld "$1/" | awk '{print $3 ":" $4}')
+	acl=$(ls -ld "$1/" | awk '{print substr($1, 11, 1)}')
+	dir_mode=0$(mode "$1/")
+	file=$(find "$1/" -name '` + stagingPrefix + `*' -prune -o -type f -print | head -n 1)
+	if [ -n "$file" ]; then
+		file_mode=0$(mode "$file")
+	else
+		file_mode=$(($dir_mode & 0666))
+	fi
+	dir_mode=$(printf '%04o' $(($dir_mode & ~0$strip)))
+	file_mode=$(printf '%04o' $(($file_mode & ~0$strip)))
+	if [ "$(id -u)" = 0 ]; then
+		owner_ids=$dir_ids owner_names=$dir_names
+		return
+	fi
+	# id -un and -gn may print the ID and fail for an ID without a name.
+	user=$(id -un 2>/dev/null) || user=$(id -u)
+	owner_ids=$(id -u) owner_names=$user
+	if [ -g "$1/" ] || [ "$(uname -s)" != Linux ]; then
+		owner_ids=$owner_ids:${dir_ids#*:} owner_names=$owner_names:${dir_names#*:}
+	else
+		group=$(id -gn 2>/dev/null) || group=$(id -g)
+		owner_ids=$owner_ids:$(id -g) owner_names=$owner_names:$group
+	fi
+}
+`
+
+// probeScript prints the owner and modes that files imported into each
+// directory below the root ($1) get without the permission bits ($2), see
+// permissionsFunction, without changing anything. Each line holds, separated
+// by tabs, the directory, its physical path and the physical project
+// directory, followed by "new" for a missing directory, or the owner IDs and
+// names of the files and of the directory, the directory and file modes, and
+// the ACL marker.
+const probeScript = `set -e
+` + permissionsFunction + `project=$(pwd -P)
+root=$1
+strip=$2
+shift 2
+for dir do
+	if ! path=$(cd "$root/$dir" 2>/dev/null && pwd -P); then
+		path=$(cd "$root" 2>/dev/null && pwd -P) || path=$root
+		path=$path/$dir
+		printf '%s\t%s\t%s\t` + probeNew + `\n' "$dir" "$path" "$project"
+		continue
+	fi
+	(
+		cd "$root"
+		permissions "$dir"
+		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$dir" "$path" "$project" \
+			"$owner_ids" "$owner_names" "$dir_ids" "$dir_names" "$dir_mode" "$file_mode" "$acl"
+	)
+done`
+
+// checkScript creates the directories below the root ($1) if missing and
+// checks that replaceScript can remove their contents, which needs write access
+// to every directory below them. It runs before the database import, so an
+// unwritable target fails before anything is replaced.
+const checkScript = `set -e
+mkdir -p "$1"
+cd "$1"
+shift
+mkdir -p "$@"
+for dir in "$@"; do
+	find "$dir/" -type d -exec sh -c 'for d do
+		[ -r "$d" ] && [ -w "$d" ] && [ -x "$d" ] || { echo "no permission to remove the existing contents of $d" >&2; exit 1; }
+	done' sh {} +
+done`
+
+// replaceScript removes the contents of each directory below the root ($1).
+// With a staging directory name ($2), it then extracts the tar read from stdin
+// into it and moves the files into place, with the owner and modes of
+// permissionsFunction without the permission bits ($3). These are read before
+// the old contents are removed, as they follow the existing files.
+//
+// tar does not extract into the root, as it would replace directories that
+// are symlinks into a shared directory, as in SSH deployments, with real ones
+// (only GNU tar has --keep-directory-symlink), and the root may be read-only,
+// like the public directory of a sealed SSH release. The staging directory
+// lives in the first directory instead, which also lets the files inherit its
+// setgid group or default ACLs. find runs commands with "+", so a failing rm,
+// mv or chmod fails the script.
+const replaceScript = `set -e
+` + permissionsFunction + `cd "$1"
+name=$2
+strip=$3
+shift 3
+modes=
+for dir in "$@"; do
+	permissions "$dir"
+	modes="$modes$dir $dir_ids $dir_mode $file_mode
+"
+done
+for dir in "$@"; do
+	find "$dir/" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+done
+[ -n "$name" ] || exit 0
+staging="$1/$name"
+mkdir "$staging"
+tar -xf - --no-same-owner -C "$staging"
+for dir in "$@"; do
+	if [ -d "$staging/$dir" ]; then
+		find "$staging/$dir/" -mindepth 1 -maxdepth 1 -exec sh -c 'mv "$@" "$0"' "$dir/" {} +
+	fi
+done
+rm -rf "$staging"
+printf %s "$modes" | while read -r dir ids dir_mode file_mode; do
+	if [ "$(id -u)" = 0 ]; then
+		chown -R "$ids" "$dir/"
+	fi
+	find "$dir/" -mindepth 1 -type d -exec chmod "$dir_mode" {} +
+	find "$dir/" -type f -exec chmod "$file_mode" {} +
+done`
 
 // filesystemConfig is a Shopware filesystem configured in shopware.filesystem.
 type filesystemConfig struct {
@@ -229,6 +373,45 @@ func packFiles(ctx context.Context, env Environment, root string, dirs []string,
 	}
 
 	return gz.Close()
+}
+
+// checkFiles prepares the directories of the component for replaceFiles, see
+// checkScript.
+func checkFiles(ctx context.Context, env Environment, roots FileRoots, fc fileComponent) error {
+	root, err := roots.root(fc)
+	if err != nil {
+		return err
+	}
+
+	_, err = runScript(ctx, env, checkScript, append([]string{root}, fc.dirs...), nil, nil)
+
+	return err
+}
+
+// replaceFiles replaces the contents of the component's directories with the
+// tar.gz read from r, or removes them when r is nil, see replaceScript.
+func replaceFiles(ctx context.Context, env Environment, roots FileRoots, fc fileComponent, r io.Reader) error {
+	root, err := roots.root(fc)
+	if err != nil {
+		return err
+	}
+
+	var staging string
+	var stdin io.Reader
+	if r != nil {
+		gz, err := gzip.NewReader(r)
+		if err != nil {
+			return err
+		}
+		// Stop after the first member, so zero padding behind it is not
+		// mistaken for another one.
+		gz.Multistream(false)
+		staging, stdin = stagingPrefix+rand.Text(), gz
+	}
+
+	_, err = runScript(ctx, env, replaceScript, append([]string{root, staging, fc.stripMode}, fc.dirs...), stdin, nil)
+
+	return err
 }
 
 // runScript runs a shell script with args in the environment and returns what
