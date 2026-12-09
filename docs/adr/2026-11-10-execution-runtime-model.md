@@ -345,6 +345,13 @@ prepares tools, dependencies and files in the selected environment. The runtime
 owns the disposable container and its cleanup. Persistent service containers
 have a separate lifecycle and survive commands executed inside them.
 
+A workflow that needs several images derives one runtime per image with
+`WithImage`, `WithUser` or `WithMounts`. Each returns a copy and leaves the
+original unchanged. `WithMounts` adds to the existing mounts and replaces one
+with the same target, as `WithEnv` does for variables, and `WithoutMounts`
+drops them all. `Executor.WithRuntime` moves an executor to such a runtime and
+keeps its directory and environment.
+
 The Docker runtime talks to the engine through its client, `docker` by
 default. Each command runs in a container of its own, which the runtime
 creates, attaches to the caller's streams and removes afterwards. A missing

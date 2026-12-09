@@ -37,6 +37,14 @@ func (e *Executor) WithEnv(env map[string]string) *Executor {
 	return &derived
 }
 
+// WithoutEnv returns a copy without a default target environment. Followed by
+// WithEnv it replaces the environment.
+func (e *Executor) WithoutEnv() *Executor {
+	derived := *e
+	derived.env = nil
+	return &derived
+}
+
 // WithRuntime returns a copy that runs its commands through target and keeps
 // the default working directory and environment. The target must be non-nil.
 func (e *Executor) WithRuntime(target runtime.Runtime) *Executor {
