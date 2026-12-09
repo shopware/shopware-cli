@@ -128,3 +128,33 @@ func TestCancelledCommandStartsNoEngineCall(t *testing.T) {
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Empty(t, host.calls)
 }
+
+func TestDerivedRuntimeOverridesOnlyWhatItNames(t *testing.T) {
+	host := &fakeHost{}
+	base := docker.New(host, docker.Options{
+		Image:  "php:1",
+		User:   "1000:1000",
+		Mounts: []runtime.ContainerMount{{Source: "/project", Target: "/project"}},
+	})
+	derived := base.WithImage("node:1").WithUser("node").WithMounts(runtime.ContainerMount{Source: "/cache", Target: "/cache"})
+
+	for _, target := range []*docker.Runtime{derived, base.WithImage("node:2"), base} {
+		process, err := target.Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+		require.NoError(t, err)
+
+		_, err = process.Wait()
+		require.NoError(t, err)
+	}
+
+	created := host.called("create")
+	require.Len(t, created, 3)
+	assert.Equal(t, []string{
+		"--user", "node", "--mount", "type=bind,source=/cache,target=/cache", "--entrypoint", "true", "node:1",
+	}, created[0].args[len(created[0].args)-7:])
+	assert.Equal(t, []string{
+		"--user", "1000:1000", "--mount", "type=bind,source=/project,target=/project", "--entrypoint", "true", "node:2",
+	}, created[1].args[len(created[1].args)-7:], "what is not named comes from the base")
+	assert.Equal(t, []string{
+		"--user", "1000:1000", "--mount", "type=bind,source=/project,target=/project", "--entrypoint", "true", "php:1",
+	}, created[2].args[len(created[2].args)-7:], "the base stays unchanged")
+}

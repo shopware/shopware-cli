@@ -9,6 +9,7 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/orchestration/executor"
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/runtimetest"
 )
 
 type runtimeFunc func(context.Context, runtime.Command, runtime.Options) (runtime.Process, error)
@@ -70,4 +71,22 @@ func TestCommandCopiesDefaultsAndInputs(t *testing.T) {
 	assert.Equal(t, map[string]string{"BASE": "override"}, commands[2].Env)
 	assert.Equal(t, "/third", commands[2].Dir)
 	assert.Equal(t, commands[0], commands[3])
+}
+
+func TestExecutorOnAnotherRuntimeKeepsItsDefaults(t *testing.T) {
+	first := runtimetest.New(func(runtime.Command) runtimetest.Reply { return runtimetest.Reply{} })
+	second := runtimetest.New(func(runtime.Command) runtimetest.Reply { return runtimetest.Reply{} })
+	base := executor.New(first).WithDir("/workspace").WithEnv(map[string]string{"BASE": "base"})
+
+	_, err := base.WithRuntime(second).Command("node", "--version").Run(t.Context(), executor.Options{})
+	require.NoError(t, err)
+
+	_, err = base.Command("php", "--version").Run(t.Context(), executor.Options{})
+	require.NoError(t, err)
+
+	moved := second.Only(t, "node")
+	assert.Equal(t, "/workspace", moved.Dir)
+	assert.Equal(t, map[string]string{"BASE": "base"}, moved.Env)
+	assert.Empty(t, first.Started("node"))
+	assert.Len(t, first.Started("php"), 1, "the original keeps its runtime")
 }
