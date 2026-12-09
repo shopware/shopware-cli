@@ -37,7 +37,13 @@ type Executor interface {
 	PHPCommand(ctx context.Context, args ...string) *Process
 	NPMCommand(ctx context.Context, args ...string) *Process
 	// Command runs a program in the project directory of the environment:
-	// locally, inside the web container, or on the remote host.
+	// locally, inside the web container, or on the remote host. Which programs
+	// exist and how they behave differs between the environments (GNU, BSD on
+	// macOS, BusyBox), so callers must stick to sh and POSIX utilities and stay
+	// portable. It exists for the file transfer of project import and export
+	// and is likely to be replaced by a filesystem abstraction, e.g. like
+	// Shopware's Flysystem. Prefer the purpose-specific methods for anything
+	// else.
 	Command(ctx context.Context, name string, args ...string) *Process
 	// AvailableLogFiles lists the .log files in the project's var/log
 	// directory, most recently modified first.
