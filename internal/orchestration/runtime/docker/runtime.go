@@ -48,6 +48,32 @@ func New(host runtime.Runtime, options Options) *Runtime {
 	return &Runtime{host: host, options: options}
 }
 
+// WithImage returns a runtime whose commands run in containers of image. It
+// shares everything else with r, which stays unchanged.
+func (r *Runtime) WithImage(image string) *Runtime {
+	derived := *r
+	derived.options.Image = image
+
+	return &derived
+}
+
+// WithUser returns a runtime whose commands run as user, see WithImage.
+func (r *Runtime) WithUser(user string) *Runtime {
+	derived := *r
+	derived.options.User = user
+
+	return &derived
+}
+
+// WithMounts returns a runtime whose commands get these mounts in place of
+// the ones of r, see WithImage.
+func (r *Runtime) WithMounts(mounts ...runtime.ContainerMount) *Runtime {
+	derived := *r
+	derived.options.Mounts = slices.Clone(mounts)
+
+	return &derived
+}
+
 // Start creates a container for the command and starts it with the caller's
 // streams attached. A missing image is pulled first, with progress on Stderr.
 // The command's name replaces the image's entrypoint, and an executable that
