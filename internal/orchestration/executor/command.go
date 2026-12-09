@@ -44,6 +44,14 @@ func (c *Command) WithEnv(env map[string]string) *Command {
 	return &derived
 }
 
+// WithoutEnv returns a copy without a target environment. Followed by WithEnv
+// it replaces the environment.
+func (c *Command) WithoutEnv() *Command {
+	derived := *c
+	derived.spec.Env = nil
+	return &derived
+}
+
 // Start starts the command. The context controls execution lifetime, including
 // after Start returns. With capture, the runtime receives writers that retain
 // the output and forward it to the caller's writers.
