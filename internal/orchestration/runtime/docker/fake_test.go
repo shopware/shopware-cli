@@ -154,6 +154,18 @@ func nameOf(args []string) string {
 	return args[slices.Index(args, "--name")+1]
 }
 
+// reapAtEnd ends a command that still runs when its test finishes and waits
+// until its container was removed, so nothing of it runs into the next test.
+func reapAtEnd(t *testing.T, cancel context.CancelFunc, process runtime.Process) {
+	t.Helper()
+
+	t.Cleanup(func() {
+		cancel()
+
+		_, _ = process.Wait()
+	})
+}
+
 func run(t *testing.T, host *fakeHost, options docker.Options, cmd runtime.Command, streams runtime.Options) (runtime.Result, error) {
 	t.Helper()
 

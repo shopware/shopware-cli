@@ -127,6 +127,7 @@ func TestSignalWithDoneContextSendsNothing(t *testing.T) {
 	host := &fakeHost{replies: map[string]reply{"start": {block: true}}}
 	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "sleep"}, runtime.Options{})
 	require.NoError(t, err)
+	reapAtEnd(t, func() {}, process)
 	done, cancel := context.WithCancel(t.Context())
 	cancel()
 
@@ -158,9 +159,9 @@ func TestSignalOutsideTheRunningWindow(t *testing.T) {
 				sequences: map[string][]reply{"kill": tc.kills},
 			}
 			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
 			process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "sleep"}, runtime.Options{})
 			require.NoError(t, err)
+			reapAtEnd(t, cancel, process)
 
 			err = process.Kill(t.Context())
 
@@ -178,7 +179,6 @@ func TestSignalForCommandThatEndedMeanwhileIsNoFailure(t *testing.T) {
 	// The command ends while the signal is in flight. Its container is removed
 	// before the refusal is handled, so the state can no longer be read.
 	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
 	removed := make(chan struct{})
 	host := &fakeHost{
 		replies: map[string]reply{
@@ -194,6 +194,7 @@ func TestSignalForCommandThatEndedMeanwhileIsNoFailure(t *testing.T) {
 	}
 	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "sleep"}, runtime.Options{})
 	require.NoError(t, err)
+	reapAtEnd(t, cancel, process)
 
 	err = process.Kill(t.Context())
 
@@ -208,9 +209,9 @@ func TestSignalGivesUpOnAContainerThatNeverRuns(t *testing.T) {
 		"inspect": {stdout: "created\n"},
 	}}
 	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
 	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "sleep"}, runtime.Options{})
 	require.NoError(t, err)
+	reapAtEnd(t, cancel, process)
 
 	err = process.Kill(t.Context())
 
@@ -225,9 +226,9 @@ func TestSignalStopsWaitingForStartWithItsContext(t *testing.T) {
 		"inspect": {stdout: "created\n"},
 	}}
 	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
 	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "sleep"}, runtime.Options{})
 	require.NoError(t, err)
+	reapAtEnd(t, cancel, process)
 	signalCtx, stop := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer stop()
 
