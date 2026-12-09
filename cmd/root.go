@@ -7,6 +7,7 @@ import (
 	"os/signal"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/mattn/go-isatty"
@@ -38,6 +39,18 @@ var rootCmd = &cobra.Command{
 	// The general CLI skill is recommended for any command; a subcommand can
 	// override this annotation to recommend a more specific skill.
 	Annotations: map[string]string{agent.RecommendedSkillAnnotation: "shopware-cli"},
+}
+
+// cancelSignals returns the signals that cancel the running command. Commands
+// run in their own process group, so the CLI has to pass a terminal hangup on
+// itself. An ignored SIGHUP, as under nohup, stays ignored.
+func cancelSignals() []os.Signal {
+	signals := []os.Signal{syscall.SIGINT, syscall.SIGTERM}
+	if !signal.Ignored(syscall.SIGHUP) {
+		signals = append(signals, syscall.SIGHUP)
+	}
+
+	return signals
 }
 
 // Execute runs the root command and returns the process exit code after cleanup.

@@ -11,6 +11,7 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/deprecation"
 	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/orchestration"
 	"github.com/shopware/shopware-cli/internal/validation"
 	"github.com/shopware/shopware-cli/internal/verifier"
 )
@@ -55,6 +56,8 @@ If your PHPStan config already includes future-compatibility.neon, use that conf
   shopware-cli extension validate ./my-extension --exclude-formatters`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		runner := orchestration.NewExecutor()
+
 		storeCompliance, _ := cmd.Flags().GetBool("store-compliance")
 		// Reporting format was validated in PreRunE.
 		reportingFormat, _ := extensionValidationFormat(cmd)
@@ -134,7 +137,7 @@ If your PHPStan config already includes future-compatibility.neon, use that conf
 
 		if needsTools {
 			finishSetup := progress.Start("preparing tools")
-			setupErr := verifier.SetupTools(ctx, cmd.Root().Version)
+			setupErr := verifier.SetupTools(ctx, runner, cmd.Root().Version)
 			setupErr = verifier.QAPhaseError(ctx, verifier.QAPhaseToolSetup, setupErr)
 			finishSetup(setupErr)
 			if setupErr != nil {
@@ -143,7 +146,7 @@ If your PHPStan config already includes future-compatibility.neon, use that conf
 			toolCfg.ToolDirectory = verifier.GetToolDirectory()
 		}
 
-		results := verifier.RunTools(ctx, tools, statuses, *toolCfg, progress, func(tool verifier.CheckTool, execution *verifier.ToolExecution) verifier.ToolSummary {
+		results := verifier.RunTools(ctx, runner, tools, statuses, *toolCfg, progress, func(tool verifier.CheckTool, execution *verifier.ToolExecution) verifier.ToolSummary {
 			return tool.Check(ctx, *toolCfg, execution)
 		})
 		cancel()
