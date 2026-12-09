@@ -51,6 +51,10 @@ func (c *Command) WithEnv(env map[string]string) *Command {
 // It does not establish that the workload will exit successfully.
 // The runtime's own log events carry the execution ID for correlation.
 func (c *Command) Start(ctx context.Context, options Options) (*Process, error) {
+	if c.target == nil {
+		return nil, errors.New("cannot start command: the executor has no runtime")
+	}
+
 	logger := logging.FromContext(ctx).With("execution_id", nextExecutionID.Add(1))
 	ctx = logging.WithLogger(ctx, logger)
 

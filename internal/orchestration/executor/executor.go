@@ -17,8 +17,8 @@ type Executor struct {
 	env    map[string]string
 }
 
-// New constructs an executor. The target must be non-nil. Construction performs
-// no external operations.
+// New constructs an executor. Construction performs no external operations.
+// Commands of an executor without a target fail to start.
 func New(target runtime.Runtime) *Executor {
 	return &Executor{target: target}
 }

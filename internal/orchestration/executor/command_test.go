@@ -111,6 +111,15 @@ func TestStartPreservesInputContextAndProcessControls(t *testing.T) {
 	}
 }
 
+func TestCommandWithoutRuntimeFailsToStart(t *testing.T) {
+	cmd := executor.New(nil).Command("tool")
+
+	process, err := cmd.Start(t.Context(), executor.Options{})
+
+	require.Error(t, err)
+	assert.Nil(t, process)
+}
+
 func TestStartFailureHasUnknownExitCode(t *testing.T) {
 	failure := errors.New("cannot start tool")
 	target := runtimeFunc(func(context.Context, runtime.Command, runtime.Options) (runtime.Process, error) {
