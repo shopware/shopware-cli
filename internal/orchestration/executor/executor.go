@@ -37,6 +37,14 @@ func (e *Executor) WithEnv(env map[string]string) *Executor {
 	return &derived
 }
 
+// WithRuntime returns a copy that runs its commands through target and keeps
+// the default working directory and environment. The target must be non-nil.
+func (e *Executor) WithRuntime(target runtime.Runtime) *Executor {
+	derived := *e
+	derived.target = target
+	return &derived
+}
+
 // Command creates a reusable command with independent arguments and defaults.
 func (e *Executor) Command(name string, args ...string) *Command {
 	return &Command{
