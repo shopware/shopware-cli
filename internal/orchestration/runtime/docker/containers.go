@@ -115,8 +115,9 @@ func (r *Runtime) exitCode(ctx context.Context, id string) (int, error) {
 const commandLabel = runtime.ContainerLabelRole + "=" + runtime.ContainerRoleCommand
 
 // orphanAge is how old a stopped command container must be before it counts
-// as left behind. No command runs that long, so a container that another CLI
-// process still needs is never removed.
+// as left behind. The engine measures the age from the container's creation.
+// No command runs that long, so a container that another CLI process still
+// needs is never removed.
 const orphanAge = "12h"
 
 // orphansRemoved records that this CLI process removed leftover containers,
@@ -135,7 +136,7 @@ func (r *Runtime) removeOrphansOnce(ctx context.Context) {
 		return
 	}
 
-	_, err := r.run(ctx, runtime.Options{}, "container", "prune", "--force",
+	_, err := r.runBounded(ctx, runtime.Options{}, "container", "prune", "--force",
 		"--filter", "label="+commandLabel, "--filter", "until="+orphanAge)
 	if err == nil {
 		return
