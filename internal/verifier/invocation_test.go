@@ -160,8 +160,6 @@ printf '{"files":{},"errors":[]}'
 	assert.Contains(t, string(arguments), "--configuration\n"+configFile+"\n")
 	workingDir, err := os.ReadFile(filepath.Join(root, "php-cwd"))
 	require.NoError(t, err)
-	// The working directory is passed on unchanged, also through a symlink
-	// such as /var on macOS.
 	assert.Equal(t, workDir, string(workingDir))
 }
 
@@ -226,9 +224,7 @@ printf '{"files":{},"errors":[]}'
 				invocation, err := os.ReadFile(filepath.Join(root, "php-invocation"))
 				require.NoError(t, err)
 				workingDir, _, _ := strings.Cut(string(invocation), "\n")
-				expectedDir, err := filepath.EvalSymlinks(root)
-				require.NoError(t, err)
-				assert.Equal(t, expectedDir, workingDir)
+				assert.Equal(t, root, workingDir)
 				assert.Contains(t, string(invocation), "--autoload-file\n"+filepath.Join(root, "vendor", "autoload.php")+"\n")
 			} else {
 				assert.FileExists(t, filepath.Join(root, "var/cache/shopware-cli/composer-highest/vendor/autoload.php"))
