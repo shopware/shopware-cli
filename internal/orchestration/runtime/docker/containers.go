@@ -43,7 +43,6 @@ func (r *Runtime) createContainer(ctx context.Context, options runtime.CreateCon
 		return "", err
 	}
 
-	// The name identifies the container when its creation fails halfway.
 	name := containerName()
 
 	var input io.Reader
@@ -51,11 +50,9 @@ func (r *Runtime) createContainer(ctx context.Context, options runtime.CreateCon
 		input = strings.NewReader(env)
 	}
 
-	// The engine finishes a create whose client was killed. Creation therefore
-	// ignores cancellation, so the container is always known and removable.
+	// Creation ignores cancellation, so the container is always known.
 	id, err := r.runDetached(ctx, runtime.Options{Stdin: input}, createArgs(name, options, env != "", interactive)...)
 
-	// A cancelled caller is told so, also when the engine failed as well.
 	if cancelled := ctx.Err(); cancelled != nil {
 		if err == nil {
 			err = cancelled
@@ -65,10 +62,7 @@ func (r *Runtime) createContainer(ctx context.Context, options runtime.CreateCon
 	}
 
 	if err != nil {
-		// A client that failed or ran into the time limit can still leave a
-		// container behind. Most often there is none, and the engine does not
-		// treat an unknown name as a failure. A removal that fails would only
-		// repeat the engine's problem, so its error is dropped.
+		// A failed creation can still leave a container behind.
 		_ = r.removeDetached(ctx, name)
 
 		return "", fmt.Errorf("cannot create container from image %q: %w", options.Image, err)
