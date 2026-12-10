@@ -15,8 +15,8 @@ func SetSignalAttempts(t *testing.T, attempts int) {
 	t.Cleanup(func() { signalAttempts = previous })
 }
 
-// SetEngineTimeout changes the time limit of engine calls that ignore
-// cancellation for the duration of a test.
+// SetEngineTimeout changes the time limit of engine calls for the duration of
+// a test.
 func SetEngineTimeout(t *testing.T, limit time.Duration) {
 	t.Helper()
 

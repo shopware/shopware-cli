@@ -13,8 +13,9 @@ import (
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 )
 
-// engineTimeout bounds the engine calls that must finish after cancellation,
-// so an unresponsive engine cannot block completion forever. It is a variable
+// engineTimeout bounds the engine calls that answer at once on a healthy
+// engine, so an unresponsive engine cannot block a command forever. Pulling an
+// image and running the command have no limit of their own. It is a variable
 // so tests can replace it.
 var engineTimeout = 30 * time.Second
 
@@ -69,17 +70,24 @@ func collect(buffer *bytes.Buffer, forward io.Writer) io.Writer {
 	return io.MultiWriter(buffer, forward)
 }
 
-// runDetached executes an engine client call that must also finish after ctx
-// was cancelled, such as creating and removing a container. It keeps ctx's
-// values and has its own time limit.
-func (r *Runtime) runDetached(ctx context.Context, streams runtime.Options, args ...string) (string, error) {
-	detached, cancel := context.WithTimeout(context.WithoutCancel(ctx), engineTimeout)
+// runBounded executes an engine client call that a healthy engine answers at
+// once, such as an inspection. It ends with ctx or after engineTimeout,
+// whichever comes first.
+func (r *Runtime) runBounded(ctx context.Context, streams runtime.Options, args ...string) (string, error) {
+	bounded, cancel := context.WithTimeout(ctx, engineTimeout)
 	defer cancel()
 
-	answer, err := r.run(detached, streams, args...)
-	if err != nil && detached.Err() != nil {
+	answer, err := r.run(bounded, streams, args...)
+	if err != nil && ctx.Err() == nil && bounded.Err() != nil {
 		return "", errEngineTimeout
 	}
 
 	return answer, err
+}
+
+// runDetached executes an engine client call that must also finish after ctx
+// was cancelled, such as creating and removing a container. It keeps ctx's
+// values and has its own time limit.
+func (r *Runtime) runDetached(ctx context.Context, streams runtime.Options, args ...string) (string, error) {
+	return r.runBounded(context.WithoutCancel(ctx), streams, args...)
 }

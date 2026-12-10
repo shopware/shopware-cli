@@ -12,9 +12,9 @@ import (
 
 // ensureImage pulls the image when the engine does not have it. Any inspection
 // the engine refuses leads to a pull, whose message then names the actual
-// problem.
+// problem. An engine that does not answer the inspection is no refusal.
 func (r *Runtime) ensureImage(ctx context.Context, image string, progress io.Writer) error {
-	_, err := r.run(ctx, runtime.Options{}, "image", "inspect", "--format", "{{.Id}}", image)
+	_, err := r.runBounded(ctx, runtime.Options{}, "image", "inspect", "--format", "{{.Id}}", image)
 	if err == nil {
 		return nil
 	}
