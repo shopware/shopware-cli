@@ -27,6 +27,17 @@ func TestMissingImageIsPulledWithProgress(t *testing.T) {
 	assert.Contains(t, progress.String(), "Pulling layers")
 }
 
+func TestOptionLikeImageNeverReachesTheEngine(t *testing.T) {
+	for _, image := range []string{"", "--privileged", "-v=/:/host"} {
+		host := &fakeHost{}
+
+		_, err := docker.New(host, docker.Options{Image: image}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+
+		require.Error(t, err, image)
+		assert.Empty(t, host.calls, image)
+	}
+}
+
 func TestPresentImageIsNotPulled(t *testing.T) {
 	host := &fakeHost{}
 
@@ -34,6 +45,19 @@ func TestPresentImageIsNotPulled(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Empty(t, host.called("pull"))
+}
+
+func TestUnreachableEngineIsNotAMissingImage(t *testing.T) {
+	host := &fakeHost{replies: map[string]reply{
+		"image":   {exitCode: 1, stderr: "cannot connect"},
+		"version": {exitCode: 1, stderr: "cannot connect"},
+	}}
+
+	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+
+	require.Error(t, err)
+	assert.Empty(t, host.called("pull"))
+	assert.Empty(t, host.called("create"))
 }
 
 func TestFailedPullCreatesNoContainer(t *testing.T) {

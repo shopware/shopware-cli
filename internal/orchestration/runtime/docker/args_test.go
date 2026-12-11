@@ -24,8 +24,24 @@ func TestMinimalCommandAddsNoOptionalSettings(t *testing.T) {
 	created := host.called("create")
 	require.Len(t, created, 1)
 	assert.Equal(t, "podman", created[0].name)
-	assert.Equal(t, []string{"create", "--pull", "never", "--init", "--label", "com.shopware-cli.role=command", "--entrypoint", "true", "tools:1"}, withoutName(t, created[0].args))
+	assert.Equal(t, []string{"create", "--pull", "never", "--init", "--security-opt", "no-new-privileges", "--label", "com.shopware-cli.role=command", "--entrypoint", "true", "tools:1"}, withoutName(t, created[0].args))
 	assert.Empty(t, created[0].input)
+}
+
+func TestConfiguredEntrypointStartsTheCommand(t *testing.T) {
+	host := &fakeHost{}
+	options := docker.Options{Image: "tools:1", Entrypoint: []string{"/entrypoint", "/prepare.sh"}}
+
+	process, err := docker.New(host, options).
+		Start(t.Context(), runtime.Command{Name: "php", Args: []string{"-v"}}, runtime.Options{})
+	require.NoError(t, err)
+
+	_, err = process.Wait()
+	require.NoError(t, err)
+
+	created := host.called("create")
+	require.Len(t, created, 1)
+	assert.Equal(t, []string{"--entrypoint", "/entrypoint", "tools:1", "/prepare.sh", "php", "-v"}, created[0].args[len(created[0].args)-6:])
 }
 
 func TestMountPathWithCommaStaysOneField(t *testing.T) {
@@ -73,4 +89,22 @@ func TestEnvironmentThatTheEnvFileCannotHoldIsRejected(t *testing.T) {
 			assert.Empty(t, host.calls)
 		})
 	}
+}
+
+func TestConfiguredEnvironmentReachesEveryCommand(t *testing.T) {
+	host := &fakeHost{}
+	options := docker.Options{Image: "tools:1", Env: map[string]string{"HOME": "/home/tools", "APP_ENV": "prod"}}
+
+	process, err := docker.New(host, options).
+		Start(t.Context(), runtime.Command{Name: "php", Env: map[string]string{"APP_ENV": "dev"}}, runtime.Options{})
+	require.NoError(t, err)
+
+	_, err = process.Wait()
+	require.NoError(t, err)
+
+	created := host.called("create")
+	require.Len(t, created, 1)
+	assert.Contains(t, created[0].input, "HOME=/home/tools\n")
+	assert.Contains(t, created[0].input, "APP_ENV=dev\n", "the command's own value wins")
+	assert.NotContains(t, created[0].input, "APP_ENV=prod")
 }

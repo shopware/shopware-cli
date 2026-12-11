@@ -5,14 +5,23 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/logging"
 )
 
-// ensureImage pulls the image when the engine does not have it. Any inspection
-// the engine refuses leads to a pull, whose message then names the actual
-// problem. An engine that does not answer the inspection is no refusal.
+// checkImage rejects a reference that the engine's client would read as an
+// option.
+func checkImage(image string) error {
+	if image == "" || strings.HasPrefix(image, "-") {
+		return fmt.Errorf("cannot use image %q: not an image reference", image)
+	}
+
+	return nil
+}
+
+// ensureImage pulls the image when the engine does not have it.
 func (r *Runtime) ensureImage(ctx context.Context, image string, progress io.Writer) error {
 	_, err := r.runBounded(ctx, runtime.Options{}, "image", "inspect", "--format", "{{.Id}}", image)
 	if err == nil {
@@ -22,6 +31,12 @@ func (r *Runtime) ensureImage(ctx context.Context, image string, progress io.Wri
 	var refusal engineError
 	if !errors.As(err, &refusal) {
 		return fmt.Errorf("cannot inspect image %q: %w", image, err)
+	}
+
+	// The inspection also fails when the engine is not running. Report that
+	// instead of a failed pull.
+	if _, err := r.runBounded(ctx, runtime.Options{}, "version", "--format", "{{.Server.Version}}"); err != nil {
+		return fmt.Errorf("cannot reach container engine: %w", err)
 	}
 
 	// A pull can take minutes and not every caller has a stream for its
