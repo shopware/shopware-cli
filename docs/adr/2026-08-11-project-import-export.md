@@ -117,40 +117,51 @@ compatible where possible.
 ### Why files are nested archives
 
 Public and private files are stored as inner archives instead of as entries of
-the outer tar:
+the outer tar. The arguments for this are few and mostly concern hosting, so the
+decision should be revisited once a hosted export or import exists.
 
-- Each component is one self-contained file. It can be produced, stored,
-  transferred and consumed on its own and in parallel, e.g. by separate hosting
-  workers or as separate objects in S3-compatible object storage.
-- Object storage needs no local staging. A tar entry needs its size before its
-  content, and neither a database dump nor a compressed file archive knows its
-  size before it is complete. Object storage accepts uploads of unknown size
-  (multipart uploads), so a hosted export can write each component as an object
-  first and stream the outer tar afterwards from objects of known size. Shops
-  whose filesystems use S3 then need no local disk for their files, which hosted
-  workers may lack.
-- Import hands each component to its consumer as it is: the dump to the
-  database and each file archive to the filesystem it replaces, without sorting
-  the entries of one large tar by path. Both filesystems can contain the same
-  paths, like `media/`, so a flat layout would need prefixes anyway.
-- Files are compressed once, where they are read.
+For nested archives:
 
-This has trade-offs:
+- An inner archive of a local filesystem is the stream `tar` produces and
+  consumes where the files are. Export runs `tar` in the project's environment
+  (local, Docker or SSH) and stores its output, and import pipes the archive to
+  `tar` on the target, without the CLI handling single entries. In a flat
+  layout, `tar` would have to place the entries below a directory per
+  filesystem, which BusyBox `tar` cannot, so the CLI would rewrite every entry
+  instead. That is a small convenience, not a strong reason.
+- Each component is one self-contained file. It can be verified, stored and
+  transferred on its own, and produced or consumed in parallel, e.g. by separate
+  hosting workers that each write one object to S3-compatible object storage.
 
-- The CLI writes the archive to the local filesystem. It stages the components
-  next to the output before it writes the outer tar, which needs free space for
-  about twice the size of the archive.
-- The payloads are already compressed, so compressing the outer tar again gains
-  little. Without outer compression, readers can skip payloads instead of
-  decompressing them, e.g. to read `metadata.json`.
+Against nested archives:
+
+- A tar entry must declare its size before its content, but an inner archive
+  only knows its size once it is complete, so each one is staged before the
+  outer tar is written. The CLI stages them next to the output, which needs
+  free space for about twice the size of the archive. A hosted export can stage
+  them in object storage instead, which accepts uploads of unknown size
+  (multipart uploads), so it needs no local disk.
+- A flat layout would need no staging for files: their sizes are known, on disk
+  and in object storage, so they could be streamed into the outer tar directly.
+  Only the database dump would have to be staged.
+
+In short, nesting keeps the file transfer of the CLI a plain `tar` stream and
+suits a hosted export that produces components in parallel workers. A single
+process that reads files from object storage, like a future S3 support in the
+CLI, would be simpler with a flat layout.
+
+The payloads are already compressed, so compressing the outer tar again gains
+little. Without outer compression, readers can skip payloads instead of
+decompressing them, e.g. to read `metadata.json`.
 
 ### Import safety
 
-Import replaces the selected target components. That includes shop credentials
+Import replaces the target's database and files. That includes shop credentials
 in the database, such as the admin password. It must not do this quietly.
 
 Before any write, `project import` prints what it is about to apply: the
-archive, `source`, the target environment, and each selected component.
+archive, `source`, the target environment, and each component it replaces. A
+filesystem missing from the archive is listed as emptied.
 `--dry-run` does that inspection and print, then exits without writing.
 
 Interactive imports then ask for confirmation, defaulting to "No". `--force`
@@ -174,10 +185,10 @@ Import is a downtime operation: database and files disagree until it has
 completed, and media or documents created while it runs may be lost or break,
 which the summary warns about.
 
-Import only writes the selected package components. Follow-up work on the
-running shop is out of scope and must be triggered by the user: Elasticsearch or
-OpenSearch indexing, cache warmup, message queue catch-up, theme compile, and
-similar.
+Import only replaces the database and files described above. Follow-up work on
+the running shop is out of scope and must be triggered by the user:
+Elasticsearch or OpenSearch indexing, cache warmup, message queue catch-up,
+theme compile, and similar.
 
 ### metadata.json
 
