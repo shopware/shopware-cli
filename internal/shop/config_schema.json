@@ -22,7 +22,7 @@
         },
         "php_version": {
           "type": "string",
-          "description": "PHP version (e.g. \"8.3\") used for local PHP and Composer commands of this project. Written by \"project create\" for non-Docker projects. The matching PHP is looked up on the machine running the command, so the value stays portable across machines; it takes precedence over the php found in PATH, while the PHP_BINARY environment variable overrides it."
+          "description": "PHP version (e.g. \"8.3\") used for local PHP and Composer commands of this project. Written by \"project create\" for non-Docker projects. The matching PHP is looked up on the machine running the command, so the value stays portable across machines; it takes precedence over the php found in PATH, while the PHP_BINARY environment variable overrides it. Also selects the Shopware CLI image for QA commands in a container."
         },
         "build": {
           "$ref": "#/$defs/ConfigBuild"
@@ -888,7 +888,8 @@
             "local",
             "docker",
             "ssh"
-          ]
+          ],
+          "description": "Where commands for this environment run. With \"docker\", QA commands run in a container of the Shopware CLI image. Defaults to \"local\"."
         },
         "url": {
           "type": "string",

@@ -27,6 +27,10 @@ without modifying files. If the command is interrupted, it does not undo
 changes already made.`,
 	Args: cobra.ExactArgs(1),
 	PreRunE: func(cmd *cobra.Command, args []string) error {
+		if err := validateRuntimeFlag(cmd); err != nil {
+			return err
+		}
+
 		if _, err := extensionValidationFormat(cmd); err != nil {
 			return err
 		}
@@ -61,6 +65,10 @@ changes already made.`,
 		path, err := filepath.Abs(args[0])
 		if err != nil {
 			return fmt.Errorf("cannot find path: %w", err)
+		}
+
+		if done, err := runInContainer(cmd, path); done {
+			return err
 		}
 
 		ext, err := extension.GetExtensionByFolder(ctx, path)
@@ -105,6 +113,7 @@ func init() {
 	extensionFormat.Flags().String("exclude", "", "Exclude specified formatters from running (comma-separated, e.g. prettier,php-cs-fixer). When combined with --only, exclude formatters from the selected set")
 	extensionFormat.Flags().Bool("dry-run", false, "Report files that would change, without changing them")
 	extensionFormat.Flags().String("timeout", verifier.DefaultQATimeout.String(), "Interrupt formatting after e.g. 30s, 5m or 1h30m (no timeout by default, 0 disables, "+verifier.QATimeoutEnv+" sets the default)")
+	addRuntimeFlag(extensionFormat)
 
 	_ = extensionFormat.RegisterFlagCompletionFunc("only", completeToolNames[verifier.FormatTool])
 	_ = extensionFormat.RegisterFlagCompletionFunc("exclude", completeToolNames[verifier.FormatTool])
