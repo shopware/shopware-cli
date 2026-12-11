@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -16,15 +17,20 @@ import (
 
 const defaultBinary = "docker"
 
-// Options configures a Runtime. Image, Mounts and User describe the
-// containers of its commands.
+// Options configures a Runtime. All fields but Binary describe the containers
+// of its commands.
 type Options struct {
 	// Binary is the engine client. Empty means docker.
 	Binary string
 	// Image is the image every command's container is created from.
 	Image string
+	// Entrypoint is started in place of the image's entrypoint and gets the
+	// command to run as its arguments. Empty starts the command directly.
+	Entrypoint []string
 	// Mounts are made available in every command's container.
 	Mounts []runtime.ContainerMount
+	// Env is set for every command. A command's own value wins.
+	Env map[string]string
 	// User runs the command as this user, as "uid:gid" or a name. Empty keeps
 	// the image's user.
 	User string
@@ -43,7 +49,9 @@ var _ runtime.Runtime = (*Runtime)(nil)
 // Construction performs no external operations.
 func New(host runtime.Runtime, options Options) *Runtime {
 	options.Binary = cmp.Or(options.Binary, defaultBinary)
+	options.Entrypoint = slices.Clone(options.Entrypoint)
 	options.Mounts = slices.Clone(options.Mounts)
+	options.Env = maps.Clone(options.Env)
 
 	return &Runtime{host: host, options: options}
 }
@@ -96,9 +104,10 @@ func (r *Runtime) WithoutMounts() *Runtime {
 
 // Start creates a container for the command and starts it with the caller's
 // streams attached. A missing image is pulled first, with progress on Stderr.
-// The command's name replaces the image's entrypoint, and an executable that
-// is missing in the image ends with exit code 127. The container is removed
-// after completion and after cancellation, also when nobody calls Wait.
+// The image's own entrypoint never runs. The command is started directly, or
+// through the configured entrypoint. An executable that is missing in the
+// image ends with exit code 127. The container is removed after completion
+// and after cancellation, also when nobody calls Wait.
 func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams runtime.Options) (runtime.Process, error) {
 	if streams.TTY {
 		return nil, fmt.Errorf("cannot start container command with a terminal: %w", runtime.ErrUnsupported)
@@ -110,13 +119,19 @@ func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams ru
 
 	interactive := streams.Stdin != nil
 
+	program := slices.Concat(r.options.Entrypoint, []string{command.Name}, command.Args)
+
+	env := map[string]string{}
+	maps.Copy(env, r.options.Env)
+	maps.Copy(env, command.Env)
+
 	id, err := r.createContainer(ctx, runtime.CreateContainerOptions{
 		Image:      r.options.Image,
-		Entrypoint: command.Name,
-		Args:       command.Args,
+		Entrypoint: program[0],
+		Args:       program[1:],
 		Dir:        command.Dir,
 		User:       r.options.User,
-		Env:        command.Env,
+		Env:        env,
 		Mounts:     r.options.Mounts,
 		Labels:     map[string]string{runtime.ContainerLabelRole: runtime.ContainerRoleCommand},
 	}, streams.Stderr, interactive)

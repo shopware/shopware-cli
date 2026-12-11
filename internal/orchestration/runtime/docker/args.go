@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 )
@@ -15,9 +13,10 @@ import (
 // createArgs returns the client arguments that create the container under
 // name. With withEnv the client reads an env file from its input.
 func createArgs(name string, options runtime.CreateContainerOptions, withEnv, interactive bool) []string {
-	// The init process forwards signals and lets a command without its own
-	// signal handlers end on Stop.
-	args := []string{"create", "--pull", "never", "--init"}
+	// --init forwards signals, so a command without its own handlers ends on
+	// Stop. no-new-privileges keeps a command from gaining privileges through
+	// setuid programs of the image.
+	args := []string{"create", "--pull", "never", "--init", "--security-opt", "no-new-privileges"}
 	if interactive {
 		args = append(args, "--interactive")
 	}
@@ -61,14 +60,6 @@ func createArgs(name string, options runtime.CreateContainerOptions, withEnv, in
 	return args
 }
 
-// envFileLineLimit is the line length at which the engine client stops reading
-// an env file.
-const envFileLineLimit = 64 * 1024
-
-// byteOrderMark starts a name that the engine client would read differently,
-// because it strips the mark from the first line of an env file.
-const byteOrderMark = "\ufeff"
-
 // envFile renders env in the engine's env-file format, which has no quoting.
 // Errors never contain a value, because values can be credentials.
 func envFile(env map[string]string) (string, error) {
@@ -81,22 +72,9 @@ func envFile(env map[string]string) (string, error) {
 	slices.Sort(keys)
 
 	for _, key := range keys {
-		if key == "" || strings.ContainsAny(key, "=\x00") || strings.ContainsFunc(key, unicode.IsSpace) ||
-			strings.HasPrefix(key, "#") || strings.HasPrefix(key, byteOrderMark) || !utf8.ValidString(key) {
-			return "", fmt.Errorf("cannot pass environment variable %q to a container: invalid name", key)
-		}
-
-		if strings.ContainsAny(env[key], "\r\n") {
-			return "", fmt.Errorf("cannot pass environment variable %q to a container: line breaks are not supported", key)
-		}
-
 		// The engine client quotes a line it cannot read in its message.
-		if strings.Contains(env[key], "\x00") || !utf8.ValidString(env[key]) {
-			return "", fmt.Errorf("cannot pass environment variable %q to a container: the value is not valid text", key)
-		}
-
-		if len(key)+len("=")+len(env[key]) >= envFileLineLimit {
-			return "", fmt.Errorf("cannot pass environment variable %q to a container: it exceeds the limit of %d bytes", key, envFileLineLimit)
+		if err := runtime.CheckContainerEnv(key, env[key]); err != nil {
+			return "", fmt.Errorf("cannot pass environment variable %q to a container: %w", key, err)
 		}
 
 		file.WriteString(key + "=" + env[key] + "\n")

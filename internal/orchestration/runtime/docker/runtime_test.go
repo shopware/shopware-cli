@@ -45,7 +45,7 @@ func TestCommandRunsInOwnContainer(t *testing.T) {
 	require.Len(t, created, 1)
 	assert.Equal(t, "docker", created[0].name)
 	assert.Equal(t, []string{
-		"create", "--pull", "never", "--init", "--label", "com.shopware-cli.role=command",
+		"create", "--pull", "never", "--init", "--security-opt", "no-new-privileges", "--label", "com.shopware-cli.role=command",
 		"--workdir", "/workspace",
 		"--env-file", "/dev/stdin",
 		"--user", "1000:1000",

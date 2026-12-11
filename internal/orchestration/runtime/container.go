@@ -1,5 +1,13 @@
 package runtime
 
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
 const (
 	// ContainerLabelRole names what the CLI created a container for. It
 	// shares its namespace with the labels of the CLI's other containers.
@@ -33,6 +41,24 @@ type ContainerMount struct {
 	ReadOnly bool
 }
 
+// ContainerOptions describes the disposable containers a container runtime
+// creates for its commands, independent of the engine.
+type ContainerOptions struct {
+	// Image is the image every command's container is created from.
+	Image string
+	// Entrypoint is started in place of the image's entrypoint and gets the
+	// command as its arguments. Empty starts the command directly.
+	Entrypoint []string
+	// Mounts are made available in every command's container.
+	Mounts []ContainerMount
+	// Env is set for every command. A command's own value wins. Every
+	// variable must pass CheckContainerEnv.
+	Env map[string]string
+	// User runs the command as this user, as "uid:gid" or a name. Empty keeps
+	// the image's user.
+	User string
+}
+
 // CreateContainerOptions describes a container to create.
 type CreateContainerOptions struct {
 	// Image is the image the container is created from.
@@ -51,4 +77,32 @@ type CreateContainerOptions struct {
 	Mounts []ContainerMount
 	// Labels are ownership and configuration metadata.
 	Labels map[string]string
+}
+
+// containerEnvLimit is the size of a name and its value at which engine
+// clients stop reading a variable.
+const containerEnvLimit = 64 * 1024
+
+// byteOrderMark starts a name that engine clients would read differently,
+// because they strip the mark from the first line they read.
+const byteOrderMark = "\ufeff"
+
+// CheckContainerEnv reports why a variable cannot be passed to a container,
+// or nil. Container runtimes hand variables to the engine line by line and
+// without quoting. The error never contains the value, because values can be
+// credentials.
+func CheckContainerEnv(name, value string) error {
+	switch {
+	case name == "" || strings.ContainsAny(name, "=\x00") || strings.ContainsFunc(name, unicode.IsSpace) ||
+		strings.HasPrefix(name, "#") || strings.HasPrefix(name, byteOrderMark) || !utf8.ValidString(name):
+		return errors.New("invalid name")
+	case strings.ContainsAny(value, "\r\n"):
+		return errors.New("line breaks are not supported")
+	case strings.Contains(value, "\x00") || !utf8.ValidString(value):
+		return errors.New("the value is not valid text")
+	case len(name)+len("=")+len(value) >= containerEnvLimit:
+		return fmt.Errorf("it exceeds the limit of %d bytes", containerEnvLimit)
+	default:
+		return nil
+	}
 }

@@ -37,6 +37,10 @@ func (r *Runtime) createContainer(ctx context.Context, options runtime.CreateCon
 		return "", err
 	}
 
+	if err := checkImage(options.Image); err != nil {
+		return "", err
+	}
+
 	r.removeOrphansOnce(ctx)
 
 	if err := r.ensureImage(ctx, options.Image, progress); err != nil {
