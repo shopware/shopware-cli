@@ -70,7 +70,7 @@ func Execute(ctx context.Context) int {
 	defer updateCancel()
 
 	name, _ := commandEventName(args)
-	shopwareVersion := tracking.StartShopwareVersion(name)
+	shopwareVersion := tracking.StartShopwareVersion(name, projectShopwareVersion)
 	start := time.Now()
 	err := rootCmd.ExecuteContext(ctx)
 
