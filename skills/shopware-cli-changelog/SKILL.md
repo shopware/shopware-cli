@@ -81,7 +81,7 @@ The repository uses
 [Conventional Commits](https://www.conventionalcommits.org/), so every commit
 title has the form `type(scope)!: summary`, for example `feat(extension): …`,
 `fix(deps): …` or `fix(proxy)!: …`. The type (`feat`, `fix`, `chore`, `docs`,
-`ci`, `test`, `refactor`, …) suggests a section, the scope usually names the
+`ci`, `test`, `refactor`, …) suggests a section, the scope optionally names the
 affected area or command group, and `!` marks a breaking change.
 
 The commit prefix is only a hint. Classify each change by what it does for
