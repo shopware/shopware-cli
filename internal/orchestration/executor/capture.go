@@ -11,9 +11,9 @@ import (
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 )
 
-// defaultCaptureLimit bounds the bytes retained across both streams of one
-// command when Options.CaptureLimit is zero.
-const defaultCaptureLimit = 128 << 20
+// DefaultCaptureLimit bounds the bytes retained across both streams
+// combined for one command when Options.CaptureLimit is zero.
+const DefaultCaptureLimit = 128 << 20
 
 // ErrCaptureLimit reports that a command wrote more output than is retained.
 // The captured output is cut off at the limit. Forwarding is not affected.
@@ -93,7 +93,7 @@ func captureOptions(options Options) (Options, *capture, error) {
 		return options, nil, fmt.Errorf("cannot capture process output: invalid capture limit %d", options.CaptureLimit)
 	}
 
-	output := &capture{mode: options.Capture, limit: cmp.Or(options.CaptureLimit, defaultCaptureLimit)}
+	output := &capture{mode: options.Capture, limit: cmp.Or(options.CaptureLimit, DefaultCaptureLimit)}
 	out := &callerWriter{writer: options.Stdout}
 	stdout := &captureWriter{capture: output, out: out}
 	stderr := &captureWriter{capture: output, out: out, stderr: true}

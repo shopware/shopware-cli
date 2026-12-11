@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -109,14 +110,17 @@ func (p blockingProcess) Wait() (runtime.Result, error) {
 }
 
 func TestVersionGivesUpOnHangingCommand(t *testing.T) {
-	executor.SetVersionProbeTimeout(t, 10*time.Millisecond)
+	// The bubble's fake clock lets the probe time out without waiting for it.
+	synctest.Test(t, func(t *testing.T) {
+		target := runtimeFunc(func(ctx context.Context, _ runtime.Command, _ runtime.Options) (runtime.Process, error) {
+			return blockingProcess{done: ctx.Done(), err: ctx.Err}, nil
+		})
+		start := time.Now()
 
-	target := runtimeFunc(func(ctx context.Context, _ runtime.Command, _ runtime.Options) (runtime.Process, error) {
-		return blockingProcess{done: ctx.Done(), err: ctx.Err}, nil
+		_, err := executor.New(target).Node().Version(t.Context())
+
+		assert.ErrorIs(t, err, executor.ErrVersionProbeTimeout)
+		assert.NotErrorIs(t, err, context.DeadlineExceeded)
+		assert.Equal(t, 10*time.Second, time.Since(start))
 	})
-
-	_, err := executor.New(target).Node().Version(t.Context())
-
-	assert.ErrorIs(t, err, executor.ErrVersionProbeTimeout)
-	assert.NotErrorIs(t, err, context.DeadlineExceeded)
 }

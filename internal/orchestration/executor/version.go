@@ -13,9 +13,8 @@ import (
 )
 
 // versionProbeTimeout bounds a version probe, because a broken installation can
-// hang. A caller's context can shorten it. It is a variable so tests can
-// shorten it too.
-var versionProbeTimeout = 10 * time.Second
+// hang. A caller's context can shorten it.
+const versionProbeTimeout = 10 * time.Second
 
 var errVersionProbeTimeout = errors.New("the version command did not answer in time")
 

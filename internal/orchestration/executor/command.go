@@ -83,10 +83,11 @@ type Process struct {
 
 // Wait waits for exit, output forwarding and cleanup. It returns the runtime's
 // failure, joined with ErrCaptureLimit when output was cut off, or an ExitError
-// when the workload exited unsuccessfully without either. Repeated or
-// concurrent calls observe the same outcome and each caller owns its output.
-// The first call takes the captured output. If the runtime gave up on a
-// blocked writer, later writes still reach that writer but no result.
+// when the workload exited unsuccessfully without either. On error, the result
+// still holds the exit code and the captured output. Repeated or concurrent
+// calls observe the same outcome and each caller owns its output. The first
+// call takes the captured output. If the runtime gave up on a blocked writer,
+// later writes still reach that writer but no result.
 func (p *Process) Wait() (Result, error) {
 	outcome, err := p.process.Wait()
 	result := Result{Result: outcome}

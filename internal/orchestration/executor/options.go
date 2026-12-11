@@ -19,9 +19,9 @@ type Options struct {
 	TTY bool
 	// Capture selects the output retained in Result.Output.
 	Capture CaptureMode
-	// CaptureLimit bounds the bytes retained across both streams. Zero means
-	// 128 MiB. Output beyond the limit is still forwarded, and Wait reports
-	// ErrCaptureLimit.
+	// CaptureLimit bounds the bytes retained across both streams combined. Zero
+	// means [DefaultCaptureLimit]. Output beyond the limit is still forwarded,
+	// and Wait reports [ErrCaptureLimit].
 	CaptureLimit int
 }
 

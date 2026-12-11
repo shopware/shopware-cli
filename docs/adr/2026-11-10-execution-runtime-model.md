@@ -1,6 +1,6 @@
 ---
 title: Execution and runtime model
-status: Proposed
+status: In Progress
 tags: [architecture, execution, tooling, containers]
 ---
 
@@ -243,7 +243,7 @@ type Options struct {
     Stderr       io.Writer   // As in runtime.Options.
     TTY          bool        // As in runtime.Options.
     Capture      CaptureMode // Selects the output retained in Result.Output.
-    CaptureLimit int         // Retained bytes across both streams. Zero means 128 MiB.
+    CaptureLimit int         // Retained bytes across both streams combined. Zero means DefaultCaptureLimit.
 }
 
 type CaptureMode uint8
