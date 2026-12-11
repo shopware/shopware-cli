@@ -1,6 +1,6 @@
 ---
 title: Execution and runtime model
-status: Proposed
+status: In Progress
 tags: [architecture, execution, tooling, containers]
 ---
 
@@ -49,7 +49,7 @@ remaining workflows in independently verified stages.
 
 | Term | Meaning |
 | --- | --- |
-| Executor | Command builder and runner. Provides PHP, Composer, Node and generic commands, defaults and output capture. |
+| Executor | Command builder and runner. Provides PHP, Composer, Node.js, npm and generic commands, defaults and output capture. |
 | Runtime | Runs commands locally, in containers or over SSH through the `runtime.Runtime` interface. A runtime can also offer container and network management. |
 | Capability | An interface for related operations a runtime supports. For example, a consumer that manages persistent containers requires `runtime.Containers`. |
 | Implementation | Code that implements a shared interface for a specific environment or container engine. |
@@ -80,7 +80,7 @@ service runtime.
 flowchart TB
     W["Application wiring"] --> S["Service stack<br/>Up · Status · Stop · Service"]
     S -->|Service| B["runtime.Runtime"]
-    C["Command consumer"] --> E["Executor<br/>PHP · Composer · Node · generic"]
+    C["Command consumer"] --> E["Executor<br/>PHP · Composer · Node.js · npm · generic"]
     E --> B
     B --> L["Local or SSH"]
     B --> D["Disposable container"]
@@ -146,20 +146,11 @@ type Runtime interface {
 }
 
 type Options struct {
-    Stdin   io.Reader   // Input to the command. Nil means no input.
-    Stdout  io.Writer   // Streams stdout. Nil discards streamed output.
-    Stderr  io.Writer   // Streams stderr. Nil discards streamed output.
-    Capture CaptureMode // Selects the output retained in Result.Output.
-    TTY     bool        // Requests a terminal when supported.
+    Stdin  io.Reader // Input to the command. Nil means no input.
+    Stdout io.Writer // Streams stdout. Nil discards streamed output.
+    Stderr io.Writer // Streams stderr. Nil discards streamed output.
+    TTY    bool      // Requests a terminal when supported.
 }
-
-type CaptureMode uint8
-
-const (
-    CaptureNone CaptureMode = iota // Do not retain output (default).
-    CaptureSeparate                // Retain stdout and stderr separately.
-    CaptureCombined                // Merge streams in observed write order.
-)
 
 type Process interface {
     // Wait observes completion, including output forwarding and cleanup.
@@ -176,12 +167,96 @@ type Process interface {
 
 type Result struct {
     ExitCode int            // Workload exit code, or -1 when unknown.
-    Output   CapturedOutput // Output retained according to Capture.
+    Signal   string         // Name of the signal that ended the workload, such as SIGKILL.
     Usage    *ResourceUsage // Workload resource usage. Nil when unavailable.
 }
 
 type ResourceUsage struct {
     CPUTime time.Duration // CPU time used by the workload.
+}
+```
+
+`Start` starts the command and returns a process handle. Its context controls
+execution lifetime, so cancellation requests forceful termination. `Wait`
+returns after the command exits, output forwarding finishes and cleanup
+completes. Repeated or concurrent calls observe the same result. The runtime
+collects the process result and cleans up even if nobody calls `Wait`. If the
+context ends before the command completes, `Wait` returns the context's error,
+even if the command then exits successfully.
+
+`Stop` sends a graceful shutdown request and `Kill` a forceful one. On Unix the
+local runtime uses `SIGTERM` and `SIGKILL`. Other runtimes use the corresponding
+mechanism of their environment. Both return after sending the request and do not
+wait for the command to exit. Their context limits communication with a
+container engine or remote host. Once the command has completed, both do nothing
+and return nil, so shutdown code can call them at any time. `Stop` never
+escalates to `Kill` on its own.
+
+Closing a Docker or SSH connection does not guarantee that the command stopped.
+Implementations that cannot terminate the command return
+`runtime.ErrUnsupported` from `Stop` and `Kill`. Losing the connection can leave
+the command's status unknown.
+
+`Stdin` supplies command input and defaults to no input. `Stdout` and `Stderr`
+receive output as it is produced. Output without a writer is discarded.
+Runtimes only forward output and never retain it. When both streams use the
+same writer, the runtime forwards them as one stream and keeps their order.
+Caller-owned streams must remain usable until completion. Blocked output
+writes can delay completion. Runtimes may bound that delay by discarding the
+remaining output and reporting an error. The caller must unblock input readers
+that remain blocked after the command exits.
+
+`ExitCode` is the command's exit code, or -1 when it is unknown. `Signal` names
+the signal that ended the command, for example `SIGKILL`. It is empty when no
+signal ended the command or when the runtime cannot tell. `runtime.ExitError`
+carries both values. `Usage` holds the resource use of the command itself when
+the runtime can measure it.
+
+A runtime reports the command's exit only through `ExitCode`. It returns an
+error only for its own failures, such as a failed start or cleanup, broken
+communication, failed output forwarding or cancellation. Consumers decide what
+output and exit codes mean for their tools. Unsupported capabilities or
+settings return an explicit error.
+
+### Executor and target wiring
+
+The executor runs arbitrary commands through the supplied runtime. Domain
+executors build common invocations of a tool ecosystem through the same command
+API and keep the executor's defaults. They also report the installed PHP and
+Node.js version, so callers only decide which version they need. Tool
+installation and environment selection remain with application wiring. Changing
+defaults or command options returns a copy without modifying the original
+executor or command. The executor returns `runtime.ExitError` for an
+unsuccessful exit when nothing else failed, so an error is either an exit or a
+failure, never both.
+
+The executor also owns output capture. It captures through the writers it
+passes to the runtime, so runtimes need no capture setting. Its options and
+result extend the runtime's types.
+
+```go
+package executor
+
+type Options struct {
+    Stdin        io.Reader   // As in runtime.Options.
+    Stdout       io.Writer   // As in runtime.Options.
+    Stderr       io.Writer   // As in runtime.Options.
+    TTY          bool        // As in runtime.Options.
+    Capture      CaptureMode // Selects the output retained in Result.Output.
+    CaptureLimit int         // Retained bytes across both streams combined. Zero means DefaultCaptureLimit.
+}
+
+type CaptureMode uint8
+
+const (
+    CaptureNone CaptureMode = iota // Do not retain output (default).
+    CaptureSeparate                // Retain stdout and stderr separately.
+    CaptureCombined                // Merge both streams into one output.
+)
+
+type Result struct {
+    runtime.Result                // ExitCode, Signal and Usage.
+    Output         CapturedOutput // Output retained according to Capture.
 }
 
 type CapturedOutput struct {
@@ -192,67 +267,36 @@ type CapturedOutput struct {
 }
 ```
 
-`Start` starts the command and returns a process handle. Its context controls
-execution lifetime, so cancellation requests forceful termination. `Wait`
-returns after the command exits, output forwarding finishes and cleanup
-completes. Repeated or concurrent calls observe the same result. The runtime
-collects the process result and cleans up even if nobody calls `Wait`.
+`Command.Start` and `Command.Run` take these options. The executor's `Process`
+has the same methods as `runtime.Process` and returns the executor's result.
 
-`Stop` sends a graceful shutdown request. `Kill` sends a forceful termination
-request. On Unix these use `SIGTERM` and `SIGKILL` for local processes. Other
-runtimes use the corresponding mechanism in their environment. Both methods
-return after sending the termination request without waiting for command exit.
-Their context can cancel communication with a container engine or remote host.
-Local signaling normally returns immediately. An already canceled context
-prevents sending the termination request. Cancellation during communication
-does not guarantee that termination was prevented. If the command ignores
-`Stop`, the caller can use `Kill`. There is no automatic escalation.
+Capture is disabled by default and can be combined with streaming. Separate
+capture retains stdout and stderr separately. Combined capture merges both
+streams. It keeps the exact order when both streams share one writer or are not
+streamed at all. Results keep the captured output even when execution fails.
+Output beyond the capture limit is still forwarded, and the executor returns
+`executor.ErrCaptureLimit` instead of an exit error.
 
-Closing a Docker or SSH connection does not guarantee that the command stopped.
-Implementations that cannot terminate the command return
-`runtime.ErrUnsupported` from `Stop` and `Kill`. Losing the connection can leave
-the command's status unknown.
-
-`Stdin` supplies command input and defaults to no input. `Stdout` and `Stderr`
-receive output as it is produced. Output without a writer is discarded unless
-capture is enabled. Capture is disabled by default and can be combined with
-streaming. Separate capture retains stdout and stderr separately. Combined
-capture merges both streams in observed write order. The executor collects
-captured output through the supplied writers, so runtimes only forward streams.
-Caller-owned streams must remain usable until completion. Blocked output writes
-can delay completion. The caller must unblock input readers that remain blocked
-after the command exits.
-
-`ExitCode` describes the executed command, with -1 meaning unknown. `Usage`
-contains resource measurements for that command when available, rather than
-measurements for a Docker or SSH client. Results retain captured output even
-when execution fails. Runtimes distinguish a command's non-zero exit from
-failures to start it, communicate with it or clean up. Consumers interpret
-command output and exit codes for their specific tools. Unsupported capabilities
-or settings return explicit errors.
-
-### Executor and target wiring
-
-The executor runs arbitrary commands through the supplied runtime. Helpers for
-PHP, Composer and Node.js simplify common invocations through the same command
-API. Tool installation and environment selection remain with application wiring.
-Changing defaults or command options returns a copy without modifying the
-original executor or command.
+`orchestration.NewExecutor` is the default way to get an executor for the CLI's
+workflows. It selects the runtime that matches the project's environment, such
+as the local host, a Docker container or an SSH host. Consumers that need a
+different target, for example a specific service container, create their own
+executor with `executor.New`.
 
 ```go
 // Application code using orchestration/executor.
-streams := runtime.Options{Stdout: os.Stdout, Stderr: os.Stderr}
-runner := executor.New(local.New()).WithDir(workspaceRoot)
+streams := executor.Options{Stdout: os.Stdout, Stderr: os.Stderr}
+runner := orchestration.NewExecutor().WithDir(workspaceRoot)
 
 _, err := runner.PHP().Composer("install", "--no-interaction").Run(ctx, streams)
 if err != nil {
     return err
 }
 
-process, err := runner.Command("git", "rev-parse", "HEAD").Start(ctx, runtime.Options{
+process, err := runner.Command("git", "rev-parse", "HEAD").Start(ctx, executor.Options{
     Stdout:  os.Stdout,
     Stderr:  os.Stderr,
-    Capture: runtime.CaptureSeparate,
+    Capture: executor.CaptureSeparate,
 })
 if err != nil {
     return err
@@ -728,10 +772,10 @@ remote runtime and supply JSON input through stdin:
 
 ```go
 runner := executor.New(remoteRuntime).WithDir(remoteDirectory)
-result, err := runner.PHP().Run("-r", phpCode).Run(ctx, runtime.Options{
+result, err := runner.PHP().Command("-r", phpCode).Run(ctx, executor.Options{
     Stdin:   bytes.NewReader(payload),
     Stderr:  os.Stderr,
-    Capture: runtime.CaptureSeparate,
+    Capture: executor.CaptureSeparate,
 })
 if err != nil {
     return err
@@ -811,6 +855,10 @@ engines. Implementations report unsupported capabilities or settings explicitly.
   files directly or through mounts. Transfer policy stays with its consumer.
 - Automatic rewriting of arguments or raw output paths.
 - Foreground stack execution and a general stack-definition language.
+- Native Windows. The local runtime supports Linux and macOS, and Windows users
+  run the CLI inside WSL2. The CLI does not compile for native Windows today,
+  because the QA tool setup uses `syscall.Flock`. Supporting it would be a
+  separate requirement.
 
 ## Alternatives considered
 
