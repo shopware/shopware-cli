@@ -39,6 +39,18 @@ func (s scriptExecutor) PHPCommand(ctx context.Context, _ ...string) *executor.P
 	return &executor.Process{Cmd: exec.CommandContext(ctx, "sh", "-c", s.script)}
 }
 
+// recordingExecutor records the arguments of PHPCommand.
+type recordingExecutor struct {
+	scriptExecutor
+	args *[]string
+}
+
+func (r recordingExecutor) PHPCommand(ctx context.Context, args ...string) *executor.Process {
+	*r.args = args
+
+	return r.scriptExecutor.PHPCommand(ctx, args...)
+}
+
 // anonymizeTestProject builds a project with an extension in every location
 // FindExtensionsFromProject scans, the three config locations, and folders
 // that discovery must skip.
@@ -161,6 +173,40 @@ func TestCollectAnonymizationWithPHPFailsOnUnreadableFolder(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "cannot read extensions in /var/www/shop")
 	assert.Contains(t, err.Error(), "cannot read custom/plugins")
+}
+
+func TestCollectAnonymizationWithPHPFailsOnConfigThatIsNotAFile(t *testing.T) {
+	testhelper.RequireTool(t, "php")
+	project := testhelper.NewProject(t).Root
+	writePlugin(t, project, "AaaPlugin", `Swag\Aaa\AaaPlugin`, anonymizeConfig("aaa_token"))
+	config := filepath.Join(project, "custom", "plugins", "AaaPlugin", ".config", "shopware-extension.yml")
+	require.NoError(t, os.Remove(config))
+	require.NoError(t, os.Mkdir(config, 0o755))
+
+	_, err := CollectAnonymization(t.Context(), project)
+	require.Error(t, err, "the local scan must fail as well")
+
+	_, err = collectAnonymizationWithPHP(t.Context(), executor.NewLocal(project), environmentRoot)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "cannot read custom/plugins/AaaPlugin/.config/shopware-extension.yml: not a file")
+}
+
+// The script must not pass through the quoting of a remote login shell, as csh
+// rejects newlines in quotes and expands "!" even in single quotes.
+func TestCollectAnonymizationFromEnvironmentSendsScriptOnStdin(t *testing.T) {
+	testhelper.RequireTool(t, "sh")
+	var args []string
+	environment := recordingExecutor{
+		scriptExecutor: scriptExecutor{script: `test "$(head -n 1)" = '<?php' && echo '{"dirs": [], "files": {}}'`},
+		args:           &args,
+	}
+
+	_, err := CollectAnonymizationFromEnvironment(t.Context(), environment, "/local/project")
+	require.NoError(t, err)
+	for _, arg := range args {
+		assert.NotContains(t, arg, "\n")
+		assert.NotContains(t, arg, "!")
+	}
 }
 
 func TestCollectAnonymizationFromEnvironmentFailsOnBrokenOutput(t *testing.T) {

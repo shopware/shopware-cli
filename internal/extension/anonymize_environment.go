@@ -25,15 +25,22 @@ import (
 // without these files must still be mirrored. File contents are base64 encoded
 // so any byte survives JSON. A folder or file that cannot be read stops the
 // script with exit code 1, so the rules of an extension are never skipped
-// silently.
+// silently. A path that exists but is not a regular file, such as a directory
+// where a config file belongs, also stops it, as it does the local scan.
+//
+// It is sent on stdin rather than as an argument, so it does not pass through
+// the quoting of a remote login shell such as csh, which rejects its newlines
+// and expands "!".
 //
 // Keep it in sync with FindExtensionsFromProject and ConfigLocations;
 // TestCollectAnonymizationWithPHPMatchesLocalScan covers this.
-const projectFilesPHP = `$dirs = [];
+const projectFilesPHP = `<?php
+$dirs = [];
 $files = [];
 $fail = function (string $message) { fwrite(STDERR, $message . "\n"); exit(1); };
 $read = function (string $file) use (&$files, $fail) {
-	if (!is_file($file)) { return; }
+	if (!file_exists($file)) { return; }
+	if (!is_file($file)) { $fail('cannot read ' . $file . ': not a file'); }
 	$content = file_get_contents($file);
 	if ($content === false) { $fail('cannot read ' . $file); }
 	$files[$file] = base64_encode($content);
@@ -93,7 +100,10 @@ func CollectAnonymizationFromEnvironment(ctx context.Context, environment execut
 // the rules there. Paths of the temporary directory in log messages and errors
 // are replaced with root, the project root in the environment.
 func collectAnonymizationWithPHP(ctx context.Context, environment executor.Executor, root string) (AnonymizationRules, error) {
-	out, err := environment.PHPCommand(ctx, "-d", "display_errors=stderr", "-r", projectFilesPHP).Output()
+	process := environment.PHPCommand(ctx, "-d", "display_errors=stderr")
+	process.Cmd.Stdin = strings.NewReader(projectFilesPHP)
+
+	out, err := process.Output()
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && len(exitErr.Stderr) > 0 {
