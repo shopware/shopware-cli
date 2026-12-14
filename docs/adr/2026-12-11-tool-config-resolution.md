@@ -1,5 +1,5 @@
 ---
-title: Resolve PHP tool configs per extension
+title: Resolve tool configs per extension
 status: Proposed
 tags: [tooling, validation]
 ---
@@ -9,8 +9,12 @@ tags: [tooling, validation]
 
 ## Context
 
-`extension` and `project` commands run the same PHP tools (php-cs-fixer,
-PHPStan, Rector), but read user configs from different places:
+`extension` and `project` commands run the same tools, but read user configs
+from different places. Today only the PHP tools (php-cs-fixer, PHPStan, Rector)
+read user configs. ESLint, Stylelint, and Prettier always use the built-in
+config.
+
+For the PHP tools:
 
 ```mermaid
 flowchart LR
@@ -35,7 +39,7 @@ and PHPStan runs once for all source directories together.
 The CLI applies a project config to an extension by passing the config and the
 extension's source directories as command-line arguments. It doesn't read or
 change the config file. Each tool then decides how the passed directories and
-the config's file selection combine:
+the config's file selection combine. For the PHP tools:
 
 | Tool         | Paths in config (`Finder::in()`, `paths`, `withPaths`) | Exclusions in config (`notPath()`, `excludePaths`, `withSkip`)                             |
 | ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
@@ -45,18 +49,18 @@ the config's file selection combine:
 
 ## Decision
 
-`extension` and `project` commands resolve the config for each extension in the
-same order:
+`extension` and `project` commands resolve each tool's config for each
+extension in the same order:
 
 1. **Extension root:** the config is used as is, including the files it
    selects and excludes. This applies whether or not the extension is inside a
    Shopware project.
 2. **Project root,** if the extension is inside a Shopware project that has a
-   config: the CLI passes the extension's source directories as arguments,
-   which take precedence over the paths in the config. The CLI doesn't parse or
+   config: the CLI passes the extension's source directories as arguments, which
+   take precedence over the paths in the config. The CLI doesn't parse or
    rewrite the config. Its exclusions apply as each tool handles them (see the
-   table above). `extension` commands find the project root by walking up the
-   directory tree.
+   PHP tools table above). `extension` commands find the project root by walking
+   up the directory tree.
 3. **Built-in config.**
 
 The first config found is used in full. Configs are not merged.
@@ -76,7 +80,35 @@ flowchart TD
 `extension` commands apply this to one extension. `project` commands apply it to
 every extension and merge the results into one report.
 
-This covers php-cs-fixer, PHPStan, and Rector.
+This applies to every tool that reads user configs. php-cs-fixer, PHPStan, and
+Rector follow it now. ESLint, Stylelint, and Prettier follow the same order
+once they read user configs. Which file names each tool looks for is left to
+its implementation.
+
+### Validation ignores
+
+`validation.ignore` entries hide findings after the tools ran. They can be set
+in `.config/shopware-project.yml` and in an extension's
+`.config/shopware-extension.yml`. Unlike tool configs, both lists apply: a
+finding is hidden if it matches an entry from the project config or from the
+config of the extension it belongs to.
+
+- Project entries apply to findings of every extension.
+- Extension entries apply only to findings inside that extension. Their paths
+  are relative to the extension root.
+- `extension` commands apply the project entries too when the extension is
+  inside a Shopware project, so both commands hide the same findings.
+
+```mermaid
+flowchart TD
+    F[Finding] --> P{Matches a project ignore?}
+    P -->|yes| H[Hidden]
+    P -->|no| X{Extension of the finding has its own ignores?}
+    X -->|no| S[Shown]
+    X -->|yes| E{Matches one of them, path relative to the extension root?}
+    E -->|yes| H
+    E -->|no| S
+```
 
 ## Consequences
 
@@ -101,7 +133,13 @@ This covers php-cs-fixer, PHPStan, and Rector.
   files found to analyse" and Rector reports no changes without checking
   anything. The CLI keeps each tool's behaviour and doesn't rewrite user
   configs.
+- An extension's ignores no longer stop at `builtin` in `project` commands;
+  they apply to every tool, as in `extension` commands.
+- Ignores only hide findings. A project can't show a finding that an extension
+  ignores.
+- An extension entry with only an `identifier` hides that finding in its own
+  extension, not in the whole project.
 - Merged reports deduplicate findings and use paths relative to either the
   project root or the extension root (depending on the command invoked).
-- Follow-up: ESLint, Stylelint, Prettier, `validation.ignore`, and PHP
+- Follow-up: user configs for ESLint, Stylelint, and Prettier, and PHP
   dependencies.
