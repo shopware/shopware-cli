@@ -222,7 +222,6 @@ func TestDefaultsMountComposerCredentialsOfTheHostReadOnly(t *testing.T) {
 	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: credentials, Target: target, ReadOnly: true})
 	assert.NotContains(t, options.Env, "COMPOSER_AUTH", "the file is not passed as a variable")
 
-	// The mount point is created here, so the engine never does as root.
 	mountPoint := filepath.Join(cache, "container-home", ".composer", "auth.json")
 	assert.FileExists(t, mountPoint)
 

@@ -19,7 +19,6 @@ func TestWrappedQARunFailsSilentlyAfterTheCLIReported(t *testing.T) {
 	var silent logging.SilenceError
 	require.ErrorAs(t, wrappedQAResult(1), &silent)
 
-	// The container was killed, so nothing was reported.
 	err := wrappedQAResult(137)
 	require.Error(t, err)
 	assert.NotErrorAs(t, err, &silent)

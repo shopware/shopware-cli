@@ -47,7 +47,6 @@ func containerEnv() (env map[string]string, skipped []string) {
 	// Always set, otherwise the CLI would look for a config in the shared
 	// container home.
 	env[userconfig.PathEnv] = containerUserConfig
-	// The host CLI already checks for updates.
 	env["SHOPWARE_CLI_NO_UPDATE_NOTIFICATION"] = "true"
 
 	maps.Copy(env, trackingEnv())

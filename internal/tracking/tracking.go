@@ -173,7 +173,6 @@ func Track(ctx context.Context, eventName string, tags map[string]string) {
 	tags[TagCLIVersion] = cliversion.Version
 	tags[TagSessionID] = sessionID
 
-	// Only a wrapper and its wrapped CLI have this tag.
 	if name := os.Getenv(RuntimeEnv); name != "" {
 		tags[TagRuntime] = name
 	} else if wrapper := wrapperRuntime.Load(); wrapper != nil {

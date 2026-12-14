@@ -50,7 +50,6 @@ func RunWrappedCLI(ctx context.Context, runner *executor.Executor, directory str
 
 // wrappedCLICommand returns the command that starts the CLI with args.
 func wrappedCLICommand(args []string, streams executor.Options) []string {
-	// The host CLI already prints the AI hint.
 	cli := slices.Concat([]string{cliProgram, "--no-ai-hint"}, withoutRuntimeFlag(args))
 
 	// Stdout and stderr of a container can arrive out of order. Merge them
@@ -70,10 +69,8 @@ func withoutRuntimeFlag(args []string) []string {
 	for i := 0; i < len(args); i++ {
 		switch {
 		case args[i] == "--":
-			// Everything behind the terminator is an argument.
 			return append(kept, args[i:]...)
 		case args[i] == runtimeFlag:
-			// The value is the next argument.
 			i++
 		case strings.HasPrefix(args[i], runtimeFlag+"="):
 		default:

@@ -100,7 +100,6 @@ func wrappedQAResult(exitCode int) error {
 	case exitFailure:
 		return logging.NewSilent("command in a container failed")
 	default:
-		// The container was killed or the CLI crashed.
 		return fmt.Errorf("cannot run command in a container: exit code %d", exitCode)
 	}
 }
@@ -110,7 +109,6 @@ func wrappedQAResult(exitCode int) error {
 // the value of --runtime and wins over the type of the environment. An error
 // means that a container is selected but its image cannot be.
 func projectContainerSelection(ctx context.Context, projectPath, configPath, environment, explicit string) (phpVersion string, selected bool, err error) {
-	// Stay quiet, the run itself logs the config warnings.
 	quiet := logging.DisableLogger(ctx)
 
 	cfg, err := shop.ReadConfig(quiet, shop.SearchConfigPath(quiet, projectPath, configPath), true)
@@ -137,7 +135,6 @@ func projectContainerSelection(ctx context.Context, projectPath, configPath, env
 		return "", true, nil
 	}
 
-	// The version becomes part of the image name.
 	if err := shop.ValidatePHPVersion(phpVersion); err != nil {
 		return "", true, fmt.Errorf("cannot select the CLI image: %w", err)
 	}

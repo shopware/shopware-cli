@@ -24,12 +24,10 @@ func validateRuntimeFlag(cmd *cobra.Command) error {
 
 // runInContainer repeats the command in a container of the CLI image when
 // --runtime or the selected environment asks for it, and reports whether it
-// did.
+// did. The wrapped CLI applies --timeout itself, so the start of the
+// container does not count.
 func runInContainer(cmd *cobra.Command, source string) (bool, error) {
-	// The flag was validated in PreRunE.
 	explicit, _ := cmd.Flags().GetString(orchestration.RuntimeFlag)
 
-	// The wrapped CLI applies --timeout itself, so the start of the
-	// container and an image pull do not count.
 	return verifier.RunProjectInContainer(cmd.Context(), explicit, source, projectConfigPath, environmentName, os.Args[1:])
 }
