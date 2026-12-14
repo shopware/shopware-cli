@@ -44,7 +44,7 @@ the config's file selection combine. For the PHP tools:
 | Tool         | Paths in config (`Finder::in()`, `paths`, `withPaths`) | Exclusions in config (`notPath()`, `excludePaths`, `withSkip`)                             |
 | ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | php-cs-fixer | ignored; the passed directory is used                  | dropped with `--path-mode=override`                                                        |
-| PHPStan      | ignored; the passed directory is used                  | still applied; if they cover the extension, PHPStan fails with "No files found to analyse" |
+| PHPStan      | ignored; the passed directory is used                  | still applied; if they cover the extension, PHPStan finds no files and the CLI reports it as skipped |
 | Rector       | ignored; the passed directory is used                  | still applied; if they cover the extension, Rector reports no changes                      |
 
 ## Decision
@@ -52,9 +52,11 @@ the config's file selection combine. For the PHP tools:
 `extension` and `project` commands resolve each tool's config for each
 extension in the same order:
 
-1. **Extension root:** the config is used as is, including the files it
-   selects and excludes. This applies whether or not the extension is inside a
-   Shopware project.
+1. **Extension root:** the config is used as is, on the extension's source
+   directories, which the CLI passes as arguments. Files the config selects
+   outside them, such as `tests/`, aren't checked. Its exclusions apply within
+   them. This applies whether the extension is inside a Shopware project or
+   not.
 2. **Project root,** if the extension is inside a Shopware project that has a
    config: the CLI passes the extension's source directories as arguments, which
    take precedence over the paths in the config. The CLI doesn't parse or
@@ -81,9 +83,9 @@ flowchart TD
 every extension and merge the results into one report.
 
 This applies to every tool that reads user configs. php-cs-fixer, PHPStan, and
-Rector follow it now. ESLint, Stylelint, and Prettier follow the same order
-once they read user configs. Which file names each tool looks for is left to
-its implementation.
+Rector will follow it. ESLint, Stylelint, and Prettier will follow the same
+order once they read user configs. Which file names each tool looks for is left
+to its implementation.
 
 ESLint, Stylelint, and Prettier resolve some patterns from the directory they
 run in rather than from the config file: ESLint's `files` and `ignores`,
@@ -104,6 +106,8 @@ config of the extension it belongs to.
   are relative to the extension root.
 - `extension` commands apply the project entries too when the extension is
   inside a Shopware project, so both commands hide the same findings.
+- `extension validate --store-compliance` applies no entries, neither from the
+  extension nor from the project, as it does today.
 
 ```mermaid
 flowchart TD
@@ -126,11 +130,13 @@ flowchart TD
   with their own config need separate runs. Running extensions that use the
   same config together is a possible performance optimization, left to the
   runtime work in #1715 and #1818.
-- An extension with its own PHPStan config that depends on another extension
-  not installed via Composer can't see that extension's classes. The extension
-  adds the other extension to `scanDirectories` in its own config, as
-  SwagMigrationMagento does for SwagMigrationAssistant. The CLI doesn't add
-  them.
+- In a separate PHPStan run, an extension only sees classes of other
+  extensions that Composer autoloads or that its config's paths cover. The
+  built-in config covers the whole project root, so it finds them. An
+  extension or project config that limits its paths, used by an extension that
+  depends on another extension not installed via Composer, adds that extension
+  to `scanDirectories`, as SwagMigrationMagento does for
+  SwagMigrationAssistant. The CLI doesn't add them.
 - php-cs-fixer uses `--path-mode=intersection` for an extension config
   (PR #2035) and `--path-mode=override` for a project config.
 - If ESLint ran from the extension's directory with a project config, its
@@ -139,9 +145,9 @@ flowchart TD
   anything. Running from the project root avoids this.
 - When an extension uses the project config, its exclusions behave differently
   per tool: PHPStan and Rector skip excluded files, php-cs-fixer checks them.
-  If the project config excludes the whole extension, PHPStan fails with "No
-  files found to analyse" and Rector reports no changes without checking
-  anything. The CLI keeps each tool's behaviour and doesn't rewrite user
+  If the project config excludes the whole extension, PHPStan finds no files
+  and the CLI reports it as skipped, and Rector reports no changes. Neither
+  checks anything. The CLI keeps each tool's behaviour and doesn't rewrite user
   configs.
 - An extension's ignores no longer stop at `builtin` in `project` commands;
   they apply to every tool, as in `extension` commands.
