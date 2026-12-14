@@ -85,6 +85,12 @@ Rector follow it now. ESLint, Stylelint, and Prettier follow the same order
 once they read user configs. Which file names each tool looks for is left to
 its implementation.
 
+ESLint, Stylelint, and Prettier resolve some patterns from the directory they
+run in rather than from the config file: ESLint's `files` and `ignores`,
+`.stylelintignore`, and `.prettierignore`. When they use a project config, the
+CLI runs them from the project root and passes the extension's directories as
+arguments.
+
 ### Validation ignores
 
 `validation.ignore` entries hide findings after the tools ran. They can be set
@@ -127,6 +133,10 @@ flowchart TD
   them.
 - php-cs-fixer uses `--path-mode=intersection` for an extension config
   (PR #2035) and `--path-mode=override` for a project config.
+- If ESLint ran from the extension's directory with a project config, its
+  `files` patterns would match nothing. ESLint then checks the files without
+  rules and reports no findings, so validation passes without checking
+  anything. Running from the project root avoids this.
 - When an extension uses the project config, its exclusions behave differently
   per tool: PHPStan and Rector skip excluded files, php-cs-fixer checks them.
   If the project config excludes the whole extension, PHPStan fails with "No
