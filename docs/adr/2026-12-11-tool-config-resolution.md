@@ -44,7 +44,7 @@ the config's file selection combine. For the PHP tools:
 | Tool         | Paths in config (`Finder::in()`, `paths`, `withPaths`) | Exclusions in config (`notPath()`, `excludePaths`, `withSkip`)                             |
 | ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | php-cs-fixer | ignored; the passed directory is used                  | dropped with `--path-mode=override`                                                        |
-| PHPStan      | ignored; the passed directory is used                  | still applied; if they cover the extension, PHPStan finds no files and the CLI reports it as skipped |
+| PHPStan      | not analysed, but still used to find classes           | still applied; if they cover the extension, PHPStan finds no files and the CLI reports it as skipped |
 | Rector       | ignored; the passed directory is used                  | still applied; if they cover the extension, Rector reports no changes                      |
 
 ## Decision
@@ -130,13 +130,14 @@ flowchart TD
   with their own config need separate runs. Running extensions that use the
   same config together is a possible performance optimization, left to the
   runtime work in #1715 and #1818.
-- In a separate PHPStan run, an extension only sees classes of other
-  extensions that Composer autoloads or that its config's paths cover. The
-  built-in config covers the whole project root, so it finds them. An
-  extension or project config that limits its paths, used by an extension that
-  depends on another extension not installed via Composer, adds that extension
-  to `scanDirectories`, as SwagMigrationMagento does for
-  SwagMigrationAssistant. The CLI doesn't add them.
+- In a separate PHPStan run, an extension only sees classes of other extensions
+  that Composer autoloads or that PHPStan discovers. PHPStan discovers classes
+  in the config's `paths` and `scanDirectories`, even when the CLI passes other
+  directories to analyse. The built-in config's `paths` is the whole project
+  root, so it finds them. An extension or project config that limits its paths,
+  used by an extension that depends on another extension not installed via
+  Composer, adds that extension to `scanDirectories`, as SwagMigrationMagento
+  does for SwagMigrationAssistant. The CLI doesn't add them.
 - php-cs-fixer uses `--path-mode=intersection` for an extension config
   (PR #2035) and `--path-mode=override` for a project config.
 - If ESLint ran from the extension's directory with a project config, its
