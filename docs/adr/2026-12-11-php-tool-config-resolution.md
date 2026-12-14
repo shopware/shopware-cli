@@ -32,14 +32,16 @@ extension, or both.
 In `project` commands, php-cs-fixer and Rector run once per source directory,
 and PHPStan runs once for all source directories together.
 
-When a project config is applied to an extension's source directories, the
-tools handle the config's file selection differently:
+The CLI applies a project config to an extension by passing the config and the
+extension's source directories as command-line arguments. It doesn't read or
+change the config file. Each tool then decides how the passed directories and
+the config's file selection combine:
 
 | Tool         | Paths in config (`Finder::in()`, `paths`, `withPaths`) | Exclusions in config (`notPath()`, `excludePaths`, `withSkip`)                             |
 | ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| php-cs-fixer | replaced by the passed directory                       | dropped with `--path-mode=override`                                                        |
-| PHPStan      | replaced by the passed directory                       | still applied; if they cover the extension, PHPStan fails with "No files found to analyse" |
-| Rector       | replaced by the passed directory                       | still applied; if they cover the extension, Rector reports no changes                      |
+| php-cs-fixer | ignored; the passed directory is used                  | dropped with `--path-mode=override`                                                        |
+| PHPStan      | ignored; the passed directory is used                  | still applied; if they cover the extension, PHPStan fails with "No files found to analyse" |
+| Rector       | ignored; the passed directory is used                  | still applied; if they cover the extension, Rector reports no changes                      |
 
 ## Decision
 
@@ -50,9 +52,10 @@ same order:
    selects and excludes. This applies whether or not the extension is inside a
    Shopware project.
 2. **Project root,** if the extension is inside a Shopware project that has a
-   config: the config's paths are replaced by the extension's source
-   directories. Its exclusions apply as each tool handles them (see the table
-   above). `extension` commands find the project root by walking up the
+   config: the CLI passes the extension's source directories as arguments,
+   which take precedence over the paths in the config. The CLI doesn't parse or
+   rewrite the config. Its exclusions apply as each tool handles them (see the
+   table above). `extension` commands find the project root by walking up the
    directory tree.
 3. **Built-in config.**
 
@@ -65,16 +68,13 @@ flowchart TD
     A -->|no| B{No extension config: inside a Shopware project with a config in its root?}
     B -->|yes| B1[Use project config on the extension's source directories]
     B -->|no| C[Use built-in config]
-    A1 --> G[Group extensions by the config they use]
-    B1 --> G
-    C --> G
-    G --> R[Run each tool once per group]
-    R --> M[Merge results into one report]
+    A1 --> M[Merge results into one report]
+    B1 --> M
+    C --> M
 ```
 
 `extension` commands apply this to one extension. `project` commands apply it to
-every extension, group extensions that use the same config, run each tool once
-per group, and merge the results into one report.
+every extension and merge the results into one report.
 
 This covers php-cs-fixer, PHPStan, and Rector.
 
@@ -84,13 +84,12 @@ This covers php-cs-fixer, PHPStan, and Rector.
   commands. Results can still differ, because `extension` commands use a
   validation cache for PHP dependencies and `project` commands use the
   project's `vendor/`.
-- Example: a project with 40 extensions, 3 of which have their own PHPStan
-  config, has 4 groups: the 37 extensions using the project config, and one
-  group for each of the 3 extensions. PHPStan runs 4 times instead of once.
-  php-cs-fixer and Rector already run once per source directory, so their
-  number of runs doesn't change.
+- PHPStan runs once for all extensions in `project` commands today. Extensions
+  with their own config need separate runs. Running extensions that use the
+  same config together is a possible performance optimization, left to the
+  runtime work in #1715 and #1818.
 - PHPStan only finds classes of extensions that are analysed in the same run or
-  autoloaded by Composer. A group that contains only some extensions reports
+  autoloaded by Composer. A run that contains only some extensions reports
   classes from the others as not found. Passing the source directories of all
   other extensions as `scanDirectories` resolves this.
 - php-cs-fixer uses `--path-mode=intersection` for an extension config
@@ -101,7 +100,7 @@ This covers php-cs-fixer, PHPStan, and Rector.
   files found to analyse" and Rector reports no changes without checking
   anything. The CLI keeps each tool's behaviour and doesn't rewrite user
   configs.
-- Merged reports deduplicate findings and use paths relative to either the project
-  root or the extension root (depending on the command invoked).
+- Merged reports deduplicate findings and use paths relative to either the
+  project root or the extension root (depending on the command invoked).
 - Follow-up: ESLint, Stylelint, Prettier, `validation.ignore`, and PHP
   dependencies.
