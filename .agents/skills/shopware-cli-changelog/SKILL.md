@@ -63,8 +63,9 @@ the reference.
     ```
 
   - A date written in the PR description can be out of date, so never take it
-    from there. If there's no linked sub-issue or its Target date is empty, ask
-    the user in the wizard. Never give a removal version.
+    from there. If `gh` isn't available, try the issue page with WebFetch. If
+    the lookup fails, there's no linked sub-issue, or its Target date is empty,
+    ask the user in the wizard. Never give a removal version.
 - Note the affected command (e.g. `project proxy`, `extension zip`) and any
   flag, config key, port, or path that changed, along with old and new values.
 - As you go, write down every open question. For example:
