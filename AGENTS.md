@@ -36,9 +36,13 @@ repository.
 - **`internal/orchestration/`** - Command execution with `runtime` contracts,
   `runtime/local` for host processes, `runtime/docker` for disposable
   containers, and `executor` for commands with PHP and Node.js builders.
-  Commands get their executor from `orchestration.NewExecutor()`, the single
-  place that selects the runtime (see
-  `docs/adr/2026-11-10-execution-runtime-model.md`). Tests of code that runs
+  Commands get their executor from `orchestration.NewExecutor()` (see
+  `docs/adr/2026-11-10-execution-runtime-model.md`). A command that runs in
+  containers describes them with `runtime.ContainerOptions`, usually from
+  `orchestration.DefaultContainerOptions`, and uses
+  `executor.New(orchestration.NewContainerRuntime(options))`. Outside of tests,
+  only `orchestration` imports the runtime implementations, and `runtime/docker`
+  and `runtime/local` never import the `executor`. Tests of code that runs
   commands use the fake runtime in `runtime/runtimetest` and pass it explicitly
   through `executor.New`. Only tests of process behaviour start real processes
 - **`internal/verifier/`** - Code quality tools (PHPStan, ESLint, Twig linting)
@@ -80,9 +84,10 @@ build, validation, and packaging rules.
   Top-level `url` / `admin_api` are deprecated. An environment's `type` is
   `local`, `docker`, or `ssh`; `ssh` targets point at a remote host via
   `ssh.host`/`ssh.user`/`ssh.directory` and run commands through a multiplexed
-  SSH connection (database connections are tunneled automatically). Only one
-  file is loaded and the first is preferred / used for new projects, the others
-  are legacy and still supported
+  SSH connection (database connections are tunneled automatically). `docker`
+  makes `project validate`, `fix` and `format` run in a container of the CLI
+  image. Only one file is loaded and the first is preferred / used for new
+  projects, the others are legacy and still supported
 
 ### Deployment
 
@@ -209,6 +214,17 @@ filtering.
   Storefront Twig, PHP-CS-Fixer, Prettier
 - **Fixers**: Rector, ESLint, Stylelint, Symfony XML conversion
 - **Formatters**: PHP-CS-Fixer, Prettier
+
+`validate`, `fix` and `format` of both command groups accept `--runtime`
+(`local`, `docker`). With `docker` the host CLI starts itself again in its own
+image with the same arguments, without `--runtime` (see
+`docs/adr/2026-11-11-containerized-qa.md`).
+`internal/verifier/container.go` decides whether a command is wrapped.
+`orchestration.RunWrappedCLI` starts the wrapped CLI, and
+`orchestration.WorkspaceContainerOptions` describes its container. The image
+sets `SHOPWARE_CLI_TOOLING_CONTEXT`, so a CLI in the image never starts another
+container. `SHOPWARE_CLI_TOOLING_IMAGE` replaces the image. A development build
+uses the local image from `mise run docker-image`.
 
 `extension validate` and `project validate` run all checkers by default,
 including formatting dry runs. These findings can fail previously passing CI
