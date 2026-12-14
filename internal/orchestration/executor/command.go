@@ -55,13 +55,13 @@ func (c *Command) Start(ctx context.Context, options Options) (*Process, error) 
 		return nil, errors.New("cannot start command: the executor has no runtime")
 	}
 
-	logger := logging.FromContext(ctx).With("execution_id", nextExecutionID.Add(1))
-	ctx = logging.WithLogger(ctx, logger)
-
 	options, output, err := captureOptions(options)
 	if err != nil {
 		return nil, err
 	}
+
+	logger := logging.FromContext(ctx).With("execution_id", nextExecutionID.Add(1))
+	ctx = logging.WithLogger(ctx, logger)
 
 	started, err := c.target.Start(ctx, c.Description(), options.runtimeOptions())
 	if err != nil {
@@ -81,13 +81,14 @@ type Process struct {
 	capture *capture // Nil without capture.
 }
 
-// Wait waits for exit, output forwarding and cleanup. It returns the runtime's
-// failure, joined with ErrCaptureLimit when output was cut off, or an ExitError
-// when the workload exited unsuccessfully without either. On error, the result
-// still holds the exit code and the captured output. Repeated or concurrent
-// calls observe the same outcome and each caller owns its output. The first
-// call takes the captured output. If the runtime gave up on a blocked writer,
-// later writes still reach that writer but no result.
+// Wait blocks until the process has exited and output forwarding and cleanup
+// are done. It returns the runtime's failure, joined with ErrCaptureLimit when
+// output was cut off, or an ExitError when the workload exited unsuccessfully
+// without either. On error, the result still holds the exit code and the
+// captured output. Repeated or concurrent calls observe the same outcome and
+// each caller owns its output. The first call takes the captured output. If
+// the runtime gave up on a blocked writer, later writes still reach that
+// writer but no result.
 func (p *Process) Wait() (Result, error) {
 	outcome, err := p.process.Wait()
 	result := Result{Result: outcome}

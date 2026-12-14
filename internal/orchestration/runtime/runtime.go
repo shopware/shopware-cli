@@ -59,8 +59,9 @@ func SameWriter(stdout, stderr io.Writer) (same bool) {
 // Process observes completion and requests termination of a started command.
 // Its methods may be called concurrently.
 type Process interface {
-	// Wait waits for exit, output forwarding and cleanup. Repeated or concurrent
-	// calls observe the same outcome. Each result owns its usage data.
+	// Wait blocks until the process has exited and output forwarding and
+	// cleanup are done. Repeated or concurrent calls observe the same outcome.
+	// Each result owns its usage data.
 	// The error reports only the runtime's own failures, such as forwarding,
 	// cleanup or cancellation. If the context ends before the runtime observed
 	// completion, the error wraps the context's error, also when the workload
