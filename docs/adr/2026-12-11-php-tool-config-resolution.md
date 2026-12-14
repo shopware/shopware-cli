@@ -101,7 +101,7 @@ This covers php-cs-fixer, PHPStan, and Rector.
   files found to analyse" and Rector reports no changes without checking
   anything. The CLI keeps each tool's behaviour and doesn't rewrite user
   configs.
-- Merged reports deduplicate findings and use paths relative to the project
-  root.
+- Merged reports deduplicate findings and use paths relative to either the project
+  root or the extension root (depending on the command invoked).
 - Follow-up: ESLint, Stylelint, Prettier, `validation.ignore`, and PHP
   dependencies.
