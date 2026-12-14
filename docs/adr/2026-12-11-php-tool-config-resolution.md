@@ -88,10 +88,11 @@ This covers php-cs-fixer, PHPStan, and Rector.
   with their own config need separate runs. Running extensions that use the
   same config together is a possible performance optimization, left to the
   runtime work in #1715 and #1818.
-- PHPStan only finds classes of extensions that are analysed in the same run or
-  autoloaded by Composer. A run that contains only some extensions reports
-  classes from the others as not found. Passing the source directories of all
-  other extensions as `scanDirectories` resolves this.
+- An extension with its own PHPStan config that depends on another extension
+  not installed via Composer can't see that extension's classes. The extension
+  adds the other extension to `scanDirectories` in its own config, as
+  SwagMigrationMagento does for SwagMigrationAssistant. The CLI doesn't add
+  them.
 - php-cs-fixer uses `--path-mode=intersection` for an extension config
   (PR #2035) and `--path-mode=override` for a project config.
 - When an extension uses the project config, its exclusions behave differently
