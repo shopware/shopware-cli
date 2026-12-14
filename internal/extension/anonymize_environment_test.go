@@ -53,7 +53,8 @@ func (r recordingExecutor) PHPCommand(ctx context.Context, args ...string) *exec
 
 // anonymizeTestProject builds a project with an extension in every location
 // FindExtensionsFromProject scans, the three config locations, and folders
-// that discovery must skip.
+// that discovery must skip. Directories where a config belongs that discovery
+// does not read must not stop the scan.
 func anonymizeTestProject(t *testing.T) string {
 	t.Helper()
 
@@ -97,6 +98,10 @@ anonymize:
     - Aaa.config.secret
 `)
 	require.NoError(t, os.Symlink(filepath.Join(project, "packages", "LinkedPlugin"), filepath.Join(project, "custom", "plugins", "LinkedPlugin")))
+	// An unused config location of an extension and a config in a folder that
+	// is not an extension.
+	require.NoError(t, os.Mkdir(filepath.Join(project, "custom", "static-plugins", "StaticPlugin", ".shopware-extension.yml"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(project, "custom", "plugins", "not-an-extension", ".config", "shopware-extension.yml"), 0o755))
 
 	return project
 }
@@ -157,25 +162,48 @@ anonymize:
 	assert.ErrorAs(t, err, &configErr)
 }
 
+// A folder that cannot be listed or searched must stop the scan, as the files
+// in it would otherwise look missing and their rules would be skipped.
 func TestCollectAnonymizationWithPHPFailsOnUnreadableFolder(t *testing.T) {
 	testhelper.RequireTool(t, "php")
 	if os.Geteuid() == 0 {
 		t.Skip("root can read folders without permissions")
 	}
 
-	project := testhelper.NewProject(t).Root
-	writePlugin(t, project, "AaaPlugin", `Swag\Aaa\AaaPlugin`, anonymizeConfig("aaa_token"))
-	plugins := filepath.Join(project, "custom", "plugins")
-	require.NoError(t, os.Chmod(plugins, 0o000))
-	t.Cleanup(func() { _ = os.Chmod(plugins, 0o755) })
+	testCases := []struct {
+		name    string
+		folder  string
+		mode    os.FileMode
+		message string
+	}{
+		{name: "unlistable plugins folder", folder: "custom/plugins", mode: 0o000, message: "cannot read custom/plugins"},
+		{name: "unsearchable plugins folder", folder: "custom/plugins", mode: 0o644, message: "cannot read custom/plugins"},
+		{name: "unsearchable custom folder", folder: "custom", mode: 0o000, message: "cannot read custom"},
+		{name: "unsearchable extension folder", folder: "custom/plugins/AaaPlugin", mode: 0o644, message: "cannot read custom/plugins/AaaPlugin"},
+		{name: "unsearchable config folder", folder: "custom/plugins/AaaPlugin/.config", mode: 0o000, message: "cannot read custom/plugins/AaaPlugin/.config"},
+		{name: "unsearchable vendor folder", folder: "vendor", mode: 0o000, message: "cannot read vendor"},
+	}
 
-	_, err := collectAnonymizationWithPHP(t.Context(), executor.NewLocal(project), environmentRoot)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "cannot read extensions in /var/www/shop")
-	assert.Contains(t, err.Error(), "cannot read custom/plugins")
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			project := testhelper.NewProject(t).
+				File("composer.lock", testhelper.ComposerLock(testhelper.LockPackage{Name: "swag/vendor-plugin", Version: "1.0.0", Type: "shopware-platform-plugin"})).
+				VendorPackage("swag/vendor-plugin", testhelper.PluginComposer("swag/vendor-plugin", "1.0.0", `Swag\VendorPlugin\VendorPlugin`)).
+				Root
+			writePlugin(t, project, "AaaPlugin", `Swag\Aaa\AaaPlugin`, anonymizeConfig("aaa_token"))
+			folder := filepath.Join(project, filepath.FromSlash(tc.folder))
+			require.NoError(t, os.Chmod(folder, tc.mode))
+			t.Cleanup(func() { _ = os.Chmod(folder, 0o755) })
+
+			_, err := collectAnonymizationWithPHP(t.Context(), executor.NewLocal(project), environmentRoot)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "cannot read extensions in /var/www/shop")
+			assert.Contains(t, err.Error(), tc.message)
+		})
+	}
 }
 
-func TestCollectAnonymizationWithPHPFailsOnConfigThatIsNotAFile(t *testing.T) {
+func TestCollectAnonymizationWithPHPFailsOnConfigDirectoryLikeLocalScan(t *testing.T) {
 	testhelper.RequireTool(t, "php")
 	project := testhelper.NewProject(t).Root
 	writePlugin(t, project, "AaaPlugin", `Swag\Aaa\AaaPlugin`, anonymizeConfig("aaa_token"))
@@ -188,7 +216,11 @@ func TestCollectAnonymizationWithPHPFailsOnConfigThatIsNotAFile(t *testing.T) {
 
 	_, err = collectAnonymizationWithPHP(t.Context(), executor.NewLocal(project), environmentRoot)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "cannot read custom/plugins/AaaPlugin/.config/shopware-extension.yml: not a file")
+	assert.Contains(t, err.Error(), "/var/www/shop/custom/plugins/AaaPlugin/.config/shopware-extension.yml")
+	assert.NotContains(t, err.Error(), "shopware-cli-anonymize-")
+
+	var configErr *ConfigError
+	assert.ErrorAs(t, err, &configErr)
 }
 
 // The script must not pass through the quoting of a remote login shell, as csh

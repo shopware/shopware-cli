@@ -22,11 +22,12 @@ import (
 // directory that FindExtensionsFromProject reads: composer.lock and, for every
 // candidate extension folder, its composer.json, manifest.xml, plugin.xml and
 // extension config. Folders are listed separately because an existing folder
-// without these files must still be mirrored. File contents are base64 encoded
-// so any byte survives JSON. A folder or file that cannot be read stops the
-// script with exit code 1, so the rules of an extension are never skipped
-// silently. A path that exists but is not a regular file, such as a directory
-// where a config file belongs, also stops it, as it does the local scan.
+// without these files must still be mirrored, and so is a directory where one
+// of these files belongs, so discovery decides about it as in the local scan.
+// File contents are base64 encoded so any byte survives JSON. A folder or file
+// that cannot be read, including one inside a folder that cannot be searched,
+// stops the script with exit code 1, so the rules of an extension are never
+// skipped silently.
 //
 // It is sent on stdin rather than as an argument, so it does not pass through
 // the quoting of a remote login shell such as csh, which rejects its newlines
@@ -38,9 +39,17 @@ const projectFilesPHP = `<?php
 $dirs = [];
 $files = [];
 $fail = function (string $message) { fwrite(STDERR, $message . "\n"); exit(1); };
-$read = function (string $file) use (&$files, $fail) {
-	if (!file_exists($file)) { return; }
-	if (!is_file($file)) { $fail('cannot read ' . $file . ': not a file'); }
+$exists = function (string $path) use (&$exists, $fail): bool {
+	if (file_exists($path)) { return true; }
+	$parent = dirname($path);
+	if ($parent === '.' || !$exists($parent)) { return false; }
+	if (is_dir($parent) && !is_executable($parent)) { $fail('cannot read ' . $parent); }
+	return false;
+};
+$read = function (string $file) use (&$files, &$dirs, $exists, $fail) {
+	if (!$exists($file)) { return; }
+	if (is_dir($file)) { $dirs[] = $file; return; }
+	if (!is_file($file)) { $fail('cannot read ' . $file . ': not a file or directory'); }
 	$content = file_get_contents($file);
 	if ($content === false) { $fail('cannot read ' . $file); }
 	$files[$file] = base64_encode($content);
@@ -55,15 +64,15 @@ if (isset($files['composer.lock'])) {
 	foreach (is_array($lock) && is_array($lock['packages'] ?? null) ? $lock['packages'] : [] as $package) {
 		if (!is_array($package) || !is_string($package['name'] ?? null)) { continue; }
 		if (!in_array($package['type'] ?? null, ['shopware-platform-plugin', 'shopware-bundle', 'shopware-app'], true)) { continue; }
-		if (file_exists('vendor/' . $package['name'])) { $folder('vendor/' . $package['name']); }
+		if ($exists('vendor/' . $package['name'])) { $folder('vendor/' . $package['name']); }
 	}
 }
 foreach (['custom/static-plugins', 'custom/plugins', 'custom/apps'] as $base) {
-	if (!file_exists($base)) { continue; }
+	if (!$exists($base)) { continue; }
 	$entries = scandir($base);
 	if ($entries === false) { $fail('cannot read ' . $base); }
 	foreach ($entries as $entry) {
-		if ($entry !== '.' && $entry !== '..' && is_dir($base . '/' . $entry)) { $folder($base . '/' . $entry); }
+		if ($entry !== '.' && $entry !== '..' && $exists($base . '/' . $entry) && is_dir($base . '/' . $entry)) { $folder($base . '/' . $entry); }
 	}
 }
 echo json_encode(['dirs' => $dirs, 'files' => (object) $files], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);`
