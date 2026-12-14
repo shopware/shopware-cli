@@ -220,25 +220,20 @@ var extensionPackageCmd = &cobra.Command{
 
 		writeSBOM, _ := cmd.Flags().GetBool("sbom")
 		noSBOM, _ := cmd.Flags().GetBool("no-sbom")
-		embedSBOM := !noSBOM
+		// Apps get no SBOM by default, see extension.ErrSBOMNotSupportedForApps.
+		embedSBOM := !noSBOM && ext.GetType() != extension.TypePlatformApp
 
-		// The sidecar is staged and only moved next to the ZIP once the ZIP was
-		// written, so a failed run never pairs an old ZIP with a new SBOM.
-		var sidecarPath, stagedSidecar string
+		// The sidecar is kept in memory and only written once the ZIP exists,
+		// so a failed run never pairs an old ZIP with a new SBOM.
+		var sbomData []byte
 		var sbomComponents int
-		defer func() {
-			if stagedSidecar != "" {
-				_ = os.Remove(stagedSidecar)
-			}
-		}()
 
 		if writeSBOM || embedSBOM {
 			embeddedPath := filepath.Join(extDir, extension.DefaultExtensionSBOMOutput)
 
-			var data []byte
-			data, sbomComponents, err = generatePackageSBOM(cmd.Context(), extDir)
+			sbomData, sbomComponents, err = generatePackageSBOM(cmd.Context(), extDir)
 			if err == nil && embedSBOM {
-				err = extension.WriteSBOMFile(embeddedPath, data)
+				err = extension.WriteSBOMFile(embeddedPath, sbomData)
 			}
 
 			if err != nil {
@@ -253,17 +248,10 @@ var extensionPackageCmd = &cobra.Command{
 			}
 
 			if embedSBOM {
-				logging.FromContext(cmd.Context()).Infof("Wrote SBOM with %d components to %s", sbomComponents, embeddedPath)
+				logging.FromContext(cmd.Context()).Infof("Added SBOM with %d components to the package as %s", sbomComponents, extension.DefaultExtensionSBOMOutput)
 			} else if err := os.Remove(embeddedPath); err != nil && !os.IsNotExist(err) {
 				// An SBOM left over from extension sbom would describe another build.
 				return fmt.Errorf("cannot remove stale SBOM %s: %w", embeddedPath, err)
-			}
-
-			if writeSBOM {
-				sidecarPath = strings.TrimSuffix(fileName, ".zip") + ".cdx.json"
-				if stagedSidecar, err = extension.StageSBOMFile(sidecarPath, data); err != nil {
-					return fmt.Errorf("cannot generate SBOM: %w", err)
-				}
 			}
 		}
 
@@ -278,11 +266,11 @@ var extensionPackageCmd = &cobra.Command{
 
 		logging.FromContext(cmd.Context()).Infof("Created file %s", fileName)
 
-		if stagedSidecar != "" {
-			if err := os.Rename(stagedSidecar, sidecarPath); err != nil {
-				return fmt.Errorf("cannot write SBOM %s: %w", sidecarPath, err)
+		if writeSBOM {
+			sidecarPath := strings.TrimSuffix(fileName, ".zip") + ".cdx.json"
+			if err := extension.WriteSBOMFile(sidecarPath, sbomData); err != nil {
+				return err
 			}
-			stagedSidecar = ""
 			logging.FromContext(cmd.Context()).Infof("Wrote SBOM with %d components to %s", sbomComponents, sidecarPath)
 		}
 

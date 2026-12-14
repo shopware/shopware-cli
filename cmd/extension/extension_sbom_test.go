@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/extension"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
@@ -63,15 +64,14 @@ func TestExtensionSbomCommandWritesDefaultOutput(t *testing.T) {
 	assert.Equal(t, "FriendsOfShopware", doc["metadata"].(map[string]any)["manufacturer"].(map[string]any)["name"])
 }
 
-func TestExtensionSbomCommandRejectsUnknownFormat(t *testing.T) {
-	extDir := writeSBOMCommandTestPlugin(t)
+func TestExtensionSbomCommandRejectsApps(t *testing.T) {
+	extDir := testhelper.NewApp(t, "FroshApp")
 
 	extensionSbomCmd.SetContext(t.Context())
-	require.NoError(t, extensionSbomCmd.Flags().Set("format", "spdx-json"))
-	t.Cleanup(func() { _ = extensionSbomCmd.Flags().Set("format", extensionSBOMFormatCycloneDXJSON) })
-
 	err := extensionSbomCmd.RunE(extensionSbomCmd, []string{extDir})
-	assert.Error(t, err)
+	require.ErrorIs(t, err, extension.ErrSBOMNotSupportedForApps)
+
+	assert.NoFileExists(t, filepath.Join(extDir, "sbom.cdx.json"))
 }
 
 func TestPackageWritesAndEmbedsSBOM(t *testing.T) {
@@ -125,46 +125,6 @@ func TestPackageWritesAndEmbedsSBOM(t *testing.T) {
 
 	// The source folder stays untouched.
 	assert.NoFileExists(t, filepath.Join(extDir, "sbom.cdx.json"))
-}
-
-func TestPackageSBOMUsesOverwrittenAppVersion(t *testing.T) {
-	extDir := testhelper.NewApp(t, "FroshApp")
-	// A named composer.json of the app's backend must not replace the app identity.
-	testhelper.WriteFile(t, filepath.Join(extDir, "composer.json"), `{"name": "acme/app-backend", "version": "1.0.0"}`)
-	testhelper.WriteFile(t, filepath.Join(extDir, ".shopware-extension.yml"), `build:
-  zip:
-    composer:
-      enabled: false
-    assets:
-      enabled: false
-`)
-	workDir := t.TempDir()
-	t.Chdir(workDir)
-
-	disableGit = true
-	t.Cleanup(func() { disableGit = false })
-
-	outputDir := filepath.Join(workDir, "dist")
-	extensionPackageCmd.SetContext(t.Context())
-	for flag, value := range map[string]string{
-		"output-directory":  outputDir,
-		"overwrite-version": "2.3.4",
-		"sbom":              "true",
-	} {
-		require.NoError(t, extensionPackageCmd.Flags().Set(flag, value))
-	}
-	t.Cleanup(func() {
-		_ = extensionPackageCmd.Flags().Set("output-directory", "")
-		_ = extensionPackageCmd.Flags().Set("overwrite-version", "")
-		_ = extensionPackageCmd.Flags().Set("sbom", "false")
-	})
-
-	require.NoError(t, extensionPackageCmd.RunE(extensionPackageCmd, []string{extDir}))
-
-	doc := readSBOMFile(t, filepath.Join(outputDir, "FroshApp.cdx.json"))
-	component := doc["metadata"].(map[string]any)["component"].(map[string]any)
-	assert.Equal(t, "FroshApp", component["name"])
-	assert.Equal(t, "2.3.4", component["version"])
 }
 
 func TestPackageKeepsPreviousSidecarWhenZipFails(t *testing.T) {
@@ -342,4 +302,39 @@ func TestPackageRequestedSBOMFailureIsAnError(t *testing.T) {
 
 	assert.NoFileExists(t, filepath.Join(outputDir, "FroshTest.zip"))
 	assert.NoFileExists(t, filepath.Join(outputDir, "FroshTest.cdx.json"))
+}
+
+func writeSBOMCommandTestApp(t *testing.T) string {
+	t.Helper()
+
+	extDir := testhelper.NewApp(t, "FroshApp")
+	testhelper.WriteFile(t, filepath.Join(extDir, ".shopware-extension.yml"), `build:
+  zip:
+    composer:
+      enabled: false
+    assets:
+      enabled: false
+`)
+
+	return extDir
+}
+
+func TestPackageAddsNoSBOMToApps(t *testing.T) {
+	extDir := writeSBOMCommandTestApp(t)
+
+	outputDir, err := packageSBOMTestPlugin(t, extDir)
+	require.NoError(t, err)
+
+	names := zipFileNames(t, filepath.Join(outputDir, "FroshApp.zip"))
+	assert.Contains(t, names, "FroshApp/manifest.xml")
+	assert.NotContains(t, names, "FroshApp/sbom.cdx.json")
+}
+
+func TestPackageRequestedSBOMForAppIsAnError(t *testing.T) {
+	extDir := writeSBOMCommandTestApp(t)
+
+	outputDir, err := packageSBOMTestPlugin(t, extDir, "sbom")
+	require.ErrorIs(t, err, extension.ErrSBOMNotSupportedForApps)
+
+	assert.NoFileExists(t, filepath.Join(outputDir, "FroshApp.zip"))
 }

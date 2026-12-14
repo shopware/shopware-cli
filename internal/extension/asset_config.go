@@ -195,24 +195,51 @@ func (e *ExtensionAssetConfigEntry) RequiresBuild() bool {
 	return e.Administration.EntryFilePath != nil || e.Storefront.EntryFilePath != nil
 }
 
+// sharedNodeDirs lists the folders in which a bundle may keep an npm project
+// that the Administration and the Storefront share.
+func sharedNodeDirs(basePath string) []string {
+	return []string{
+		path.Join(basePath, "Resources", "app"),
+		basePath,
+		path.Dir(basePath),
+		path.Dir(path.Dir(basePath)),
+		path.Dir(path.Dir(path.Dir(basePath))),
+	}
+}
+
+// administrationNodeDirs lists the folders of a bundle's Administration npm project.
+func administrationNodeDirs(basePath string) []string {
+	return []string{
+		path.Join(basePath, "Resources", "app", "administration"),
+		path.Join(basePath, "Resources", "app", "administration", "src"),
+	}
+}
+
+// storefrontNodeDirs lists the folders of a bundle's Storefront npm project.
+func storefrontNodeDirs(basePath string) []string {
+	return []string{
+		path.Join(basePath, "Resources", "app", "storefront"),
+		path.Join(basePath, "Resources", "app", "storefront", "src"),
+	}
+}
+
 func (e *ExtensionAssetConfigEntry) getPossibleNodePaths() []string {
 	e.once.Do(func() {
-		possibleNodePaths := []string{
-			// shared between admin and storefront
-			path.Join(e.BasePath, "Resources", "app", "package.json"),
-			path.Join(e.BasePath, "package.json"),
-			path.Join(path.Dir(e.BasePath), "package.json"),
-			path.Join(path.Dir(path.Dir(e.BasePath)), "package.json"),
-			path.Join(path.Dir(path.Dir(path.Dir(e.BasePath))), "package.json"),
-		}
+		// shared between admin and storefront
+		nodeDirs := sharedNodeDirs(e.BasePath)
 
 		// only try administration and storefront node_modules folder when we have an entry file
 		if e.Administration.EntryFilePath != nil {
-			possibleNodePaths = append(possibleNodePaths, path.Join(e.BasePath, "Resources", "app", "administration", "package.json"), path.Join(e.BasePath, "Resources", "app", "administration", "src", "package.json"))
+			nodeDirs = append(nodeDirs, administrationNodeDirs(e.BasePath)...)
 		}
 
 		if e.Storefront.EntryFilePath != nil {
-			possibleNodePaths = append(possibleNodePaths, path.Join(e.BasePath, "Resources", "app", "storefront", "package.json"), path.Join(e.BasePath, "Resources", "app", "storefront", "src", "package.json"))
+			nodeDirs = append(nodeDirs, storefrontNodeDirs(e.BasePath)...)
+		}
+
+		possibleNodePaths := make([]string, 0, len(nodeDirs))
+		for _, nodeDir := range nodeDirs {
+			possibleNodePaths = append(possibleNodePaths, path.Join(nodeDir, "package.json"))
 		}
 
 		existingPaths := make([]string, 0)

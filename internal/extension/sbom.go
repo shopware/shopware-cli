@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -31,6 +32,10 @@ const DefaultExtensionSBOMOutput = "sbom.cdx.json"
 
 const sbomPropertyComposerConstraint = "shopware-cli:composer:constraint"
 
+// ErrSBOMNotSupportedForApps is returned for apps. Most of an app runs on its
+// app server, so an SBOM of the ZIP would list only a small part of it.
+var ErrSBOMNotSupportedForApps = errors.New("apps are not supported, because most of an app runs on its app server and is not part of the ZIP")
+
 // SBOMOptions configures GenerateSBOM.
 type SBOMOptions struct {
 	// ToolVersion is reported in the SBOM metadata tools entry (shopware-cli version).
@@ -38,7 +43,7 @@ type SBOMOptions struct {
 }
 
 // ExtensionBOM is a CycloneDX document for a single extension. It extends the
-// project SBOM with the CycloneDX 1.6 fields an extension needs: packages the
+// project SBOM with the CycloneDX fields an extension needs: packages the
 // shop provides are listed as external components with a version range instead
 // of a resolved version, because they are not part of the shipped ZIP.
 type ExtensionBOM struct {
@@ -109,71 +114,41 @@ func MarshalSBOM(bom *ExtensionBOM) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// WriteSBOMFile writes data to outputPath through a temporary file in the same
-// directory. A failed write leaves an existing file untouched, and an existing
-// symlink at outputPath is replaced instead of followed.
+// WriteSBOMFile writes data to outputPath and creates its directory if needed.
 func WriteSBOMFile(outputPath string, data []byte) error {
-	staged, err := StageSBOMFile(outputPath, data)
-	if err != nil {
-		return err
+	if err := os.MkdirAll(filepath.Dir(outputPath), 0o755); err != nil {
+		return fmt.Errorf("cannot create SBOM output directory: %w", err)
 	}
 
-	if err := os.Rename(staged, outputPath); err != nil {
-		_ = os.Remove(staged)
+	if err := os.WriteFile(outputPath, data, 0o644); err != nil { //nolint:gosec
 		return fmt.Errorf("cannot write SBOM %s: %w", outputPath, err)
 	}
 
 	return nil
 }
 
-// StageSBOMFile writes data to a temporary file next to outputPath and returns
-// its path, so the caller can rename it into place once the rest of its work
-// succeeded.
-func StageSBOMFile(outputPath string, data []byte) (string, error) {
-	dir := filepath.Dir(outputPath)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", fmt.Errorf("cannot create SBOM output directory: %w", err)
-	}
-
-	file, err := os.CreateTemp(dir, "."+filepath.Base(outputPath)+".*.tmp")
-	if err != nil {
-		return "", fmt.Errorf("cannot write SBOM %s: %w", outputPath, err)
-	}
-
-	_, writeErr := file.Write(data)
-	closeErr := file.Close()
-	if writeErr == nil {
-		writeErr = closeErr
-	}
-	if writeErr == nil {
-		writeErr = os.Chmod(file.Name(), 0o644) //nolint:gosec
-	}
-	if writeErr != nil {
-		_ = os.Remove(file.Name())
-		return "", fmt.Errorf("cannot write SBOM %s: %w", outputPath, writeErr)
-	}
-
-	return file.Name(), nil
-}
-
 // GenerateSBOM builds a CycloneDX document for the extension located at root.
 //
 // Bundled components are what physically ends up in the extension folder:
 // composer packages from vendor/composer/installed.json and npm packages from
-// the package-lock.json files of the Administration and Storefront sources.
-// Composer requirements that are not bundled (Shopware itself, and since
-// Shopware 6.5 any package the shop installs for the plugin) are listed as
-// external components with their version constraint.
+// the package-lock.json files of the Administration and Storefront sources,
+// including extra bundles. Composer requirements that are not bundled
+// (Shopware itself, and since Shopware 6.5 any package the shop installs for
+// the plugin) are listed as external components with their version constraint.
+//
+// Apps are rejected with ErrSBOMNotSupportedForApps.
 func GenerateSBOM(ctx context.Context, ext Extension, root string, opts SBOMOptions) (*ExtensionBOM, error) {
-	// An app is described by manifest.xml. A composer.json in an app belongs to
-	// its backend and must not replace the app's name or version.
-	var composerJSON *composer.Json
-	composerPath := filepath.Join(root, "composer.json")
-	if _, err := os.Stat(composerPath); err == nil && ext.GetType() != TypePlatformApp {
-		if composerJSON, err = composer.ReadJson(composerPath); err != nil {
-			return nil, fmt.Errorf("cannot read composer.json: %w", err)
-		}
+	if ext.GetType() == TypePlatformApp {
+		return nil, ErrSBOMNotSupportedForApps
 	}
+
+	// Read from the folder, because the package command writes an overwritten
+	// version there after the extension was loaded.
+	composerFile, err := composer.ReadJson(filepath.Join(root, "composer.json"))
+	if err != nil {
+		return nil, fmt.Errorf("cannot read composer.json: %w", err)
+	}
+	composerJSON := *composerFile
 
 	rootName, rootVersion, err := sbomRootIdentity(ext, composerJSON)
 	if err != nil {
@@ -232,19 +207,13 @@ func GenerateSBOM(ctx context.Context, ext Extension, root string, opts SBOMOpti
 		bom.Components = append(bom.Components, extComponent)
 	}
 
-	directRefs := make([]string, 0)
+	enrichRootComponent(&rootComponent, composerJSON)
+	bom.Metadata.Manufacturer = manufacturerFromComposer(composerJSON)
 
-	if composerJSON != nil {
-		enrichRootComponent(&rootComponent, composerJSON)
-		bom.Metadata.Manufacturer = manufacturerFromComposer(composerJSON)
+	externals := externalComposerComponents(composerJSON, bundledComposer)
+	bom.Components = append(bom.Components, externals...)
 
-		externals := externalComposerComponents(composerJSON, bundledComposer)
-		bom.Components = append(bom.Components, externals...)
-
-		directRefs = append(directRefs, directComposerRefs(composerJSON, bundledComposer, externals)...)
-	} else if license, err := ext.GetLicense(); err == nil && license != "" {
-		rootComponent.Licenses = append(rootComponent.Licenses, sbomLicense(license))
-	}
+	directRefs := directComposerRefs(composerJSON, bundledComposer, externals)
 
 	npmComponents, npmDirectRefs, npmEdges, err := bundledNpmComponents(ext, root)
 	if err != nil {
@@ -259,37 +228,36 @@ func GenerateSBOM(ctx context.Context, ext Extension, root string, opts SBOMOpti
 	return bom, nil
 }
 
-// sbomRootIdentity prefers composer.json from the folder, because the package
-// command writes an overwritten version there after the extension was loaded.
-func sbomRootIdentity(ext Extension, composerJSON *composer.Json) (string, string, error) {
-	if composerJSON != nil && composerJSON.Name != "" {
-		v := composerJSON.Version
-		if v == "" {
-			if extVersion, err := ext.GetVersion(); err == nil {
-				v = extVersion.String()
-			}
+// sbomRootIdentity returns the name and the version of the root component. It
+// prefers composer.json and falls back to the loaded extension for a value
+// composer.json does not have.
+func sbomRootIdentity(ext Extension, composerJSON composer.Json) (name, version string, err error) {
+	name = composerJSON.Name
+	if name == "" {
+		if name, err = ext.GetName(); err != nil {
+			return "", "", fmt.Errorf("cannot get extension name: %w", err)
 		}
-		return composerJSON.Name, v, nil
 	}
 
-	name, err := ext.GetName()
-	if err != nil {
-		return "", "", fmt.Errorf("cannot get extension name: %w", err)
+	version = composerJSON.Version
+	if version == "" {
+		extVersion, err := ext.GetVersion()
+		// A composer package without a version is still a valid root.
+		if err != nil && composerJSON.Name == "" {
+			return "", "", fmt.Errorf("cannot get extension version: %w", err)
+		}
+		if err == nil {
+			version = extVersion.String()
+		}
 	}
 
-	extVersion, err := ext.GetVersion()
-	if err != nil {
-		return "", "", fmt.Errorf("cannot get extension version: %w", err)
-	}
-
-	return name, extVersion.String(), nil
+	return name, version, nil
 }
 
-func enrichRootComponent(component *ExtensionComponent, composerJSON *composer.Json) {
+func enrichRootComponent(component *ExtensionComponent, composerJSON composer.Json) {
 	component.Description = composerJSON.Description
 
-	// Without a composer name (an app may ship a composer.json) the identity
-	// from the extension itself is kept.
+	// Without a composer name the identity from the extension itself is kept.
 	if composerJSON.Name != "" {
 		group, name := splitComposerPackageName(composerJSON.Name)
 		component.Group = group
@@ -315,7 +283,7 @@ func enrichRootComponent(component *ExtensionComponent, composerJSON *composer.J
 
 // manufacturerFromComposer uses the shopware manufacturerLink and the first
 // author, which is what the Shopware Store displays as the extension vendor.
-func manufacturerFromComposer(composerJSON *composer.Json) *sbomOrganization {
+func manufacturerFromComposer(composerJSON composer.Json) *sbomOrganization {
 	org := &sbomOrganization{}
 
 	if len(composerJSON.Authors) > 0 {
@@ -340,7 +308,7 @@ func manufacturerFromComposer(composerJSON *composer.Json) *sbomOrganization {
 	return org
 }
 
-func externalComposerComponents(composerJSON *composer.Json, bundled map[string]string) []ExtensionComponent {
+func externalComposerComponents(composerJSON composer.Json, bundled map[string]string) []ExtensionComponent {
 	names := make([]string, 0, len(composerJSON.Require))
 	for name := range composerJSON.Require {
 		names = append(names, name)
@@ -387,7 +355,7 @@ func externalComposerComponents(composerJSON *composer.Json, bundled map[string]
 // directComposerRefs returns the components for the composer.json
 // requirements: the bundled package where there is one, otherwise the external
 // component.
-func directComposerRefs(composerJSON *composer.Json, bundled map[string]string, externals []ExtensionComponent) []string {
+func directComposerRefs(composerJSON composer.Json, bundled map[string]string, externals []ExtensionComponent) []string {
 	externalByName := make(map[string]string, len(externals))
 	for _, external := range externals {
 		externalByName[strings.TrimPrefix(external.Group+"/"+external.Name, "/")] = external.BOMRef
@@ -660,24 +628,35 @@ func npmDependencies(components []ExtensionComponent, edges map[string]map[strin
 	return dependencies
 }
 
+// npmLockFiles returns the package-lock.json files of the extension and its
+// extra bundles, from the folders in which the asset build installs npm
+// packages.
 func npmLockFiles(ext Extension, root string) []string {
 	rootDir := "src"
-	if ext != nil {
-		if rel, err := filepath.Rel(ext.GetPath(), ext.GetRootDir()); err == nil && !strings.HasPrefix(rel, "..") {
-			rootDir = rel
+	if rel, err := filepath.Rel(ext.GetPath(), ext.GetRootDir()); err == nil && !strings.HasPrefix(rel, "..") {
+		rootDir = rel
+	}
+
+	basePaths := []string{filepath.Join(root, rootDir)}
+	if extConfig := ext.GetExtensionConfig(); extConfig != nil {
+		for _, bundle := range extConfig.Build.ExtraBundles {
+			basePaths = append(basePaths, bundle.ResolvePath(filepath.Join(root, rootDir)))
 		}
 	}
 
-	candidates := []string{
-		filepath.Join(root, rootDir, "Resources", "app", "package-lock.json"),
-		filepath.Join(root, rootDir, "Resources", "app", "administration", "package-lock.json"),
-		filepath.Join(root, rootDir, "Resources", "app", "storefront", "package-lock.json"),
-	}
+	files := make([]string, 0)
+	for _, basePath := range basePaths {
+		dirs := slices.Concat(sharedNodeDirs(basePath), administrationNodeDirs(basePath), storefrontNodeDirs(basePath))
+		for _, dir := range dirs {
+			// The asset build also looks above the bundle; stay inside the extension.
+			if rel, err := filepath.Rel(root, dir); err != nil || strings.HasPrefix(rel, "..") {
+				continue
+			}
 
-	files := make([]string, 0, len(candidates))
-	for _, candidate := range candidates {
-		if _, err := os.Stat(candidate); err == nil {
-			files = append(files, candidate)
+			lockPath := filepath.Join(dir, "package-lock.json")
+			if _, err := os.Stat(lockPath); err == nil && !slices.Contains(files, lockPath) {
+				files = append(files, lockPath)
+			}
 		}
 	}
 

@@ -407,10 +407,29 @@ type sbomLicenseExpectation struct {
 	name string
 }
 
-func TestGenerateSBOMUsesManifestForApps(t *testing.T) {
+func TestGenerateSBOMRejectsApps(t *testing.T) {
 	dir := testhelper.NewApp(t, "AcmeApp")
-	// The composer.json of the app's backend must not replace the app identity.
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "composer.json"), []byte(`{"name": "acme/backend", "version": "9.9.9", "require": {"php": ">=8.2"}}`), 0o644))
+
+	ext, err := GetExtensionByFolder(t.Context(), dir)
+	require.NoError(t, err)
+
+	_, err = GenerateSBOM(t.Context(), ext, dir, SBOMOptions{})
+	assert.ErrorIs(t, err, ErrSBOMNotSupportedForApps)
+}
+
+func TestGenerateSBOMIncludesNpmPackagesOfExtraBundles(t *testing.T) {
+	dir := writeSBOMTestPlugin(t)
+	testhelper.WriteFile(t, filepath.Join(dir, ".shopware-extension.yml"), `build:
+  extraBundles:
+    - path: Bundle/Checkout
+`)
+	testhelper.WriteFile(t, filepath.Join(dir, "src", "Bundle", "Checkout", "Resources", "app", "storefront", "package-lock.json"), `{
+  "lockfileVersion": 3,
+  "packages": {
+    "": {"dependencies": {"bundle-only": "^1.0.0"}},
+    "node_modules/bundle-only": {"version": "1.2.0", "license": "MIT"}
+  }
+}`)
 
 	ext, err := GetExtensionByFolder(t.Context(), dir)
 	require.NoError(t, err)
@@ -418,12 +437,21 @@ func TestGenerateSBOMUsesManifestForApps(t *testing.T) {
 	bom, err := GenerateSBOM(t.Context(), ext, dir, SBOMOptions{})
 	require.NoError(t, err)
 
-	root := bom.Metadata.Component
-	assert.Equal(t, "AcmeApp", root.Name)
-	assert.Equal(t, "1.0.0", root.Version)
-	assert.Empty(t, root.Group)
-	assert.Empty(t, root.PURL)
-	assert.Equal(t, []sbom.LicenseChoice{{License: sbom.License{ID: "MIT"}}}, root.Licenses)
+	findSBOMComponent(t, bom, "pkg:npm/bundle-only@1.2.0")
+	assert.Contains(t, bom.Dependencies[0].DependsOn, "pkg:npm/bundle-only@1.2.0")
+}
+
+func TestGenerateSBOMWithoutDependenciesHasEmptyComponents(t *testing.T) {
+	dir := writeSBOMTestPlugin(t)
+	require.NoError(t, os.RemoveAll(filepath.Join(dir, "vendor")))
+	require.NoError(t, os.RemoveAll(filepath.Join(dir, "src", "Resources")))
+	testhelper.WriteFile(t, filepath.Join(dir, "composer.json"), `{"name": "acme/sbom-test", "type": "shopware-platform-plugin", "version": "1.2.3", "extra": {"shopware-plugin-class": "Acme\\SbomTest\\AcmeSbomTest"}}`)
+
+	ext, err := GetExtensionByFolder(t.Context(), dir)
+	require.NoError(t, err)
+
+	bom, err := GenerateSBOM(t.Context(), ext, dir, SBOMOptions{})
+	require.NoError(t, err)
 
 	// Without dependencies the inventory is an empty array, not null.
 	data, err := MarshalSBOM(bom)

@@ -3,7 +3,6 @@ package extension
 import (
 	"fmt"
 	"path/filepath"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -11,24 +10,29 @@ import (
 	"github.com/shopware/shopware-cli/internal/extension"
 )
 
-const extensionSBOMFormatCycloneDXJSON = "cyclonedx-json"
-
 var extensionSbomCmd = &cobra.Command{
 	Use:   "sbom path",
 	Short: "Generate a CycloneDX SBOM for an extension",
-	Long: `Generate a Software Bill of Materials (SBOM) for a single extension.
+	Long: `Generate a Software Bill of Materials (SBOM) in the CycloneDX JSON format for
+a single plugin or bundle. Apps are not supported, because most of an app runs
+on its app server and is not part of the ZIP.
 
-The extension itself is the root component. Bundled components are what is
-physically present in the extension folder: composer packages from
-vendor/composer/installed.json and production npm packages from the
-package-lock.json files of the Administration and Storefront sources.
-
-Composer requirements that are not bundled, such as shopware/core, are
-installed by the shop. They are listed as external components (CycloneDX
+The extension itself is the root component. Its Composer requirements, such
+as shopware/core or any other package, are installed by the shop and are not
+shipped with the extension. They are listed as external components (CycloneDX
 isExternal) with the required version range instead of a resolved version.
+Their own dependencies are not listed.
+
+Bundled components are what is physically present in the extension folder:
+production npm packages from the package-lock.json files of the
+Administration and Storefront sources, including extra bundles, and Composer
+packages from vendor/composer/installed.json. A vendor folder only exists if
+the extension ships its Composer dependencies, or if composer install was run
+in the working copy. A working copy can therefore list many more packages
+than the packaged extension.
 
 The working copy is read as it is. To describe exactly what is shipped, use
-extension package --sbom, which generates the SBOM from the packaged files.`,
+extension package, which adds the SBOM of the packaged files to the ZIP.`,
 	Example: `  # Write sbom.cdx.json into the extension folder
   shopware-cli extension sbom ./custom/plugins/MyPlugin
 
@@ -36,14 +40,6 @@ extension package --sbom, which generates the SBOM from the packaged files.`,
   shopware-cli extension sbom ./custom/plugins/MyPlugin --output dist/MyPlugin.cdx.json`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		format, err := cmd.Flags().GetString("format")
-		if err != nil {
-			return err
-		}
-		if strings.ToLower(strings.TrimSpace(format)) != extensionSBOMFormatCycloneDXJSON {
-			return fmt.Errorf("cannot generate SBOM: unsupported format %q (cyclonedx-json)", format)
-		}
-
 		extPath, err := filepath.Abs(args[0])
 		if err != nil {
 			return err
@@ -65,13 +61,15 @@ extension package --sbom, which generates the SBOM from the packaged files.`,
 			return err
 		}
 
-		return extension.WriteSBOM(cmd.Context(), ext, extPath, extension.SBOMOptions{ToolVersion: cliversion.Version}, output)
+		if err := extension.WriteSBOM(cmd.Context(), ext, extPath, extension.SBOMOptions{ToolVersion: cliversion.Version}, output); err != nil {
+			return fmt.Errorf("cannot generate SBOM: %w", err)
+		}
+
+		return nil
 	},
 }
 
 func init() {
 	extensionRootCmd.AddCommand(extensionSbomCmd)
-	extensionSbomCmd.Flags().String("format", extensionSBOMFormatCycloneDXJSON, "SBOM format (only cyclonedx-json is supported)")
-	_ = extensionSbomCmd.RegisterFlagCompletionFunc("format", cobra.FixedCompletions([]string{extensionSBOMFormatCycloneDXJSON}, cobra.ShellCompDirectiveNoFileComp))
 	extensionSbomCmd.Flags().StringP("output", "o", "", fmt.Sprintf("Output file path (default: %s in the extension folder)", extension.DefaultExtensionSBOMOutput))
 }
