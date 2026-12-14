@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Markdown tools
-        uses: jdx/mise-action@v5.5.0
+        uses: jdx/mise-action@v5.6.0
         with:
           install_args: --locked rumdl
 
