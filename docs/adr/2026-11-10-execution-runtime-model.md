@@ -69,7 +69,7 @@ responsibility of each package or domain component.
 | Package or component | Responsibility |
 | --- | --- |
 | `orchestration/executor` | Command construction, execution conveniences and capture. |
-| `orchestration/runtime` | Commands, streams, processes, results, workspace mapping, container and image capabilities and the service-stack contracts. |
+| `orchestration/runtime` | Commands, streams, processes, results, workspace mapping, container descriptions, container and image capabilities and the service-stack contracts. |
 | `orchestration/runtime/local`, `orchestration/runtime/docker`, later `orchestration/runtime/ssh` | Implement supported execution and resource capabilities. Local and SSH provide command execution. Docker also provides container and network management. |
 | Shop-domain services | Configuration, logs, Admin API, database connections and target connectivity. |
 
@@ -114,7 +114,7 @@ files needed in the selected environment.
 
 A disposable command can also run a complete CLI workflow. For example, the
 host CLI starts `shopware-cli project validate` in a tooling container, where
-the inner CLI runs QA tools through its local executor. Running individual QA
+the wrapped CLI runs QA tools through its local executor. Running individual QA
 tools directly in disposable containers is also possible. The choice belongs
 to each workflow and can evolve without changing the execution contract.
 [Containerized QA execution](2026-11-11-containerized-qa.md) initially wraps the
@@ -326,10 +326,14 @@ both steps. Capture is configured through `Options.Capture` in either case and
 read from `Result.Output`. Supplying output writers also streams the output
 while it is captured (see [Command execution](#command-execution)).
 
-A Docker runtime binds the image, mounts and user for disposable commands:
+A container runtime binds the image, entrypoint, mounts, environment and user
+for disposable commands. A consumer describes them with
+`runtime.ContainerOptions`, and `orchestration.NewContainerRuntime` creates the
+runtime of the selected engine from that description. Consumers therefore never
+import an implementation such as `orchestration/runtime/docker`:
 
 ```go
-engine := docker.New(local.New(), docker.Options{
+engine := orchestration.NewContainerRuntime(runtime.ContainerOptions{
     Image: toolingImage,
     Mounts: []runtime.ContainerMount{
         {Source: workspaceRoot, Target: "/workspace"},
@@ -340,7 +344,8 @@ runner := executor.New(engine).WithDir("/workspace")
 _, err := runner.Node().NPM("run", "build").Run(ctx, streams)
 ```
 
-Here `docker` refers to `orchestration/runtime/docker`. Application wiring
+`orchestration.DefaultContainerOptions` returns the description for the CLI's
+own image. Application wiring
 prepares tools, dependencies and files in the selected environment. The runtime
 owns the disposable container and its cleanup. Persistent service containers
 have a separate lifecycle and survive commands executed inside them.
@@ -354,10 +359,13 @@ executor to a derived runtime and keeps its directory and environment.
 The Docker runtime talks to the engine through its client, `docker` by
 default. Each command runs in a container of its own, which the runtime
 creates, attaches to the caller's streams and removes afterwards. A missing
-image is pulled first. The command's name replaces the image's entrypoint, and
-the exit code is the one the engine recorded. Environment values reach the
-engine through an env file on the client's input, so they never appear in its
-arguments.
+image is pulled first, after a check that the engine can be reached. The
+image's own entrypoint never runs. The command starts directly, or through the
+entrypoint of the runtime's options when one is set. The exit code is the one
+the engine recorded. Environment values reach the engine through an env file on
+the client's input, so they never appear in its arguments. The environment of
+the options applies to every command, and a command's own value wins. A command
+cannot gain privileges through setuid programs of the image.
 
 Creation and removal do not inherit cancellation, so a cancelled command leaves
 no container behind. `Stop` and `Kill` send `SIGTERM` and `SIGKILL` to the
@@ -367,8 +375,8 @@ and the first one a CLI process creates removes stopped containers with that
 label that are older than twelve hours. Containers that are meant to stay, such
 as services, never carry it.
 
-Define images for disposable containers as shared constants, for example in the
-executor package. Reuse the same images for similar tasks to avoid unnecessary
+Define images for disposable containers in one place in the `orchestration`
+package. Reuse the same images for similar tasks to avoid unnecessary
 image pulls and keep image maintenance effort low.
 
 Use the same workspace mapping to translate file paths between the host and
