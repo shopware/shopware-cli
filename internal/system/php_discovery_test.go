@@ -10,6 +10,8 @@ import (
 	phpdiscover "github.com/shyim/go-php-discover"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
 // canonicalPath resolves symlinks in path the same way discovery does, so
@@ -224,7 +226,7 @@ func TestProbePHPBinary(t *testing.T) {
 	})
 
 	t.Run("broken binary", func(t *testing.T) {
-		assert.NoError(t, os.WriteFile(dir+"/broken", []byte("#!/bin/sh\nexit 3\n"), 0o755))
+		assert.NoError(t, os.WriteFile(dir+"/broken", []byte(testhelper.ShellScript(t, "exit 3\n")), 0o755))
 		_, err := ProbePHPBinary(t.Context(), dir+"/broken", PHPSourceFlag)
 		assert.ErrorContains(t, err, "did not report a PHP version")
 	})

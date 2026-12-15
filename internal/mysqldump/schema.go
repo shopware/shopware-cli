@@ -432,6 +432,18 @@ func formatDefault(value string, colType string) string {
 		return sqlNull
 	}
 
+	// MySQL only allows expression defaults on BLOB, TEXT, GEOMETRY and JSON columns, while
+	// MariaDB reports them as plain literals (e.g. '' or json_object()). Both MySQL 8.0.13+
+	// and MariaDB accept the parenthesized form. MySQL returns the expression with all quotes
+	// escaped (e.g. _utf8mb4\'{}\'), which has to be unescaped. MariaDB returns valid SQL
+	// (e.g. concat('it\'s','')), which is kept as it is.
+	if isLOBType(lower) {
+		if hasOnlyEscapedQuotes(value) {
+			value = unescape(value)
+		}
+		return "(" + value + ")"
+	}
+
 	if hexLiteralRegex.MatchString(value) {
 		return value
 	}
@@ -443,12 +455,6 @@ func formatDefault(value string, colType string) string {
 	unescaped := unescape(value)
 	if len(unescaped) >= 2 && unescaped[0] == '\'' && unescaped[len(unescaped)-1] == '\'' {
 		return unescaped
-	}
-
-	// JSON columns always use generated default values, which are stored as escaped strings, so we need to use the
-	// unescaped value
-	if colType == "json" {
-		return "(" + unescaped + ")"
 	}
 
 	if isExpression(value) {
@@ -463,6 +469,31 @@ func formatDefault(value string, colType string) string {
 	}
 
 	return "'" + escapeString(value) + "'"
+}
+
+// hasOnlyEscapedQuotes reports whether every single quote in value is backslash-escaped.
+func hasOnlyEscapedQuotes(value string) bool {
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case '\\':
+			i++
+		case '\'':
+			return false
+		}
+	}
+	return true
+}
+
+// isLOBType reports whether a column type can only have an expression default in MySQL.
+func isLOBType(colType string) bool {
+	switch colType {
+	case "tinytext", "text", "mediumtext", "longtext",
+		"tinyblob", "blob", "mediumblob", "longblob",
+		"json", "geometry", "point", "linestring", "polygon",
+		"multipoint", "multilinestring", "multipolygon", "geometrycollection":
+		return true
+	}
+	return false
 }
 
 func isExpression(value string) bool {
@@ -868,6 +899,38 @@ func (d *Dumper) fetchAllForeignKeys(ctx context.Context) error {
 	return rows.Err()
 }
 
+var jsonValidCheckRegex = regexp.MustCompile("(?i)^json_valid\\(`([^`]+)`\\)$")
+
+// isMariaDBJSONColumn reports whether col is a MariaDB JSON column, i.e. a LONGTEXT
+// CHARACTER SET utf8mb4 COLLATE utf8mb4_bin column guarded by a CHECK (json_valid(`col`))
+// on itself. Other collations are excluded, as the JSON type would drop them on import and
+// change comparison semantics. Columns used in an index are excluded, as MySQL cannot index
+// JSON columns directly.
+func (schema *TableSchema) isMariaDBJSONColumn(col ColumnSchema, checkExpr string) bool {
+	if !strings.EqualFold(col.Type, "longtext") || col.IsGenerated() {
+		return false
+	}
+
+	if col.CharacterSet.String != "utf8mb4" || col.Collation.String != "utf8mb4_bin" {
+		return false
+	}
+
+	m := jsonValidCheckRegex.FindStringSubmatch(strings.TrimSpace(checkExpr))
+	if m == nil || m[1] != col.Name {
+		return false
+	}
+
+	for _, idx := range schema.Indexes {
+		for _, idxCol := range idx.Columns {
+			if idxCol.Name.Valid && idxCol.Name.String == col.Name {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
 func (d *Dumper) fetchAllCheckConstraints(ctx context.Context) error {
 	var hasTableNameColumn bool
 	if err := d.db.QueryRowContext(ctx, `
@@ -936,7 +999,16 @@ func (d *Dumper) fetchAllCheckConstraints(ctx context.Context) error {
 		isColumnName := false
 		for i, col := range schema.Columns {
 			if col.Name == name {
-				schema.Columns[i].CheckExpr = expr
+				if schema.isMariaDBJSONColumn(col, expr) {
+					// MariaDB has no native JSON type: JSON is an alias for LONGTEXT with an
+					// unnamed CHECK (json_valid(`col`)). Emitting it as an inline CHECK makes
+					// MySQL generate the name <table>_chk_<n>, which exceeds 64 characters for
+					// long table names. Emit the native JSON type instead; MariaDB maps it
+					// back to the same LONGTEXT + CHECK on import.
+					schema.Columns[i].Type = "json"
+				} else {
+					schema.Columns[i].CheckExpr = expr
+				}
 				isColumnName = true
 				break
 			}

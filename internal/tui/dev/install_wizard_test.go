@@ -178,7 +178,7 @@ func TestInstallStepCredentials_TabFromUsernameFocusesPassword(t *testing.T) {
 	assert.Equal(t, tui.CredFocusPassword, mm.install.FocusTarget())
 }
 
-func TestInstallStepCredentials_TabFromPasswordFocusesCheckbox(t *testing.T) {
+func TestInstallStepCredentials_TabFromPasswordFocusesSwitch(t *testing.T) {
 	m := newTestInstallModel()
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusPassword)
@@ -188,7 +188,7 @@ func TestInstallStepCredentials_TabFromPasswordFocusesCheckbox(t *testing.T) {
 	assert.Equal(t, tui.CredFocusShowPassword, mm.install.FocusTarget())
 }
 
-func TestInstallStepCredentials_DownFromPasswordFocusesCheckbox(t *testing.T) {
+func TestInstallStepCredentials_DownFromPasswordFocusesSwitch(t *testing.T) {
 	m := newTestInstallModel()
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusPassword)
@@ -197,7 +197,7 @@ func TestInstallStepCredentials_DownFromPasswordFocusesCheckbox(t *testing.T) {
 	assert.Equal(t, tui.CredFocusShowPassword, updated.(Model).install.FocusTarget())
 }
 
-func TestInstallStepCredentials_ShiftTabFromCheckboxFocusesPassword(t *testing.T) {
+func TestInstallStepCredentials_ShiftTabFromSwitchFocusesPassword(t *testing.T) {
 	m := newTestInstallModel()
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusShowPassword)
@@ -208,7 +208,7 @@ func TestInstallStepCredentials_ShiftTabFromCheckboxFocusesPassword(t *testing.T
 	assert.NotNil(t, cmd)
 }
 
-func TestInstallStepCredentials_UpFromCheckboxFocusesPassword(t *testing.T) {
+func TestInstallStepCredentials_UpFromSwitchFocusesPassword(t *testing.T) {
 	m := newTestInstallModel()
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusShowPassword)
@@ -227,7 +227,7 @@ func TestInstallStepCredentials_NavigationClampsAtBounds(t *testing.T) {
 	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
 	assert.Equal(t, tui.CredFocusUsername, updated.(Model).install.FocusTarget())
 
-	// Tab past the checkbox should stay on the checkbox.
+	// Tab past the switch should stay on the switch.
 	m2 := newTestInstallModel()
 	m2.install.step = installStepCredentials
 	m2.install.Focus(tui.CredFocusShowPassword)
@@ -235,7 +235,7 @@ func TestInstallStepCredentials_NavigationClampsAtBounds(t *testing.T) {
 	assert.Equal(t, tui.CredFocusShowPassword, updated.(Model).install.FocusTarget())
 }
 
-func TestInstallStepCredentials_SpaceOnCheckboxTogglesEcho(t *testing.T) {
+func TestInstallStepCredentials_SpaceOnSwitchTogglesEcho(t *testing.T) {
 	m := newTestInstallModel()
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusShowPassword)
@@ -249,7 +249,7 @@ func TestInstallStepCredentials_SpaceOnCheckboxTogglesEcho(t *testing.T) {
 	assert.True(t, updated.(Model).install.PasswordMasked())
 }
 
-func TestInstallStepCredentials_EnterOnCheckboxStartsInstall(t *testing.T) {
+func TestInstallStepCredentials_EnterOnSwitchStartsInstall(t *testing.T) {
 	m := newTestInstallModel()
 	m.install.step = installStepCredentials
 	m.install.SetPassword("shopware")
@@ -258,7 +258,7 @@ func TestInstallStepCredentials_EnterOnCheckboxStartsInstall(t *testing.T) {
 	updated, _ := m.updateInstallPrompt(enterKey())
 	mm := updated.(Model)
 	assert.Equal(t, phaseInstalling, mm.phase)
-	assert.True(t, mm.install.PasswordMasked(), "enter must not toggle the checkbox")
+	assert.True(t, mm.install.PasswordMasked(), "enter must not toggle the switch")
 }
 
 func TestInstallProgressShowsResumeNotice(t *testing.T) {
@@ -293,7 +293,7 @@ func TestInstallProgressShowsResumeNotice(t *testing.T) {
 	assert.Contains(t, ansi.Strip(view), install.Steps[len(install.Steps)-1].Label)
 }
 
-func TestInstallStepCredentials_CheckboxFocusedSwallowsTypedKeys(t *testing.T) {
+func TestInstallStepCredentials_SwitchFocusedSwallowsTypedKeys(t *testing.T) {
 	m := newTestInstallModel()
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusShowPassword)
@@ -301,7 +301,7 @@ func TestInstallStepCredentials_CheckboxFocusedSwallowsTypedKeys(t *testing.T) {
 
 	updated, cmd := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: 'x', Text: "x"}))
 	mm := updated.(Model)
-	assert.Equal(t, "orig", mm.install.Password(), "checkbox-focused state must not forward typing to input")
+	assert.Equal(t, "orig", mm.install.Password(), "switch-focused state must not forward typing to input")
 	assert.Nil(t, cmd)
 }
 
@@ -402,7 +402,7 @@ func TestInstallFooterHint_PerStep(t *testing.T) {
 	assert.Contains(t, m.installFooterHint(), "Navigate")
 
 	m.install.Focus(tui.CredFocusShowPassword)
-	assert.Contains(t, m.installFooterHint(), "Toggle")
+	assert.Contains(t, m.installFooterHint(), "←/→")
 	assert.Contains(t, m.installFooterHint(), "Navigate")
 }
 
