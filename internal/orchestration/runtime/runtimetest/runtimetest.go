@@ -4,6 +4,7 @@ package runtimetest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -45,6 +46,7 @@ func New(handle func(runtime.Command) Reply) *Runtime {
 }
 
 // Start records the command and answers it. A done context starts nothing.
+// Wait reports a stream that rejected the output.
 // Input and the terminal request in options are ignored.
 func (r *Runtime) Start(ctx context.Context, command runtime.Command, options runtime.Options) (runtime.Process, error) {
 	if err := ctx.Err(); err != nil {
@@ -62,13 +64,19 @@ func (r *Runtime) Start(ctx context.Context, command runtime.Command, options ru
 	r.mu.Unlock()
 
 	reply := r.handle(command)
-	if options.Stdout != nil {
-		_, _ = io.WriteString(options.Stdout, reply.Stdout)
+	return process{
+		exitCode: reply.ExitCode,
+		err:      errors.Join(forward(options.Stdout, reply.Stdout), forward(options.Stderr, reply.Stderr)),
+	}, nil
+}
+
+// forward writes output to the stream of the caller, if there is one.
+func forward(stream io.Writer, output string) error {
+	if stream == nil {
+		return nil
 	}
-	if options.Stderr != nil {
-		_, _ = io.WriteString(options.Stderr, reply.Stderr)
-	}
-	return process{exitCode: reply.ExitCode}, nil
+	_, err := io.WriteString(stream, output)
+	return err
 }
 
 // Started returns the commands started with the given executable name.
@@ -96,10 +104,13 @@ func (r *Runtime) Only(tb testing.TB, name string) runtime.Command {
 	return commands[0]
 }
 
-type process struct{ exitCode int }
+type process struct {
+	exitCode int
+	err      error
+}
 
 func (p process) Wait() (runtime.Result, error) {
-	return runtime.Result{ExitCode: p.exitCode}, nil
+	return runtime.Result{ExitCode: p.exitCode}, p.err
 }
 
 func (process) Stop(context.Context) error { return nil }
