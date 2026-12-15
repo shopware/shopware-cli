@@ -13,6 +13,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
 func TestGetPHPVersionNotInstalled(t *testing.T) {
@@ -138,14 +140,13 @@ func TestGetPHPVersionOfBinaryStopsChildProcessesOnCancellation(t *testing.T) {
 	ready := filepath.Join(dir, "child-ready")
 	release := filepath.Join(dir, "release")
 	marker := filepath.Join(dir, "child-finished")
-	script := fmt.Sprintf(`#!/bin/sh
-(
+	script := testhelper.ShellScript(t, fmt.Sprintf(`(
   : > %s
   while [ ! -f %s ]; do sleep 0.01; done
   : > %s
 ) &
 wait
-`, strconv.Quote(ready), strconv.Quote(release), strconv.Quote(marker))
+`, strconv.Quote(ready), strconv.Quote(release), strconv.Quote(marker)))
 	require.NoError(t, os.WriteFile(binary, []byte(script), 0o755))
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 

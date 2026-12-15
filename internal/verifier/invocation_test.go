@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/testhelper"
 	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/internal/validation"
 )
@@ -19,11 +20,15 @@ func fakeTool(t *testing.T, name, script string) {
 	fakeTools(t, map[string]string{name: script})
 }
 
+// fakeTools installs each script on a private PATH so the test cannot reach
+// real php, composer, or node. script is a POSIX body; the shebang is sh
+// from the test's PATH. That private PATH has no mkdir, sleep, cat, or rm:
+// embed testhelper.CommandPath for those before calling fakeTools.
 func fakeTools(t *testing.T, scripts map[string]string) {
 	t.Helper()
 	directory := t.TempDir()
 	for name, script := range scripts {
-		require.NoError(t, os.WriteFile(filepath.Join(directory, name), []byte("#!/bin/sh\n"+script), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(directory, name), []byte(testhelper.ShellScript(t, script)), 0o755))
 	}
 	t.Setenv("PATH", directory)
 }
@@ -130,8 +135,9 @@ func TestPHPStanInvocation(t *testing.T) {
 func TestPHPStanExtensionBaseline(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("BASELINE_ROOT", root)
+	mkdirBin := testhelper.CommandPath(t, "mkdir")
 	fakeTools(t, map[string]string{
-		"composer": `/bin/mkdir -p vendor/composer
+		"composer": mkdirBin + ` -p vendor/composer
 printf '{"packages":[{"name":"shopware/core","version":"6.6.0.0"}]}' > vendor/composer/installed.json
 : > vendor/autoload.php
 `,
@@ -167,6 +173,8 @@ printf '{"files":{},"errors":[]}'
 }
 
 func TestPHPStanNextMajor(t *testing.T) {
+	mkdirBin := testhelper.CommandPath(t, "mkdir")
+	catBin := testhelper.CommandPath(t, "cat")
 	for _, scenario := range []string{"bundled config", "custom config", "missing ruleset", "project custom config"} {
 		t.Run(scenario, func(t *testing.T) {
 			root := t.TempDir()
@@ -176,14 +184,14 @@ func TestPHPStanNextMajor(t *testing.T) {
 			fakeTools(t, map[string]string{
 				"composer": `case " $* " in *' --prefer-lowest '*) exit 99 ;; esac
 : > "$TEST_ROOT/composer-ran"
-/bin/mkdir -p vendor/composer
+` + mkdirBin + ` -p vendor/composer
 printf '{"packages":[{"name":"shopware/core","version":"6.7.14.0"}]}' > vendor/composer/installed.json
 : > vendor/autoload.php
 `,
 				"php": `printf '%s\n' "$PWD" "$@" > "$TEST_ROOT/php-invocation"
 while [ "$1" != "--configuration" ]; do shift || exit 99; done
 printf '%s\n' "$2" "$SHOPWARE_CLI_PHPSTAN_BASE_CONFIG" "$PHP_DIR" > "$TEST_ROOT/php-config"
-/bin/cat "$2" > "$TEST_ROOT/php-includes" || exit 99
+` + catBin + ` "$2" > "$TEST_ROOT/php-includes" || exit 99
 printf '{"files":{},"errors":[]}'
 `,
 			})
@@ -274,7 +282,7 @@ func TestPHPCSFixerInvocation(t *testing.T) {
 	tools := t.TempDir()
 	binDir := filepath.Join(tools, "php", "vendor", "bin")
 	require.NoError(t, os.MkdirAll(binDir, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(binDir, "php-cs-fixer"), []byte("#!/bin/sh\ncase \" $* \" in *' --dry-run '*) actual_dry_run=true ;; *) actual_dry_run=false ;; esac\n[ \"$actual_dry_run\" = \"$TOOL_DRY_RUN\" ] || exit 99\nprintf '%s' \"$TOOL_STDOUT\"\nprintf '%s' \"$TOOL_STDERR\" >&2\nexit \"$TOOL_EXIT\"\n"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(binDir, "php-cs-fixer"), []byte(testhelper.ShellScript(t, "case \" $* \" in *' --dry-run '*) actual_dry_run=true ;; *) actual_dry_run=false ;; esac\n[ \"$actual_dry_run\" = \"$TOOL_DRY_RUN\" ] || exit 99\nprintf '%s' \"$TOOL_STDOUT\"\nprintf '%s' \"$TOOL_STDERR\" >&2\nexit \"$TOOL_EXIT\"\n")), 0o755))
 	for _, scenario := range []struct {
 		name, output, stderr, code string
 		failed, dryRun             bool
@@ -321,8 +329,9 @@ func TestPHPCSFixerInvocation(t *testing.T) {
 func TestPHPToolsShareLowestDependenciesWithCustomConfigs(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("TOOL_ROOT", root)
+	mkdirBin := testhelper.CommandPath(t, "mkdir")
 	fakeTools(t, map[string]string{
-		"composer": "/bin/mkdir -p vendor\n: > vendor/autoload.php\n",
+		"composer": mkdirBin + " -p vendor\n: > vendor/autoload.php\n",
 		"php": `printf '%s\n' "$@" > "$TOOL_ROOT/tool-args"
 printf '%s' "$PWD" > "$TOOL_ROOT/tool-cwd"
 printf '{"files":{},"totals":{"changed_files":0,"errors":0}}'
