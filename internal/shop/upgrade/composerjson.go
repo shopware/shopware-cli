@@ -86,12 +86,18 @@ func applyTargetConstraints(c *composer.Json, target string, extensions []locked
 		if resolved != nil {
 			// When a resolution result is available, only update extensions
 			// whose version actually changed; leave unchanged constraints
-			// untouched so explicitly pinned versions are preserved.
+			// untouched when they already admit the locked version, otherwise
+			// pin the approved locked version so the real composer update
+			// cannot conflict with or downgrade an out-of-sync root constraint.
 			to := resolvedLower[strings.ToLower(ext.name)]
 			if to == "" {
-				continue
+				if ext.version == "" || constraintSatisfies(current, ext.version) {
+					continue
+				}
+				constraint = ext.version
+			} else {
+				constraint = to
 			}
-			constraint = to
 		} else {
 			constraint = minVersionConstraint(ext.version)
 			if constraint == "" {
@@ -111,6 +117,21 @@ func applyTargetConstraints(c *composer.Json, target string, extensions []locked
 	}
 
 	return changes
+}
+
+// constraintSatisfies reports whether rawConstraint admits installed. It
+// returns true for unparseable/dev constraints or versions so non-semver
+// requirements are left untouched.
+func constraintSatisfies(rawConstraint, installed string) bool {
+	c, err := version.NewConstraint(strings.TrimSpace(rawConstraint))
+	if err != nil {
+		return true
+	}
+	v, err := version.NewVersion(strings.TrimPrefix(strings.TrimSpace(installed), "v"))
+	if err != nil {
+		return true
+	}
+	return c.Check(v)
 }
 
 // minVersionConstraint builds a lower-bounded constraint (">=<version>") from

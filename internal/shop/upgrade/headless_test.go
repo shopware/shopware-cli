@@ -21,6 +21,7 @@ import (
 
 	account_api "github.com/shopware/shopware-cli/internal/account-api"
 	"github.com/shopware/shopware-cli/internal/executor"
+	"github.com/shopware/shopware-cli/internal/testhelper"
 	"github.com/shopware/shopware-cli/internal/tracking"
 )
 
@@ -346,6 +347,86 @@ func TestRunHeadlessFailingDryRunSendsNothing(t *testing.T) {
 
 	require.Error(t, err, "no target was given")
 	assert.Empty(t, *events)
+}
+
+func TestRunHeadlessBlocksExtensionDowngrade(t *testing.T) {
+	t.Setenv("DO_NOT_TRACK", "1")
+	events := captureUpgradeEvents(t)
+
+	// Store plugins whose internal composer.json names differ from their
+	// composer.lock names (reproducing issue #2047).
+	magna := testhelper.PluginComposer("redgecko/magnalister", "3.3.139", `Redgecko\Magnalister\RedMagnalisterSW6`)
+	magna.Require = map[string]string{"shopware/core": ">=6.7.0.0 <6.7.17.0"}
+	tcinn := testhelper.PluginComposer("tcinn/advanced-checkout", "2.5.1", `Tcinn\AdvancedCheckout\TcinnAdvancedCheckoutPlugin`)
+	tcinn.Require = map[string]string{"shopware/core": "~6.7.0"}
+
+	p := testhelper.NewProject(t).
+		File("composer.json", testhelper.ComposerJSON{
+			Name: "shopware/production",
+			Require: map[string]string{
+				"shopware/core":                                  "6.7.16.0",
+				"shopware/deployment-helper":                     "*",
+				"store.shopware.com/redmagnalistersw6":           "3.3.139",
+				"store.shopware.com/tcinnadvancedcheckoutplugin": "2.5.1",
+			},
+		}.String()).
+		File("composer.lock", testhelper.ComposerLock(
+			testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.16.0"},
+			testhelper.LockPackage{
+				Name:    "store.shopware.com/redmagnalistersw6",
+				Version: "3.3.139",
+				Type:    "shopware-platform-plugin",
+				Require: map[string]string{"shopware/core": ">=6.7.0.0 <6.7.17.0"},
+			},
+			testhelper.LockPackage{
+				Name:    "store.shopware.com/tcinnadvancedcheckoutplugin",
+				Version: "2.5.1",
+				Type:    "shopware-platform-plugin",
+				Require: map[string]string{"shopware/core": "~6.7.0"},
+			},
+		)).
+		VendorPackage("store.shopware.com/redmagnalistersw6", magna).
+		VendorPackage("store.shopware.com/tcinnadvancedcheckoutplugin", tcinn)
+
+	resolvedLock := testhelper.ComposerLock(
+		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.17.0"},
+		testhelper.LockPackage{Name: "store.shopware.com/redmagnalistersw6", Version: "3.3.100", Type: "shopware-platform-plugin"},
+		testhelper.LockPackage{Name: "store.shopware.com/tcinnadvancedcheckoutplugin", Version: "2.6.0", Type: "shopware-platform-plugin"},
+	)
+	resolvedLockPath := filepath.Join(p.Root, lockNameFor(upgradeManifestName))
+
+	u := headlessUpgrader(t, p.Root, "true")
+	u.shopwareVersions = func(context.Context) ([]string, error) {
+		return []string{"6.7.17.0"}, nil
+	}
+	u.executor.(*fakeExecutor).composer = func(ctx context.Context, args ...string) *executor.Process {
+		if len(args) > 0 && args[0] == "--version" {
+			return shellProcess(ctx, "true")
+		}
+		if slices.Contains(args, "--no-install") {
+			require.NoError(t, os.WriteFile(resolvedLockPath, []byte(resolvedLock), 0o644))
+			return shellProcess(ctx, "true")
+		}
+		t.Fatalf("actual composer update must not run when an extension downgrade is detected")
+		return shellProcess(ctx, "false")
+	}
+
+	var out bytes.Buffer
+	err := u.RunHeadless(t.Context(), HeadlessOptions{Target: "6.7.17.0", Out: &out})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "downgrading or removing extensions")
+
+	stripped := ansi.Strip(out.String())
+	assert.Contains(t, stripped, "RedMagnalisterSW6")
+	assert.Contains(t, stripped, "3.3.100")
+	assert.Contains(t, stripped, "TcinnAdvancedCheckoutPlugin")
+	assert.Contains(t, stripped, "2.6.0")
+	assert.Contains(t, stripped, "needs update")
+	assert.NotContains(t, stripped, "Composer can resolve this upgrade.")
+
+	require.Len(t, *events, 1)
+	assert.Equal(t, tracking.ResultFailure, (*events)[0][tracking.TagResult])
+	assert.Equal(t, failedStepComposerResolve, (*events)[0][tracking.TagFailedStep])
 }
 
 func TestBlockingCheckIDs(t *testing.T) {

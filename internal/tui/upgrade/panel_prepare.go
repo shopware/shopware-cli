@@ -53,6 +53,9 @@ type prepareState struct {
 func (m *Model) beginPrepare() (app.Content, tea.Cmd) {
 	m.panel = panelPrepare
 	m.prepareGen++
+	if m.activePrepareGen != nil {
+		m.activePrepareGen.Store(int64(m.prepareGen))
+	}
 	m.prepare = prepareState{gen: m.prepareGen}
 	target := m.check.target()
 	return m, tea.Batch(
@@ -137,14 +140,14 @@ func (s *prepareState) applyResolved() {
 }
 
 // ready reports whether the wizard may continue to the review panel. The
-// Composer dry-run is the authoritative gate: extensions are passed with a
-// "*" constraint, so the solver decides whether a compatible set exists —
-// flagged extensions alone do not block.
+// Composer dry-run is the authoritative gate: after ApplyResolvedVersions
+// reconciles the results, any remaining blocking findings (such as extension
+// downgrades or removals) also prevent continuing.
 func (s prepareState) ready() bool {
 	if s.loading() {
 		return false
 	}
-	return s.resolve != nil && s.resolve.OK
+	return s.resolve != nil && s.resolve.OK && s.blockers() == 0
 }
 
 func (m *Model) updatePrepare(msg tea.Msg) (app.Content, tea.Cmd) {
@@ -194,6 +197,9 @@ func (m *Model) updatePrepare(msg tea.Msg) (app.Content, tea.Cmd) {
 		return m.beginPrepare()
 
 	case reportWrittenMsg:
+		if msg.gen != 0 && msg.gen != m.prepare.gen {
+			return m, nil
+		}
 		m.prepare.reportPath = msg.path
 		m.prepare.reportErr = msg.err
 		if msg.err != nil {
@@ -260,18 +266,18 @@ func newSecurityAuditPrompt() *prompt.Overlay {
 }
 
 // maybeWriteFailureReport writes the failure report once every preparation
-// result has arrived and the resolution failed — the review panel's export is
+// result has arrived and the upgrade is blocked — the review panel's export is
 // unreachable in that state, and exporting earlier would snapshot incomplete
 // extension and PHP data.
 func (m *Model) maybeWriteFailureReport() tea.Cmd {
 	if m.prepare.reportRequested || m.prepare.loading() || !m.prepare.phpDone {
 		return nil
 	}
-	if !m.prepare.resolveFailed() {
+	if m.prepare.ready() {
 		return nil
 	}
 	m.prepare.reportRequested = true
-	return exportReportCmd(m.upgrader, m.reportData())
+	return exportPrepareReportCmd(m.upgrader, m.reportData(), m.prepare.gen, m.activePrepareGen)
 }
 
 func (m *Model) updatePrepareKeys(msg tea.KeyPressMsg) (app.Content, tea.Cmd) {
@@ -349,6 +355,10 @@ func (m *Model) viewPrepare() (title, status, body string) {
 	switch {
 	case m.prepare.loading():
 		status = m.statusStrip(tui.VariantInfo, "RUNNING", "Running preparation checks…")
+	case !m.prepare.ready() && m.prepare.resolve != nil && m.prepare.resolve.OK:
+		status = m.statusStrip(tui.VariantError, "BLOCKED",
+			fmt.Sprintf("Upgrade blocked — %d extension(s) would be downgraded or removed.", m.prepare.blockers())) +
+			"\n" + m.statusStrip(tui.VariantInfo, "TODO", "Fix manually if needed, then recheck."+m.reportHint())
 	case !m.prepare.ready() && m.prepare.flagged() > 0:
 		status = m.statusStrip(tui.VariantError, "BLOCKED",
 			fmt.Sprintf("Composer cannot resolve this upgrade — %d extensions need attention.", m.prepare.flagged())) +
@@ -543,8 +553,6 @@ func (m *Model) renderSystemChecks() string {
 	switch {
 	case !m.prepare.compatDone:
 		row("Extension compatibility", backend.StatePending, "checking…")
-	case m.prepare.blockers() > 0 && m.prepare.resolve != nil && m.prepare.resolve.OK:
-		row("Extension compatibility", backend.StateWarn, fmt.Sprintf("%d flagged", m.prepare.blockers()))
 	case m.prepare.blockers() > 0:
 		row("Extension compatibility", backend.StateFail, fmt.Sprintf("%d blockers", m.prepare.blockers()))
 	default:

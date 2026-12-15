@@ -199,6 +199,40 @@ func TestRewriteComposerJSONPreservesUnchangedExtensionConstraints(t *testing.T)
 	assert.Equal(t, "2.6.0", parsed.Require["store.shopware.com/tcinnadvancedcheckout"])
 }
 
+func TestRewriteComposerJSONPinsOutOfSyncUnchangedConstraint(t *testing.T) {
+	dir := t.TempDir()
+	// composer.json is out of sync with composer.lock (1.0.0 vs 2.0.0).
+	// Preflight kept 2.0.0 so acme/plugin is absent from VersionMap; keeping
+	// 1.0.0 in composer.json would let the real composer update downgrade it.
+	testhelper.WriteFile(t, filepath.Join(dir, "composer.json"), testhelper.ComposerJSON{
+		Name: "shopware/production",
+		Require: map[string]string{
+			"shopware/core":              "6.7.16.0",
+			"shopware/deployment-helper": "*",
+			"acme/plugin":                "1.0.0",
+		},
+	}.String())
+	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testhelper.ComposerLock(
+		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.16.0"},
+		testhelper.LockPackage{Name: "acme/plugin", Version: "2.0.0", Type: "shopware-platform-plugin"},
+	))
+
+	changes, err := newTestUpgrader(t, dir).RewriteComposerJSON("6.7.17.0", map[string]string{"shopware/core": "6.7.17.0"})
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{
+		"shopware/core: 6.7.16.0 -> 6.7.17.0",
+		"acme/plugin: 1.0.0 -> 2.0.0",
+	}, changes)
+
+	content, err := os.ReadFile(filepath.Join(dir, "composer.json"))
+	require.NoError(t, err)
+	var parsed struct {
+		Require map[string]string `json:"require"`
+	}
+	require.NoError(t, json.Unmarshal(content, &parsed))
+	assert.Equal(t, "2.0.0", parsed.Require["acme/plugin"])
+}
+
 func TestRewriteComposerJSONDoesNotMoveRequireDevPackages(t *testing.T) {
 	dir := t.TempDir()
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.json"), testhelper.ComposerJSON{
