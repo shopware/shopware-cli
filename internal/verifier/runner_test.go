@@ -182,7 +182,7 @@ func TestRunToolsSetsCPUTags(t *testing.T) {
 	t.Setenv("DO_NOT_TRACK", "1")
 	RunTools(t.Context(), newTestExecutor(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
 		// A busy loop uses measurable CPU time, a process that cannot start adds none.
-		execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/bin/sh", "-c", "i=0; while [ $i -lt 100000 ]; do i=$((i+1)); done"))
+		execution.Run(t.Context(), OperationCheck, execution.Runner().Command("sh", "-c", "i=0; while [ $i -lt 100000 ]; do i=$((i+1)); done"))
 		execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/missing-executable"))
 		return ToolSummary{}
 	})
@@ -203,7 +203,7 @@ func TestRunToolsLeavesOutCPUTimeWithoutChildCPUTime(t *testing.T) {
 	tracking.SetCommandTag(tracking.TagCPUMS, "marker")
 
 	RunTools(t.Context(), newTestExecutor(), ToolList[Tool]{testTool{name: "test"}}, nil, ToolConfig{}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
-		execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/bin/sh", "-c", "exit 0"))
+		execution.Run(t.Context(), OperationCheck, execution.Runner().Command("sh", "-c", "exit 0"))
 		return ToolSummary{}
 	})
 
