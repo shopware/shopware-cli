@@ -15,6 +15,7 @@ import (
 	"github.com/shopware/shopware-cli/internal/mysqldump"
 	"github.com/shopware/shopware-cli/internal/shop"
 	"github.com/shopware/shopware-cli/internal/system"
+	"github.com/shopware/shopware-cli/logging"
 )
 
 // passwordFlagPrompt is the sentinel value Cobra sets via NoOptDefVal when
@@ -37,7 +38,12 @@ when available. They filter dependent tables and retain self-referencing ancesto
 Limits require CREATE and DROP privileges for staging tables.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		mysqlConfig, err := assembleConnectionURI(cmd)
+		projectRoot, cmdExecutor, err := resolveDumpExecutor(cmd)
+		if err != nil {
+			return err
+		}
+
+		mysqlConfig, err := assembleConnectionURI(cmd, cmdExecutor)
 		if err != nil {
 			return err
 		}
@@ -71,7 +77,11 @@ Limits require CREATE and DROP privileges for staging tables.`,
 		var extensionTables map[string]map[string]string
 		var systemConfigRules []shop.SystemConfigRule
 		if anonymize {
-			extensionTables, systemConfigRules, err = anonymizationFromInstalledExtensions(cmd.Context())
+			if _, err := os.Stat(actualProjectConfigPath); err == nil {
+				logging.FromContext(cmd.Context()).Infof("Applying the dump rules of %s from the local checkout", actualProjectConfigPath)
+			}
+
+			extensionTables, systemConfigRules, err = anonymizationFromInstalledExtensions(cmd.Context(), cmdExecutor, projectRoot)
 			if err != nil {
 				return err
 			}
@@ -97,10 +107,17 @@ Limits require CREATE and DROP privileges for staging tables.`,
 	},
 }
 
-func assembleConnectionURI(cmd *cobra.Command) (*mysql.Config, error) {
+// assembleConnectionURI resolves the database connection through cmdExecutor
+// and applies the connection flags. Without an executor (outside a project and
+// without an environment) the process environment and the flags are used.
+func assembleConnectionURI(cmd *cobra.Command, cmdExecutor executor.Executor) (*mysql.Config, error) {
 	host, _ := cmd.Flags().GetString("host")
 	port, _ := cmd.Flags().GetString("port")
-	dbConn, err := resolveDumpDatabaseConnection(cmd, executor.DatabaseEndpoint{Host: host, Port: port})
+	if cmdExecutor == nil {
+		cmdExecutor = executor.NewLocal("")
+	}
+
+	dbConn, err := cmdExecutor.DatabaseConnection(cmd.Context(), executor.DatabaseEndpoint{Host: host, Port: port})
 	if err != nil {
 		return nil, err
 	}
@@ -204,43 +221,48 @@ func applyTLSFlags(cmd *cobra.Command, dbConn *executor.DatabaseConnection) erro
 	return nil
 }
 
-// anonymizationFromInstalledExtensions collects anonymize rules from extensions
-// in the current Shopware project. Outside a project it returns empty rules.
-func anonymizationFromInstalledExtensions(ctx context.Context) (map[string]map[string]string, []shop.SystemConfigRule, error) {
-	// Dump stays usable outside a Shopware project. There are no extensions to read.
-	if projectRoot, err := shop.FindClosestShopwareProject(false); err == nil {
-		rules, err := extension.CollectAnonymization(ctx, projectRoot)
-		if err != nil {
-			return nil, nil, err
-		}
-		return rules.Tables, rules.SystemConfig, nil
+// anonymizationFromInstalledExtensions collects the anonymize rules of the
+// extensions in the dumped environment, not of the local checkout. Without an
+// executor (outside a project and without an environment) there are no
+// extensions to read, which is logged as a warning.
+func anonymizationFromInstalledExtensions(ctx context.Context, cmdExecutor executor.Executor, projectRoot string) (map[string]map[string]string, []shop.SystemConfigRule, error) {
+	if cmdExecutor == nil {
+		logging.FromContext(ctx).Warn("No Shopware project found, --anonymize applies only the built-in rules and no extension rules")
+
+		return nil, nil, nil
 	}
 
-	return nil, nil, nil
+	rules, err := extension.CollectAnonymizationFromEnvironment(ctx, cmdExecutor, projectRoot)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return rules.Tables, rules.SystemConfig, nil
 }
 
-// resolveDumpDatabaseConnection resolves credentials like the other database
-// commands, but keeps dump usable outside a Shopware project: there the
-// process environment and the connection flags are all that is needed. An
-// explicitly selected environment only needs the project config, so outside
-// a project it is read from the current directory (e.g. a folder with just
-// .shopware-project.yml targeting an SSH host) instead of being ignored.
-func resolveDumpDatabaseConnection(cmd *cobra.Command, endpoints ...executor.DatabaseEndpoint) (*executor.DatabaseConnection, error) {
+// resolveDumpExecutor resolves the executor like the other database commands,
+// but keeps dump usable outside a Shopware project: there it returns no
+// executor, so the process environment and the connection flags are all that
+// is needed. An explicitly selected environment only needs the project config,
+// so outside a project it is read from the current directory (e.g. a folder
+// with just .shopware-project.yml targeting an SSH host) instead of being
+// ignored.
+func resolveDumpExecutor(cmd *cobra.Command) (string, executor.Executor, error) {
 	projectRoot, err := shop.FindClosestShopwareProject(environmentName != "")
 	if err != nil {
 		if environmentName != "" {
-			return nil, err
+			return "", nil, err
 		}
 
-		return executor.NewLocal("").DatabaseConnection(cmd.Context(), endpoints...)
+		return "", nil, nil
 	}
 
 	cmdExecutor, err := resolveExecutor(cmd, projectRoot)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 
-	return cmdExecutor.DatabaseConnection(cmd.Context(), endpoints...)
+	return projectRoot, cmdExecutor, nil
 }
 
 func init() {

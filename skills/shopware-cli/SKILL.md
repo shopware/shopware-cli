@@ -495,6 +495,11 @@ or replaces them with a custom or faker value. Project `dump.rewrite` wins when
 both set the same column. If an extension config cannot be read, the dump stops:
 fix or report that config instead of dropping `--anonymize`.
 
+The extension rules come from the dumped environment: with `-e` set to an SSH
+environment, the CLI reads the extensions on that host through PHP, not those in
+the local checkout. Project `dump` rules always come from the local project
+config.
+
 To fill that section from an extension's entities and `config.xml`, use the
 `shopware-cli-extension-anonymize` skill when available.
 
