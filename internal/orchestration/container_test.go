@@ -125,7 +125,6 @@ func TestDefaultsTrackAsTheUserOfTheHost(t *testing.T) {
 	assert.NotContains(t, env, "DO_NOT_TRACK")
 	assert.NotEmpty(t, env[tracking.UserIDEnv])
 	assert.Equal(t, tracking.UserID(), env[tracking.UserIDEnv])
-	assert.Equal(t, "docker", env[tracking.RuntimeEnv])
 }
 
 func TestDefaultsDoNotTrackWhenTheHostDoesNot(t *testing.T) {

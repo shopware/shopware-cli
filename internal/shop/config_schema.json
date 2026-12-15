@@ -47,6 +47,10 @@
           "$ref": "#/$defs/ConfigDocker",
           "description": "Docker dev environment configuration"
         },
+        "container": {
+          "$ref": "#/$defs/ConfigContainer",
+          "description": "Container settings for commands that run in a container"
+        },
         "environments": {
           "additionalProperties": {
             "$ref": "#/$defs/EnvironmentConfig"
@@ -272,6 +276,21 @@
       "additionalProperties": false,
       "type": "object",
       "description": "ConfigBuildMJML defines the configuration for MJML email template compilation."
+    },
+    "ConfigContainer": {
+      "properties": {
+        "runtime": {
+          "type": "string",
+          "enum": [
+            "docker",
+            "podman"
+          ],
+          "description": "Container engine for commands that run in a container, for a machine with several engines. The SHOPWARE_CLI_CONTAINER_RUNTIME variable and the --runtime flag win over it."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "ConfigContainer holds the settings of commands that run in a container."
     },
     "ConfigDeployment": {
       "properties": {
