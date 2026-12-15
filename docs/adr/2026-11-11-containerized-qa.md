@@ -76,7 +76,7 @@ selected environment and a standalone extension command runs locally. A project
 configuration that cannot be read selects no container unless the flag asks
 for one.
 
-An environment of type `docker` names no engine. Its engine is the one pinned
+The engine of an environment of type `docker` is the one pinned
 in `SHOPWARE_CLI_CONTAINER_RUNTIME`, then the one pinned as `container.runtime`
 in the project configuration, then the only installed one. With several
 installed engines and no pin, the CLI asks in a terminal and uses Docker

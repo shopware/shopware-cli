@@ -57,11 +57,11 @@ func (e *UndecidedRuntimeError) Error() string {
 // of --runtime and wins over the configured environment type. Any other
 // explicit value and any other environment type run on the host.
 //
-// A configured Docker environment names no engine. Its engine is the one
-// pinned in ContainerRuntimeEnv, then the one pinned in the project config,
-// then the only one that is installed. With several installed engines and no
-// pin the result is an UndecidedRuntimeError. Without any installed engine it
-// is Docker, whose start fails with a hint.
+// The engine of a configured Docker environment is the one pinned in
+// ContainerRuntimeEnv, then the one pinned in the project config, then the
+// only one that is installed. With several installed engines and no pin the
+// result is an UndecidedRuntimeError. Without any installed engine it is
+// Docker, whose start fails with a hint.
 func SelectRuntime(explicit, configured, pinned string) (string, error) {
 	switch {
 	case slices.Contains(ContainerRuntimes, explicit):

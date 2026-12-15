@@ -219,8 +219,8 @@ filtering.
 `validate`, `fix` and `format` of both command groups accept `--runtime`
 (`local`, `docker`, `podman`). With `docker` or `podman` the host CLI starts
 itself again in its own image with the same arguments, without `--runtime` (see
-`docs/adr/2026-11-11-containerized-qa.md`). A project environment of type
-`docker` names no engine. `orchestration.SelectRuntime` takes it from
+`docs/adr/2026-11-11-containerized-qa.md`). For a project environment of type
+`docker`, `orchestration.SelectRuntime` takes the engine from
 `SHOPWARE_CLI_CONTAINER_RUNTIME`, then from `container.runtime` in the project
 config, then from the only installed engine. With several engines and no pin
 the command asks, or uses Docker without a terminal.
