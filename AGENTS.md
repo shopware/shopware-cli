@@ -35,14 +35,15 @@ repository.
 
 - **`internal/orchestration/`** - Command execution with `runtime` contracts,
   `runtime/local` for host processes, `runtime/docker` for disposable
-  containers, and `executor` for commands with PHP and Node.js builders.
+  containers, `runtime/podman` as the Docker runtime on the Podman client, and
+  `executor` for commands with PHP and Node.js builders.
   Commands get their executor from `orchestration.NewExecutor()` (see
   `docs/adr/2026-11-10-execution-runtime-model.md`). A command that runs in
   containers describes them with `runtime.ContainerOptions`, usually from
   `orchestration.DefaultContainerOptions`, and uses
-  `executor.New(orchestration.NewContainerRuntime(options))`. Outside of tests,
-  only `orchestration` imports the runtime implementations, and `runtime/docker`
-  and `runtime/local` never import the `executor`. Tests of code that runs
+  `executor.New(orchestration.NewContainerRuntime(engine, options))`. Outside
+  of tests, only `orchestration` imports the runtime implementations, and
+  the runtime implementations never import the `executor`. Tests of code that runs
   commands use the fake runtime in `runtime/runtimetest` and pass it explicitly
   through `executor.New`. Only tests of process behaviour start real processes
 - **`internal/verifier/`** - Code quality tools (PHPStan, ESLint, Twig linting)
@@ -216,15 +217,25 @@ filtering.
 - **Formatters**: PHP-CS-Fixer, Prettier
 
 `validate`, `fix` and `format` of both command groups accept `--runtime`
-(`local`, `docker`). With `docker` the host CLI starts itself again in its own
-image with the same arguments, without `--runtime` (see
-`docs/adr/2026-11-11-containerized-qa.md`).
-`internal/verifier/container.go` decides whether a command is wrapped.
+(`local`, `docker`, `podman`). With `docker` or `podman` the host CLI starts
+itself again in its own image with the same arguments, without `--runtime` (see
+`docs/adr/2026-11-11-containerized-qa.md`). A project environment of type
+`docker` names no engine. `orchestration.SelectRuntime` takes it from
+`SHOPWARE_CLI_CONTAINER_RUNTIME`, then from `container.runtime` in the project
+config, then from the only installed engine. With several engines and no pin
+the command asks, or uses Docker without a terminal.
+A command that can run in a container calls `orchestration.RunInContainer`
+with an `orchestration.WrappedCommand` first and runs itself when that reports
+false. `RunInContainer` selects the runtime, asks for the engine, and starts
+the wrapped CLI. A project command reads `shop.ReadContainerSettings` in the
+command's `Project`.
 `orchestration.RunWrappedCLI` starts the wrapped CLI, and
 `orchestration.WorkspaceContainerOptions` describes its container. The image
 sets `SHOPWARE_CLI_TOOLING_CONTEXT`, so a CLI in the image never starts another
 container. `SHOPWARE_CLI_TOOLING_IMAGE` replaces the image. A development build
-uses the local image from `mise run docker-image`.
+uses the local image from `mise run docker-image`. Podman has its own image
+store, so build the image there with
+`CONTAINER_ENGINE=podman mise run docker-image`.
 
 `extension validate` and `project validate` run all checkers by default,
 including formatting dry runs. These findings can fail previously passing CI
