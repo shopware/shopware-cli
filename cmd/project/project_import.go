@@ -293,6 +293,6 @@ func printImportNextSteps(w io.Writer) {
 func init() {
 	projectRootCmd.AddCommand(projectImportCmd)
 
-	projectImportCmd.Flags().Bool(dryRunFlag, false, "Show what would be replaced, without changing anything")
+	projectImportCmd.Flags().Bool(dryRunFlag, false, "Show what would be replaced, without changing the shop's database or files (probes the target directories with temporary files)")
 	projectImportCmd.Flags().Bool(forceFlag, false, "Replace the data without confirmation")
 }

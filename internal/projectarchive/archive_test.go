@@ -111,6 +111,19 @@ func importArchive(t *testing.T, archive, project string, database sqlshell.Exec
 	})
 }
 
+// dirNames returns the names of the entries of a directory.
+func dirNames(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+
+	return names
+}
+
 // sharedDir links project/<name> to shared/<name>, as SSH deployments do.
 func sharedDir(t *testing.T, root, name string) {
 	t.Helper()
@@ -302,6 +315,9 @@ func TestTargetFilePermissionsMatchImport(t *testing.T) {
 	permissions, err := TargetFilePermissions(t.Context(), executor.NewLocal(project), localFileRoots(project), contents.Components)
 	require.NoError(t, err)
 	assert.NoDirExists(t, filepath.Join(project, "public/thumbnail"), "the target must not be changed")
+	// The files created to read the owner are removed.
+	assert.Equal(t, []string{"old.png"}, dirNames(t, media))
+	assert.Empty(t, dirNames(t, files))
 
 	shown := make(map[string]FilePermissions, len(permissions))
 	for _, p := range permissions {

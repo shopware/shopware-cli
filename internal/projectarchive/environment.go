@@ -138,7 +138,11 @@ permissions() {
 
 // probeScript prints the owner and modes that files imported into each
 // directory below the root ($1) get without the permission bits ($2), see
-// permissionsFunction, without changing anything. Each line holds, separated
+// permissionsFunction. Unless root, whose files replaceScript gives the owner
+// of the directory, it takes the owner from a file it creates and removes
+// right away, as shares like the sshfs mounts of Colima give new files the
+// owner of the host user instead of the importing one. Directories it cannot
+// create a file in keep the predicted owner. Each line holds, separated
 // by tabs, the directory, its physical path and the physical project
 // directory, followed by "new" for a missing directory, or the owner IDs and
 // names of the files and of the directory, the directory and file modes, and
@@ -158,6 +162,11 @@ for dir do
 	(
 		cd "$root"
 		permissions "$dir"
+		if [ "$(id -u)" != 0 ] && probe=$(mktemp "$dir/` + stagingPrefix + `probe.XXXXXX" 2>/dev/null); then
+			owner_ids=$(ls -nd "$probe" | awk '{print $3 ":" $4}')
+			owner_names=$(ls -ld "$probe" | awk '{print $3 ":" $4}')
+			rm -f "$probe"
+		fi
 		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$dir" "$path" "$project" \
 			"$owner_ids" "$owner_names" "$dir_ids" "$dir_names" "$dir_mode" "$file_mode" "$acl"
 	)
@@ -167,6 +176,12 @@ done`
 // checks that replaceScript can remove their contents, which needs write access
 // to every directory below them. It runs before the database import, so an
 // unwritable target fails before anything is replaced.
+//
+// The permission bits only answer for filesystems that enforce them. Shares
+// like the sshfs mounts of Colima do not: they show the host's owner and modes
+// but perform every change as the host user, so a directory may be writable
+// even though its bits say otherwise. A directory that fails the test is
+// checked by listing it and creating and removing a directory in it.
 const checkScript = `set -e
 mkdir -p "$1"
 cd "$1"
@@ -174,7 +189,9 @@ shift
 mkdir -p "$@"
 for dir in "$@"; do
 	find "$dir/" -type d -exec sh -c 'for d do
-		[ -r "$d" ] && [ -w "$d" ] && [ -x "$d" ] || { echo "no permission to remove the existing contents of $d" >&2; exit 1; }
+		[ -r "$d" ] && [ -w "$d" ] && [ -x "$d" ] && continue
+		ls "$d" >/dev/null 2>&1 && probe=$(mktemp -d "$d/` + stagingPrefix + `probe.XXXXXX" 2>/dev/null) && rmdir "$probe" ||
+			{ echo "no permission to remove the existing contents of $d" >&2; exit 1; }
 	done' sh {} +
 done`
 
