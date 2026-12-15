@@ -147,6 +147,8 @@ func TestSignalOutsideTheRunningWindow(t *testing.T) {
 		failure bool
 	}{
 		"exited container counts as signalled":                {kills: []reply{refused}, state: reply{stdout: "exited\n"}, signals: 1},
+		"stopped container counts as signalled":               {kills: []reply{refused}, state: reply{stdout: "stopped\n"}, signals: 1},
+		"initialized container is signalled later":            {kills: []reply{refused, refused, {}}, state: reply{stdout: "initialized\n"}, signals: 3},
 		"created container is signalled later":                {kills: []reply{refused, refused, {}}, state: reply{stdout: "created\n"}, signals: 3},
 		"container that started meanwhile is signalled again": {kills: []reply{refused, {}}, state: reply{stdout: "running\n"}, signals: 2},
 		"running container that refuses twice reports it":     {kills: []reply{refused}, state: reply{stdout: "running\n"}, signals: 2, failure: true},

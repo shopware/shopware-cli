@@ -34,6 +34,11 @@ type Options struct {
 	// User runs the command as this user, as "uid:gid" or a name. Empty keeps
 	// the image's user.
 	User string
+	// UserNamespace is the user namespace of a container that runs as User,
+	// unless that user is root. Empty keeps the engine's default.
+	UserNamespace string
+	// SecurityOptions are added to the security options of every container.
+	SecurityOptions []string
 }
 
 // Runtime runs each command in a container of its own and removes it
@@ -52,6 +57,7 @@ func New(host runtime.Runtime, options Options) *Runtime {
 	options.Entrypoint = slices.Clone(options.Entrypoint)
 	options.Mounts = slices.Clone(options.Mounts)
 	options.Env = maps.Clone(options.Env)
+	options.SecurityOptions = slices.Clone(options.SecurityOptions)
 
 	return &Runtime{host: host, options: options}
 }
@@ -153,7 +159,7 @@ func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams ru
 		rt:      r,
 		id:      id,
 		client:  client,
-		logger:  logging.FromContext(ctx).With("runtime", "docker", "container", shortID(id)),
+		logger:  logging.FromContext(ctx).With("runtime", r.options.Binary, "container", shortID(id)),
 		started: time.Now(),
 		exited:  make(chan struct{}),
 		done:    make(chan struct{}),

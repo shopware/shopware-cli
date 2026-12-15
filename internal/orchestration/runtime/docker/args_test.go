@@ -1,6 +1,7 @@
 package docker_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -42,6 +43,33 @@ func TestConfiguredEntrypointStartsTheCommand(t *testing.T) {
 	created := host.called("create")
 	require.Len(t, created, 1)
 	assert.Equal(t, []string{"--entrypoint", "/entrypoint", "tools:1", "/prepare.sh", "php", "-v"}, created[0].args[len(created[0].args)-6:])
+}
+
+func TestEngineOptionsOfTheRuntimeReachEveryContainer(t *testing.T) {
+	for name, tc := range map[string]struct {
+		user     string
+		expected []string
+	}{
+		"image user": {expected: []string{"--security-opt", "label=disable"}},
+		"own user":   {user: "1000:1000", expected: []string{"--user", "1000:1000", "--userns", "keep-id", "--security-opt", "label=disable"}},
+		"root":       {user: "0:0", expected: []string{"--user", "0:0", "--security-opt", "label=disable"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			host := &fakeHost{}
+			options := docker.Options{Image: "tools:1", User: tc.user, UserNamespace: "keep-id", SecurityOptions: []string{"label=disable"}}
+
+			_, err := run(t, host, options, runtime.Command{Name: "true"}, runtime.Options{})
+
+			require.NoError(t, err)
+
+			args := withoutName(t, host.called("create")[0].args)
+			assert.Equal(t, slices.Concat(
+				[]string{"create", "--pull", "never", "--init", "--security-opt", "no-new-privileges", "--label", "com.shopware-cli.role=command"},
+				tc.expected,
+				[]string{"--entrypoint", "true", "tools:1"},
+			), args)
+		})
+	}
 }
 
 func TestMountPathWithCommaStaysOneField(t *testing.T) {
