@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
 func TestDockerRunCommandCancellation(t *testing.T) {
@@ -25,8 +27,7 @@ func TestDockerRunCommandCancellation(t *testing.T) {
 			} else {
 				t.Setenv("DOCKER_FAIL_CLEANUP", "")
 			}
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(`#!/bin/sh
-case "$1" in
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(testhelper.ShellScript(t, `case "$1" in
 run)
  printf '%s' "$4" > "$DOCKER_READY"
  exec sleep 30
@@ -36,7 +37,7 @@ rm)
  printf '%s' "$3" > "$DOCKER_REMOVED"
  ;;
 esac
-`), 0o755))
+`)), 0o755))
 			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -91,8 +92,7 @@ func TestDockerRunCommandExit(t *testing.T) {
 			t.Setenv("DOCKER_REMOVED", removed)
 			t.Setenv("DOCKER_RUN_EXIT", test.runExit)
 			t.Setenv("DOCKER_CLEANUP", test.cleanup)
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(`#!/bin/sh
-case "$1" in
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(testhelper.ShellScript(t, `case "$1" in
 run) exit "$DOCKER_RUN_EXIT" ;;
 rm)
  printf '%s' "$3" > "$DOCKER_REMOVED"
@@ -102,7 +102,7 @@ rm)
  esac
  ;;
 esac
-`), 0o755))
+`)), 0o755))
 			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 			cmd, finish := DockerRunCommand(t.Context(), "image")
 			runErr := cmd.Run()

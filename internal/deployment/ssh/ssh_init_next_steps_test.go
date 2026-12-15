@@ -44,7 +44,7 @@ func TestInitializationNextStepsPreserveCommandContext(t *testing.T) {
 	}
 	require.NotEmpty(t, command)
 	bin := t.TempDir()
-	testhelper.WriteFile(t, filepath.Join(bin, "shopware-cli"), "#!/bin/sh\nprintf '%s\\000' \"$@\"\n")
+	testhelper.WriteFile(t, filepath.Join(bin, "shopware-cli"), testhelper.ShellScript(t, "printf '%s\\000' \"$@\"\n"))
 	require.NoError(t, os.Chmod(filepath.Join(bin, "shopware-cli"), 0o755))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	// Run only the recording stub to verify the printed command's arguments.

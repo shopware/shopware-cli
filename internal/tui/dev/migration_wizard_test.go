@@ -111,12 +111,12 @@ func TestMigrationWizardAdminUser_TabNavigatesFocus(t *testing.T) {
 	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab}))
 	assert.Equal(t, tui.CredFocusShowPassword, sg.FocusTarget())
 
-	// Tab past the checkbox stays on the checkbox.
+	// Tab past the switch stays on the switch.
 	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab}))
 	assert.Equal(t, tui.CredFocusShowPassword, sg.FocusTarget())
 }
 
-func TestMigrationWizardAdminUser_SpaceOnCheckboxTogglesEcho(t *testing.T) {
+func TestMigrationWizardAdminUser_SpaceOnSwitchTogglesEcho(t *testing.T) {
 	sg := newMigrationWizard("")
 	sg.step = migrationStepAdminUser
 	sg.Focus(tui.CredFocusShowPassword)
@@ -129,14 +129,14 @@ func TestMigrationWizardAdminUser_SpaceOnCheckboxTogglesEcho(t *testing.T) {
 	assert.True(t, sg.PasswordMasked())
 }
 
-func TestMigrationWizardAdminUser_EnterOnCheckboxContinues(t *testing.T) {
+func TestMigrationWizardAdminUser_EnterOnSwitchContinues(t *testing.T) {
 	sg := newMigrationWizard("")
 	sg.step = migrationStepAdminUser
 	sg.Focus(tui.CredFocusShowPassword)
 
 	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	assert.Equal(t, migrationStepDockerPHP, sg.step)
-	assert.True(t, sg.PasswordMasked(), "enter must not toggle the checkbox")
+	assert.True(t, sg.PasswordMasked(), "enter must not toggle the switch")
 }
 
 func TestMigrationWizardReview_QuitButtonQuits(t *testing.T) {
