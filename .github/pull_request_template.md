@@ -7,6 +7,18 @@ that show the before and after behavior._
 
 ## How was this tested?
 
+<!--
+Describe how you checked that the change works, not only that the tests pass.
+Running the existing test suite is expected and doesn't need to be mentioned.
+
+Include:
+- What you ran: the commands, the project or extension you used, and the setup
+  (for example Docker or local PHP, and the Shopware version).
+- What you saw: the output or behavior, compared to before the change.
+- Which tests you added or changed, and what they cover.
+- What you didn't test or couldn't check.
+-->
+
 ## Related issue or discussion
 
 <!--

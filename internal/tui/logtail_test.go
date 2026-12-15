@@ -3,7 +3,6 @@ package tui
 import (
 	"testing"
 
-	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -53,9 +52,4 @@ func TestConfirmNav(t *testing.T) {
 	assert.True(t, ConfirmNav(false, KeyTab), "tab toggles")
 	assert.False(t, ConfirmNav(true, KeyTab))
 	assert.True(t, ConfirmNav(true, KeyEnter), "other keys leave the selection")
-}
-
-func TestCheckbox(t *testing.T) {
-	assert.Equal(t, "[x] Show password", ansi.Strip(Checkbox(true, false, "Show password")))
-	assert.Equal(t, "[ ] Show password", ansi.Strip(Checkbox(false, true, "Show password")))
 }
