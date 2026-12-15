@@ -1,7 +1,6 @@
 package orchestration
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -43,11 +42,9 @@ type WrappedCommand struct {
 	Source string
 	// Runtime is the value of --runtime. It wins over the project's settings.
 	Runtime string
-	// Project reads the settings of the command's project. It is nil for a
-	// command outside a project and is only called when a container is
-	// possible. Its error fails the command only when the command runs in a
-	// container, because a local run reports the project's problems itself.
-	Project func() (ProjectSettings, error)
+	// Project holds the settings of the command's project. It is zero for a
+	// command outside a project.
+	Project ProjectSettings
 }
 
 // RunInContainer runs command again in a container of the CLI image when its
@@ -62,7 +59,7 @@ func RunInContainer(ctx context.Context, command WrappedCommand) (bool, error) {
 		return true, err
 	}
 
-	selected, settings, err := selectWrapped(ctx, command)
+	selected, err := selectWrapped(ctx, command)
 	if err != nil {
 		return true, err
 	}
@@ -71,15 +68,17 @@ func RunInContainer(ctx context.Context, command WrappedCommand) (bool, error) {
 		return false, nil
 	}
 
-	return true, startWrapped(ctx, command, selected, settings.PHPVersion)
+	tracking.WrapCommand(selected)
+
+	return true, startWrapped(ctx, command, selected)
 }
 
-// selectWrapped returns the runtime of command and the settings of its
-// project. It marks the run as wrapped as soon as the engine is known, so a
-// run that fails on its project settings still reports as wrapped.
-func selectWrapped(ctx context.Context, command WrappedCommand) (string, ProjectSettings, error) {
+// selectWrapped returns the runtime of command. It asks for the container
+// engine when several are installed and none is pinned, or takes the first
+// one without a terminal.
+func selectWrapped(ctx context.Context, command WrappedCommand) (string, error) {
 	if command.Runtime == RuntimeLocal {
-		return RuntimeLocal, ProjectSettings{}, nil
+		return RuntimeLocal, nil
 	}
 
 	if InCLIImage() {
@@ -87,63 +86,37 @@ func selectWrapped(ctx context.Context, command WrappedCommand) (string, Project
 			logging.FromContext(ctx).Infof("Running in the CLI image (%s is set), no container is started", InCLIImageEnv)
 		}
 
-		return RuntimeLocal, ProjectSettings{}, nil
+		return RuntimeLocal, nil
 	}
 
-	var (
-		settings    ProjectSettings
-		settingsErr error
-	)
-
-	if command.Project != nil {
-		settings, settingsErr = command.Project()
-	}
-
-	selected, err := SelectRuntime(command.Runtime, settings.EnvironmentType, settings.PinnedRuntime)
+	selected, err := SelectRuntime(command.Runtime, command.Project.EnvironmentType, command.Project.PinnedRuntime)
 
 	var undecided *UndecidedRuntimeError
 
-	asked := false
-
-	if errors.As(err, &undecided) && settingsErr == nil {
-		asked = canAsk(ctx)
-		if asked {
-			selected, err = askRuntime(ctx, undecided.Installed)
-		} else {
-			selected, err = undecided.Installed[0], nil
+	if errors.As(err, &undecided) {
+		if canAsk(ctx) {
+			return askRuntime(ctx, undecided.Installed)
 		}
+
+		selected, err = undecided.Installed[0], nil
 	}
 
-	if err != nil {
-		return "", settings, cmp.Or(settingsErr, err)
-	}
-
-	if selected == RuntimeLocal {
-		return RuntimeLocal, settings, nil
-	}
-
-	tracking.WrapCommand(selected)
-
-	if settingsErr != nil {
-		return "", settings, settingsErr
-	}
-
-	if command.Runtime == "" && !asked {
+	if err == nil && selected != RuntimeLocal && command.Runtime == "" {
 		logging.FromContext(ctx).Infof("Running in a container of %s", selected)
 	}
 
-	return selected, settings, nil
+	return selected, err
 }
 
-// startWrapped runs command in a container of the CLI image for phpVersion
-// on engine and returns the result of the CLI in it.
-func startWrapped(ctx context.Context, command WrappedCommand, engine, phpVersion string) error {
+// startWrapped runs command in a container of the CLI image on engine and
+// returns the result of the CLI in it.
+func startWrapped(ctx context.Context, command WrappedCommand, engine string) error {
 	directory, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("cannot find working directory: %w", err)
 	}
 
-	options, err := wrappedContainerOptions(ctx, phpVersion, command.Source, directory, engine)
+	options, err := wrappedContainerOptions(ctx, command.Project.PHPVersion, command.Source, directory, engine)
 	if err != nil {
 		return err
 	}

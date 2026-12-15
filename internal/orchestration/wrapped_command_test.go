@@ -17,24 +17,15 @@ import (
 	"github.com/shopware/shopware-cli/logging"
 )
 
-// project returns a reader of these project settings.
-func project(settings orchestration.ProjectSettings, err error) func() (orchestration.ProjectSettings, error) {
-	return func() (orchestration.ProjectSettings, error) { return settings, err }
-}
-
 func TestCommandWithoutAContainerSelectionIsLeftToTheCaller(t *testing.T) {
 	installClients(t, "docker", "podman")
 	t.Setenv(orchestration.InCLIImageEnv, "")
 	t.Setenv(orchestration.ContainerRuntimeEnv, "podman")
 
-	broken := errors.New("broken")
-
 	for name, command := range map[string]orchestration.WrappedCommand{
-		"nothing selected":           {},
-		"local environment":          {Project: project(orchestration.ProjectSettings{EnvironmentType: "local", PinnedRuntime: "podman"}, nil)},
-		"explicit local":             {Runtime: "local", Project: project(orchestration.ProjectSettings{EnvironmentType: "docker"}, nil)},
-		"local with broken settings": {Project: project(orchestration.ProjectSettings{EnvironmentType: "local"}, broken)},
-		"unreadable settings":        {Project: project(orchestration.ProjectSettings{}, broken)},
+		"nothing selected":  {},
+		"local environment": {Project: orchestration.ProjectSettings{EnvironmentType: "local", PinnedRuntime: "podman"}},
+		"explicit local":    {Runtime: "local", Project: orchestration.ProjectSettings{EnvironmentType: "docker"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ran, err := orchestration.RunInContainer(t.Context(), command)
@@ -45,30 +36,13 @@ func TestCommandWithoutAContainerSelectionIsLeftToTheCaller(t *testing.T) {
 	}
 }
 
-func TestProjectIsNotReadWhenNoContainerIsPossible(t *testing.T) {
-	unread := func() (orchestration.ProjectSettings, error) {
-		t.Error("project settings were read")
+func TestCLIInItsImageStartsNoContainer(t *testing.T) {
+	t.Setenv(orchestration.InCLIImageEnv, "1")
 
-		return orchestration.ProjectSettings{}, nil
-	}
+	ran, err := orchestration.RunInContainer(t.Context(), orchestration.WrappedCommand{Runtime: "podman"})
 
-	t.Run("explicit local", func(t *testing.T) {
-		t.Setenv(orchestration.InCLIImageEnv, "")
-
-		ran, err := orchestration.RunInContainer(t.Context(), orchestration.WrappedCommand{Runtime: "local", Project: unread})
-
-		require.NoError(t, err)
-		assert.False(t, ran)
-	})
-
-	t.Run("in the CLI image", func(t *testing.T) {
-		t.Setenv(orchestration.InCLIImageEnv, "1")
-
-		ran, err := orchestration.RunInContainer(t.Context(), orchestration.WrappedCommand{Runtime: "podman", Project: unread})
-
-		require.NoError(t, err)
-		assert.False(t, ran)
-	})
+	require.NoError(t, err)
+	assert.False(t, ran)
 }
 
 func TestSeveralEnginesWithoutATerminalRunInDocker(t *testing.T) {
@@ -77,31 +51,22 @@ func TestSeveralEnginesWithoutATerminalRunInDocker(t *testing.T) {
 	t.Setenv(orchestration.ContainerRuntimeEnv, "")
 
 	ctx := system.WithInteraction(t.Context(), false)
-	settings := orchestration.ProjectSettings{EnvironmentType: "docker", PHPVersion: "8.4"}
 
-	selected, read, err := orchestration.SelectWrapped(ctx, orchestration.WrappedCommand{Project: project(settings, nil)})
+	selected, err := orchestration.SelectWrapped(ctx, orchestration.WrappedCommand{Project: orchestration.ProjectSettings{EnvironmentType: "docker"}})
 
 	require.NoError(t, err)
 	assert.Equal(t, orchestration.RuntimeDocker, selected)
-	assert.Equal(t, settings, read)
-
-	t.Run("broken settings are reported", func(t *testing.T) {
-		broken := errors.New("broken")
-
-		_, err := orchestration.RunInContainer(ctx, orchestration.WrappedCommand{Project: project(settings, broken)})
-
-		require.ErrorIs(t, err, broken)
-	})
 }
 
-func TestContainerWithBrokenSettingsFailsAsAWrappedRun(t *testing.T) {
+func TestInvalidPinIsReportedAsAWrappedRun(t *testing.T) {
 	t.Setenv(orchestration.InCLIImageEnv, "")
+	t.Setenv(orchestration.ContainerRuntimeEnv, "")
 
-	broken := errors.New("broken")
+	ran, err := orchestration.RunInContainer(t.Context(), orchestration.WrappedCommand{
+		Project: orchestration.ProjectSettings{EnvironmentType: "docker", PinnedRuntime: "nerdctl"},
+	})
 
-	ran, err := orchestration.RunInContainer(t.Context(), orchestration.WrappedCommand{Runtime: "podman", Project: project(orchestration.ProjectSettings{}, broken)})
-
-	require.ErrorIs(t, err, broken)
+	require.Error(t, err)
 	assert.True(t, ran)
 }
 

@@ -34,8 +34,6 @@ func runInContainer(cmd *cobra.Command, source string) (bool, error) {
 		Args:    os.Args[1:],
 		Source:  source,
 		Runtime: explicit,
-		Project: func() (orchestration.ProjectSettings, error) {
-			return shop.ReadContainerSettings(ctx, source, projectConfigPath, environmentName)
-		},
+		Project: shop.ReadContainerSettings(ctx, source, projectConfigPath, environmentName),
 	})
 }

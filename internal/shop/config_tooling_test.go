@@ -46,33 +46,13 @@ func TestReadContainerSettings(t *testing.T) {
 		"unknown environment":   {config: dockerEnvironment, environment: "nope"},
 		"pinned engine":         {config: "container:\n  runtime: podman\n" + dockerEnvironment, expected: orchestration.ProjectSettings{EnvironmentType: "docker", PinnedRuntime: "podman"}},
 		"PHP version":           {config: "php_version: '8.4'\n" + dockerEnvironment, expected: orchestration.ProjectSettings{EnvironmentType: "docker", PHPVersion: "8.4"}},
+		"unreadable config":     {config: "environments: ["},
 		"PHP version of Docker": {config: "docker:\n  php:\n    version: '8.3'\n", expected: orchestration.ProjectSettings{EnvironmentType: "local", PHPVersion: "8.3"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			settings, err := ReadContainerSettings(t.Context(), projectWithConfig(t, tc.config), "", tc.environment)
-
-			require.NoError(t, err)
-			assert.Equal(t, tc.expected, settings)
+			assert.Equal(t, tc.expected, ReadContainerSettings(t.Context(), projectWithConfig(t, tc.config), "", tc.environment))
 		})
 	}
-}
-
-func TestReadContainerSettingsReportsWhatItCannotUse(t *testing.T) {
-	t.Run("unreadable config", func(t *testing.T) {
-		settings, err := ReadContainerSettings(t.Context(), projectWithConfig(t, "environments: ["), "", "")
-
-		require.Error(t, err)
-		assert.Empty(t, settings)
-	})
-
-	t.Run("unsupported PHP version keeps the selection", func(t *testing.T) {
-		config := "php_version: 'abc'\nenvironments:\n  local:\n    type: docker\n"
-
-		settings, err := ReadContainerSettings(t.Context(), projectWithConfig(t, config), "", "")
-
-		require.Error(t, err)
-		assert.Equal(t, orchestration.ProjectSettings{EnvironmentType: "docker"}, settings)
-	})
 }
 
 // projectWithConfig returns a project directory with this project config.

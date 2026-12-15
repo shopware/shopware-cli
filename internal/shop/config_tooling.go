@@ -2,7 +2,6 @@ package shop
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/shopware/shopware-cli/internal/orchestration"
 	"github.com/shopware/shopware-cli/logging"
@@ -25,19 +24,22 @@ func (c *Config) ToolPHPVersion() string {
 }
 
 // ReadContainerSettings reads the container settings of the project for the
-// environment. It logs nothing, because the command that runs afterwards
-// reads the config again. With an unreadable config the settings are empty.
-// With an unsupported PHP version only that version is missing. An
-// environment that does not exist leaves the environment type empty.
-func ReadContainerSettings(ctx context.Context, projectPath, configPath, environment string) (orchestration.ProjectSettings, error) {
+// environment. It logs nothing and reports no problem of the config, because
+// the command that runs afterwards reads the config again. With an unreadable
+// config the settings are empty. An environment that does not exist leaves
+// the environment type empty.
+func ReadContainerSettings(
+	ctx context.Context,
+	projectPath, configPath, environment string,
+) orchestration.ProjectSettings {
 	quiet := logging.DisableLogger(ctx)
 
 	cfg, err := ReadConfig(quiet, SearchConfigPath(quiet, projectPath, configPath), true)
 	if err != nil {
-		return orchestration.ProjectSettings{}, err
+		return orchestration.ProjectSettings{}
 	}
 
-	var settings orchestration.ProjectSettings
+	settings := orchestration.ProjectSettings{PHPVersion: cfg.ToolPHPVersion()}
 
 	if cfg.Container != nil {
 		settings.PinnedRuntime = cfg.Container.Runtime
@@ -47,16 +49,5 @@ func ReadContainerSettings(ctx context.Context, projectPath, configPath, environ
 		settings.EnvironmentType = resolved.Type
 	}
 
-	phpVersion := cfg.ToolPHPVersion()
-	if phpVersion == "" {
-		return settings, nil
-	}
-
-	if err := ValidatePHPVersion(phpVersion); err != nil {
-		return settings, fmt.Errorf("cannot select the CLI image: %w", err)
-	}
-
-	settings.PHPVersion = phpVersion
-
-	return settings, nil
+	return settings
 }

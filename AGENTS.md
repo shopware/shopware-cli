@@ -227,7 +227,7 @@ the command asks, or uses Docker without a terminal.
 A command that can run in a container calls `orchestration.RunInContainer`
 with an `orchestration.WrappedCommand` first and runs itself when that reports
 false. `RunInContainer` selects the runtime, asks for the engine, and starts
-the wrapped CLI. A project command reads `shop.ReadContainerSettings` in the
+the wrapped CLI. A project command passes `shop.ReadContainerSettings` as the
 command's `Project`.
 `orchestration.RunWrappedCLI` starts the wrapped CLI, and
 `orchestration.WorkspaceContainerOptions` describes its container. The image
