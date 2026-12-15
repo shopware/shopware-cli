@@ -87,8 +87,9 @@ func groupWritable(mode string) bool {
 }
 
 // TargetFilePermissions returns the owner and modes that the files of the
-// archived file components get in the target, as Import applies them, without
-// changing anything. Components emptied by an import get no files and are
+// archived file components get in the target, as Import applies them. It
+// changes nothing but a file it creates and removes to read the owner of new
+// files, see probeScript. Components emptied by an import get no files and are
 // left out.
 func TargetFilePermissions(ctx context.Context, env Environment, roots FileRoots, archived Components) ([]FilePermissions, error) {
 	var permissions []FilePermissions
