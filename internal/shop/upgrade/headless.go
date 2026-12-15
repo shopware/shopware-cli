@@ -172,8 +172,14 @@ func (u *ProjectUpgrader) RunHeadless(ctx context.Context, opts HeadlessOptions)
 	if opts.DryRun {
 		_, _ = fmt.Fprintln(out)
 		_, _ = fmt.Fprintln(out, tui.SectionHeadingStyle.Render("Planned changes (dry run — nothing modified)"))
+		composerChanges := u.PreviewComposerChanges(target.Version.String(), resolve.VersionMap())
 		for _, change := range u.PlannedChanges() {
 			_, _ = fmt.Fprintln(out, "  • "+change)
+			if change == "update composer.json" {
+				for _, cc := range composerChanges {
+					_, _ = fmt.Fprintln(out, "      "+tui.DimText.Render(cc))
+				}
+			}
 		}
 		if path, err := u.WriteReport(report); err == nil {
 			_, _ = fmt.Fprintln(out, tui.DimText.Render("Report: "+path))
@@ -293,6 +299,11 @@ func (u *ProjectUpgrader) headlessReportData(ctx context.Context, readiness Read
 		composerReport = resolve.Report
 	}
 
+	var composerChanges []string
+	if resolve.OK {
+		composerChanges = u.PreviewComposerChanges(target.Version.String(), resolve.VersionMap())
+	}
+
 	return ReportData{
 		ProjectName:     filepath.Base(u.projectRoot),
 		Current:         catalog.Current.String(),
@@ -301,6 +312,7 @@ func (u *ProjectUpgrader) headlessReportData(ctx context.Context, readiness Read
 		Checks:          readiness.Checks,
 		Extensions:      results,
 		PlannedChanges:  u.PlannedChanges(),
+		ComposerChanges: composerChanges,
 		PHPRequirement:  u.TargetPHPRequirement(ctx, target.Version),
 		PHPInstalled:    u.InstalledPHPVersion(ctx),
 		ComposerReport:  composerReport,

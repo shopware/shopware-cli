@@ -78,6 +78,17 @@ func (s prepareState) blockers() int {
 	return n
 }
 
+// downgrades counts extensions Composer would downgrade to satisfy the target.
+func (s prepareState) downgrades() int {
+	n := 0
+	for _, r := range s.results {
+		if r.Status == backend.ExtDowngrade {
+			n++
+		}
+	}
+	return n
+}
+
 // flagged counts extensions that need the user's attention — blocking,
 // deprecated, or manual-review findings. While any exist the queue stays
 // visible so they are not hidden behind other failure output.
@@ -302,7 +313,8 @@ func (m *Model) updatePrepareKeys(msg tea.KeyPressMsg) (app.Content, tea.Cmd) {
 		}
 	case "enter":
 		if m.prepare.cursor < len(m.prepare.results) {
-			detail := newExtensionDetail(m.prepare.results[m.prepare.cursor], m.targetLabel())
+			resolved := m.prepare.resolve != nil && m.prepare.resolve.OK
+			detail := newExtensionDetail(m.prepare.results[m.prepare.cursor], m.targetLabel(), resolved)
 			return m, m.host.PushOverlay(&detail)
 		}
 		// Enter on the focused Continue button.
@@ -355,9 +367,13 @@ func (m *Model) viewPrepare() (title, status, body string) {
 	switch {
 	case m.prepare.loading():
 		status = m.statusStrip(tui.VariantInfo, "RUNNING", "Running preparation checks…")
+	case !m.prepare.ready() && m.prepare.resolve != nil && m.prepare.resolve.OK && m.prepare.downgrades() > 0:
+		status = m.statusStrip(tui.VariantError, "BLOCKED",
+			fmt.Sprintf("Upgrade blocked — Composer would downgrade %d extension(s).", m.prepare.downgrades())) +
+			"\n" + m.statusStrip(tui.VariantInfo, "TODO", "Review the downgraded extensions, wait for compatible releases, then recheck."+m.reportHint())
 	case !m.prepare.ready() && m.prepare.resolve != nil && m.prepare.resolve.OK:
 		status = m.statusStrip(tui.VariantError, "BLOCKED",
-			fmt.Sprintf("Upgrade blocked — %d extension(s) would be downgraded or removed.", m.prepare.blockers())) +
+			fmt.Sprintf("Upgrade blocked — %d extension(s) would be removed or incompatible.", m.prepare.blockers())) +
 			"\n" + m.statusStrip(tui.VariantInfo, "TODO", "Fix manually if needed, then recheck."+m.reportHint())
 	case !m.prepare.ready() && m.prepare.flagged() > 0:
 		status = m.statusStrip(tui.VariantError, "BLOCKED",
@@ -553,6 +569,8 @@ func (m *Model) renderSystemChecks() string {
 	switch {
 	case !m.prepare.compatDone:
 		row("Extension compatibility", backend.StatePending, "checking…")
+	case m.prepare.downgrades() > 0:
+		row("Extension compatibility", backend.StateFail, fmt.Sprintf("%d downgrade(s)", m.prepare.downgrades()))
 	case m.prepare.blockers() > 0:
 		row("Extension compatibility", backend.StateFail, fmt.Sprintf("%d blockers", m.prepare.blockers()))
 	default:

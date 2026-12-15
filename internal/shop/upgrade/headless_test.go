@@ -419,14 +419,60 @@ func TestRunHeadlessBlocksExtensionDowngrade(t *testing.T) {
 	stripped := ansi.Strip(out.String())
 	assert.Contains(t, stripped, "RedMagnalisterSW6")
 	assert.Contains(t, stripped, "3.3.100")
+	assert.Contains(t, stripped, "downgrade")
 	assert.Contains(t, stripped, "TcinnAdvancedCheckoutPlugin")
 	assert.Contains(t, stripped, "2.6.0")
 	assert.Contains(t, stripped, "needs update")
 	assert.NotContains(t, stripped, "Composer can resolve this upgrade.")
 
+	reportBytes, readErr := os.ReadFile(u.ReportPath())
+	require.NoError(t, readErr)
+	report := string(reportBytes)
+	assert.Contains(t, report, "## Extensions: Downgrade (blocked) (1)")
+	assert.Contains(t, report, "| RedMagnalisterSW6 | store.shopware.com/redmagnalistersw6 | 3.3.139 | 3.3.100 | downgrade |")
+	assert.Contains(t, report, "## Extensions: Needs update (1)")
+	assert.Contains(t, report, "| TcinnAdvancedCheckoutPlugin | store.shopware.com/tcinnadvancedcheckoutplugin | 2.5.1 | 2.6.0 | needs update |")
+	assert.Contains(t, report, "| store.shopware.com/redmagnalistersw6 | 3.3.139 | 3.3.100 | downgrade |")
+
 	require.Len(t, *events, 1)
 	assert.Equal(t, tracking.ResultFailure, (*events)[0][tracking.TagResult])
 	assert.Equal(t, failedStepComposerResolve, (*events)[0][tracking.TagFailedStep])
+}
+
+func TestRunHeadlessDryRunDisclosesComposerChanges(t *testing.T) {
+	t.Setenv("DO_NOT_TRACK", "1")
+	dir := setupComposerProject(t)
+
+	resolvedLock := testhelper.ComposerLock(
+		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.11.0"},
+		testhelper.LockPackage{Name: "swag/demo", Version: "2.1.3", Type: "shopware-platform-plugin"},
+	)
+	resolvedLockPath := filepath.Join(dir, lockNameFor(upgradeManifestName))
+
+	u := headlessUpgrader(t, dir, "true")
+	u.executor.(*fakeExecutor).composer = func(ctx context.Context, args ...string) *executor.Process {
+		if slices.Contains(args, "--no-install") {
+			require.NoError(t, os.WriteFile(resolvedLockPath, []byte(resolvedLock), 0o644))
+		}
+		return shellProcess(ctx, "true")
+	}
+
+	var out bytes.Buffer
+	err := u.RunHeadless(t.Context(), HeadlessOptions{Target: "6.7.11.0", DryRun: true, NoAudit: true, Out: &out})
+	require.NoError(t, err)
+
+	stripped := ansi.Strip(out.String())
+	assert.Contains(t, stripped, "shopware/core: 6.6.10.3 -> 6.7.11.0")
+	assert.Contains(t, stripped, "swag/demo: ^2.0 -> 2.1.3")
+	assert.Contains(t, stripped, "COMPOSER_NO_SECURITY_BLOCKING=1")
+	assert.Contains(t, stripped, "needs update")
+
+	reportBytes, err := os.ReadFile(u.ReportPath())
+	require.NoError(t, err)
+	report := string(reportBytes)
+	assert.Contains(t, report, "- `update composer.json`\n  - `shopware/core: 6.6.10.3 -> 6.7.11.0`\n  - `swag/demo: ^2.0 -> 2.1.3`")
+	assert.Contains(t, report, "COMPOSER_NO_SECURITY_BLOCKING=1", "execution conditions must remain in the saved report")
+	assert.Contains(t, report, "`composer update --with-all-dependencies`")
 }
 
 func TestBlockingCheckIDs(t *testing.T) {

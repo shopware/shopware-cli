@@ -157,19 +157,19 @@ func TestApplyResolvedVersionsReconcilesDowngradeUpgradeAndRemovals(t *testing.T
 
 	ApplyResolvedVersions(results, resolve)
 
-	// Severity order: Blocked (RedMagnalisterSW6, RemovedPreviouslyOK), Deprecated, NeedsUpdate, OK.
+	// Severity order: Blocked (removed), Downgrade, Deprecated, NeedsUpdate, OK.
 	require.Len(t, results, 5)
 
-	assert.Equal(t, "RedMagnalisterSW6", results[0].Extension.Name)
+	assert.Equal(t, "RemovedPreviouslyOK", results[0].Extension.Name)
 	assert.Equal(t, ExtBlocked, results[0].Status)
-	assert.True(t, results[0].Status.BlocksUpgrade())
-	assert.Equal(t, "3.3.100", results[0].Available)
-	assert.Contains(t, results[0].Detail, "downgrading from 3.3.139 to 3.3.100")
+	assert.Empty(t, results[0].Available)
+	assert.Contains(t, results[0].Detail, "removes this package")
 
-	assert.Equal(t, "RemovedPreviouslyOK", results[1].Extension.Name)
-	assert.Equal(t, ExtBlocked, results[1].Status)
-	assert.Empty(t, results[1].Available)
-	assert.Contains(t, results[1].Detail, "removes this package")
+	assert.Equal(t, "RedMagnalisterSW6", results[1].Extension.Name)
+	assert.Equal(t, ExtDowngrade, results[1].Status)
+	assert.True(t, results[1].Status.BlocksUpgrade())
+	assert.Equal(t, "3.3.100", results[1].Available)
+	assert.Contains(t, results[1].Detail, "downgrading from 3.3.139 to 3.3.100")
 
 	assert.Equal(t, "DeprecatedUpgraded", results[2].Extension.Name)
 	assert.Equal(t, ExtDeprecated, results[2].Status, "deprecation warning must survive an upgrade")
