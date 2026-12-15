@@ -114,6 +114,88 @@ func TestGetContentHash_AssetConfigChangeInvalidatesHash(t *testing.T) {
 	assert.NotEqual(t, hash1, hash4, "NpmStrict change should invalidate cache")
 }
 
+func TestGetContentHash_NonScriptFilesInvalidateHash(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	componentDir := filepath.Join(tmpDir, "Resources", "app", "administration", "src", "component")
+	require.NoError(t, os.MkdirAll(componentDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "Resources", "app", "administration", "src", "main.js"), []byte("import './component';"), 0o644))
+
+	entryFile := "Resources/app/administration/src/main.js"
+	entry := &ExtensionAssetConfigEntry{
+		BasePath: tmpDir + "/",
+		Administration: ExtensionAssetConfigAdmin{
+			Path:          "Resources/app/administration/src",
+			EntryFilePath: &entryFile,
+		},
+	}
+
+	for _, name := range []string{"component.html.twig", "icon.svg"} {
+		file := filepath.Join(componentDir, name)
+		require.NoError(t, os.WriteFile(file, []byte("v1"), 0o644))
+
+		entry.sumOfFiles = ""
+		hash1, err := entry.GetContentHash()
+		require.NoError(t, err)
+
+		require.NoError(t, os.WriteFile(file, []byte("v2"), 0o644))
+
+		entry.sumOfFiles = ""
+		hash2, err := entry.GetContentHash()
+		require.NoError(t, err)
+		assert.NotEqual(t, hash1, hash2, "changing %s should invalidate cache", name)
+	}
+}
+
+func TestGetContentHash_FollowsSymlinks(t *testing.T) {
+	cases := map[string]struct{ link, target, sourcePath string }{
+		"directory inside source path": {link: "src/lib", target: "../shared", sourcePath: "src"},
+		"source path itself":           {link: "linked", target: "shared", sourcePath: "linked"},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			base := t.TempDir()
+			require.NoError(t, os.MkdirAll(filepath.Join(base, "src"), 0o755))
+			require.NoError(t, os.MkdirAll(filepath.Join(base, "shared"), 0o755))
+			sharedFile := filepath.Join(base, "shared", "util.js")
+			require.NoError(t, os.WriteFile(sharedFile, []byte("v1"), 0o644))
+			require.NoError(t, os.Symlink(tc.target, filepath.Join(base, tc.link)))
+
+			entry := &ExtensionAssetConfigEntry{
+				BasePath: base + "/",
+				AdditionalCaches: []ConfigBuildZipAssetsAdditionalCache{
+					{Path: "Resources/public/custom", SourcePaths: []string{tc.sourcePath}},
+				},
+			}
+
+			hash1, err := entry.GetContentHash()
+			require.NoError(t, err)
+
+			entry.sumOfFiles = ""
+			require.NoError(t, os.WriteFile(sharedFile, []byte("v2"), 0o644))
+
+			hash2, err := entry.GetContentHash()
+			require.NoError(t, err)
+			assert.NotEqual(t, hash1, hash2, "changing a file behind a symlink should invalidate cache")
+		})
+	}
+}
+
+func TestCollectFiles_SkipsBrokenAndLoopingSymlinks(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "src")
+	require.NoError(t, os.MkdirAll(filepath.Join(src, "nested"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(src, "main.js"), nil, 0o644))
+	require.NoError(t, os.Symlink("..", filepath.Join(src, "nested", "up")))
+	require.NoError(t, os.Symlink("missing", filepath.Join(src, "dangling")))
+	require.NoError(t, os.Symlink("main.js/missing", filepath.Join(src, "through-file")))
+	require.NoError(t, os.Symlink("self", filepath.Join(src, "self")))
+
+	var files []string
+	require.NoError(t, collectFiles(src, &files, nil))
+	assert.ElementsMatch(t, []string{filepath.Join(src, "main.js")}, files)
+}
+
 func TestGetContentHash_AdditionalCaches_ConfigChangeInvalidatesHash(t *testing.T) {
 	tmpDir := t.TempDir()
 

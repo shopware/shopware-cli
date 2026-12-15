@@ -232,7 +232,7 @@ func TestNextDeploymentRolloutCommandPreservesContextAndQuotesArguments(t *testi
 
 	// Execute only a recording stub, never a real deployment command.
 	bin := t.TempDir()
-	testhelper.WriteFile(t, filepath.Join(bin, "shopware-cli"), "#!/bin/sh\npwd -P\nprintf '%s\\n' \"$@\"\n")
+	testhelper.WriteFile(t, filepath.Join(bin, "shopware-cli"), testhelper.ShellScript(t, "pwd -P\nprintf '%s\\n' \"$@\"\n"))
 	require.NoError(t, os.Chmod(filepath.Join(bin, "shopware-cli"), 0o755))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	output, err := exec.CommandContext(t.Context(), "sh", "-c", command).Output()

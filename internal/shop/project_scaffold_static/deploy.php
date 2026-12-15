@@ -66,7 +66,7 @@ set('writable_dirs', [
 ]);
 
 task('sw:deployment:helper', static function() {
-   run('cd {{release_path}} && vendor/bin/shopware-deployment-helper run');
+   run('cd {{release_path}} && {{bin/php}} vendor/bin/shopware-deployment-helper run');
 });
 
 task('sw:touch_install_lock', static function () {
@@ -74,7 +74,7 @@ task('sw:touch_install_lock', static function () {
 });
 
 task('sw:health_checks', static function () {
-    run('cd {{release_path}} && bin/console system:check --context=pre_rollout');
+    run('cd {{release_path}} && {{bin/php}} bin/console system:check --context=pre_rollout');
 });
 
 desc('Deploys your project');
