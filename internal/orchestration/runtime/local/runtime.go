@@ -65,8 +65,14 @@ func (*Runtime) Start(ctx context.Context, command runtime.Command, options runt
 		return nil, fmt.Errorf("cannot start local command: %w", err)
 	}
 
+	// The context is not passed to exec. The runtime watches it itself and
+	// kills the whole process group on cancellation. It keeps watching until
+	// the output is forwarded, because a child process can hold the output
+	// open after the command has exited. exec would kill only the command
+	// and ignore the context after its exit.
+	//
 	// Bare names are looked up in the CLI's PATH, not in Env.
-	cmd := exec.Command(command.Name, command.Args...) //nolint:noctx // process cancels the whole group itself.
+	cmd := exec.Command(command.Name, command.Args...) //nolint:noctx
 	cmd.Dir = command.Dir
 	cmd.Stdin = options.Stdin
 	// Dir also sets PWD, unless Env sets it.
