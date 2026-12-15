@@ -9,12 +9,14 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
 func stubDocker(t *testing.T, script string) {
 	t.Helper()
 	dir := t.TempDir()
-	assert.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte("#!/bin/sh\n"+script+"\n"), 0o755))
+	assert.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(testhelper.ShellScript(t, script+"\n")), 0o755))
 	t.Setenv("PATH", dir)
 }
 
@@ -22,6 +24,9 @@ func TestCheckProjectDependencies(t *testing.T) {
 	if runtime.GOOS == "windows" || IsInsideContainer() {
 		t.Skip("needs a shell script as docker stub outside a container")
 	}
+
+	// Resolve sleep before stubDocker replaces PATH with only the fake docker.
+	sleepBin := testhelper.CommandPath(t, "sleep")
 
 	t.Run("docker not installed", func(t *testing.T) {
 		t.Setenv("PATH", t.TempDir())
@@ -44,10 +49,9 @@ func TestCheckProjectDependencies(t *testing.T) {
 	})
 
 	t.Run("slow daemon response is running", func(t *testing.T) {
-		// The stub's PATH contains only the fake docker, so sleep must be absolute.
 		stubDocker(t, `
 if [ "$1" = version ]; then
-  /bin/sleep 1
+  `+sleepBin+` 1
   exit 0
 fi
 exit 0
@@ -63,7 +67,7 @@ exit 0
 
 		stubDocker(t, `
 if [ "$1" = version ]; then
-  exec /bin/sleep 30
+  exec `+sleepBin+` 30
 fi
 exit 0
 `)
