@@ -58,10 +58,6 @@ type WrappedCommand struct {
 // pinned. Without a terminal it takes the first of them, which is Docker. A
 // CLI that printed its failure in the container returns a silent error.
 func RunInContainer(ctx context.Context, command WrappedCommand) (bool, error) {
-	return runInContainer(ctx, command, NewContainerRuntime)
-}
-
-func runInContainer(ctx context.Context, command WrappedCommand, newRuntime func(string, runtime.ContainerOptions) runtime.Runtime) (bool, error) {
 	if err := ValidateRuntime(command.Runtime); err != nil {
 		return true, err
 	}
@@ -75,7 +71,7 @@ func runInContainer(ctx context.Context, command WrappedCommand, newRuntime func
 		return false, nil
 	}
 
-	return true, startWrapped(ctx, command, selected, settings.PHPVersion, newRuntime)
+	return true, startWrapped(ctx, command, selected, settings.PHPVersion)
 }
 
 // selectWrapped returns the runtime of command and the settings of its
@@ -141,20 +137,18 @@ func selectWrapped(ctx context.Context, command WrappedCommand) (string, Project
 
 // startWrapped runs command in a container of the CLI image for phpVersion
 // on engine and returns the result of the CLI in it.
-func startWrapped(ctx context.Context, command WrappedCommand, engine, phpVersion string, newRuntime func(string, runtime.ContainerOptions) runtime.Runtime) error {
+func startWrapped(ctx context.Context, command WrappedCommand, engine, phpVersion string) error {
 	directory, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("cannot find working directory: %w", err)
 	}
 
-	options, err := WorkspaceContainerOptions(ctx, phpVersion, command.Source, directory)
+	options, err := wrappedContainerOptions(ctx, phpVersion, command.Source, directory, engine)
 	if err != nil {
 		return err
 	}
 
-	options.Env[tracking.RuntimeEnv] = engine
-
-	runner := executor.New(newRuntime(engine, options))
+	runner := executor.New(NewContainerRuntime(engine, options))
 	streams := executor.Options{Stdout: os.Stdout, Stderr: os.Stderr}
 
 	exitCode, err := RunWrappedCLI(ctx, runner, directory, command.Args, streams)
@@ -163,6 +157,19 @@ func startWrapped(ctx context.Context, command WrappedCommand, engine, phpVersio
 	}
 
 	return wrappedResult(exitCode)
+}
+
+// wrappedContainerOptions describes the container of a wrapped CLI on engine.
+// The CLI in it learns the engine for its telemetry.
+func wrappedContainerOptions(ctx context.Context, phpVersion, source, directory, engine string) (runtime.ContainerOptions, error) {
+	options, err := WorkspaceContainerOptions(ctx, phpVersion, source, directory)
+	if err != nil {
+		return runtime.ContainerOptions{}, err
+	}
+
+	options.Env[tracking.RuntimeEnv] = engine
+
+	return options, nil
 }
 
 // canAsk reports whether the user can answer a question. The question is

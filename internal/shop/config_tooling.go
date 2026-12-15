@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/shopware/shopware-cli/internal/orchestration"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -23,33 +24,20 @@ func (c *Config) ToolPHPVersion() string {
 	return ""
 }
 
-// ContainerSettings are the settings of a project that decide whether and
-// how a command runs in a container.
-type ContainerSettings struct {
-	// EnvironmentType is the type of the selected environment. It is empty
-	// when the environment does not exist.
-	EnvironmentType string
-	// PinnedRuntime is the container engine the project pins. Empty leaves
-	// the choice to the machine.
-	PinnedRuntime string
-	// PHPVersion is the PHP version of the project's tools. Empty means none
-	// is configured.
-	PHPVersion string
-}
-
 // ReadContainerSettings reads the container settings of the project for the
 // environment. It logs nothing, because the command that runs afterwards
 // reads the config again. With an unreadable config the settings are empty.
-// With an unsupported PHP version only that version is missing.
-func ReadContainerSettings(ctx context.Context, projectPath, configPath, environment string) (ContainerSettings, error) {
+// With an unsupported PHP version only that version is missing. An
+// environment that does not exist leaves the environment type empty.
+func ReadContainerSettings(ctx context.Context, projectPath, configPath, environment string) (orchestration.ProjectSettings, error) {
 	quiet := logging.DisableLogger(ctx)
 
 	cfg, err := ReadConfig(quiet, SearchConfigPath(quiet, projectPath, configPath), true)
 	if err != nil {
-		return ContainerSettings{}, err
+		return orchestration.ProjectSettings{}, err
 	}
 
-	var settings ContainerSettings
+	var settings orchestration.ProjectSettings
 
 	if cfg.Container != nil {
 		settings.PinnedRuntime = cfg.Container.Runtime

@@ -7,6 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/orchestration"
 )
 
 func TestToolPHPVersion(t *testing.T) {
@@ -36,15 +38,15 @@ func TestReadContainerSettings(t *testing.T) {
 
 	for name, tc := range map[string]struct {
 		config, environment string
-		expected            ContainerSettings
+		expected            orchestration.ProjectSettings
 	}{
-		"no config":             {expected: ContainerSettings{EnvironmentType: "local"}},
-		"docker environment":    {config: dockerEnvironment, expected: ContainerSettings{EnvironmentType: "docker"}},
-		"another environment":   {config: dockerEnvironment + "  staging:\n    type: local\n", environment: "staging", expected: ContainerSettings{EnvironmentType: "local"}},
+		"no config":             {expected: orchestration.ProjectSettings{EnvironmentType: "local"}},
+		"docker environment":    {config: dockerEnvironment, expected: orchestration.ProjectSettings{EnvironmentType: "docker"}},
+		"another environment":   {config: dockerEnvironment + "  staging:\n    type: local\n", environment: "staging", expected: orchestration.ProjectSettings{EnvironmentType: "local"}},
 		"unknown environment":   {config: dockerEnvironment, environment: "nope"},
-		"pinned engine":         {config: "container:\n  runtime: podman\n" + dockerEnvironment, expected: ContainerSettings{EnvironmentType: "docker", PinnedRuntime: "podman"}},
-		"PHP version":           {config: "php_version: '8.4'\n" + dockerEnvironment, expected: ContainerSettings{EnvironmentType: "docker", PHPVersion: "8.4"}},
-		"PHP version of Docker": {config: "docker:\n  php:\n    version: '8.3'\n", expected: ContainerSettings{EnvironmentType: "local", PHPVersion: "8.3"}},
+		"pinned engine":         {config: "container:\n  runtime: podman\n" + dockerEnvironment, expected: orchestration.ProjectSettings{EnvironmentType: "docker", PinnedRuntime: "podman"}},
+		"PHP version":           {config: "php_version: '8.4'\n" + dockerEnvironment, expected: orchestration.ProjectSettings{EnvironmentType: "docker", PHPVersion: "8.4"}},
+		"PHP version of Docker": {config: "docker:\n  php:\n    version: '8.3'\n", expected: orchestration.ProjectSettings{EnvironmentType: "local", PHPVersion: "8.3"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			settings, err := ReadContainerSettings(t.Context(), projectWithConfig(t, tc.config), "", tc.environment)
@@ -69,7 +71,7 @@ func TestReadContainerSettingsReportsWhatItCannotUse(t *testing.T) {
 		settings, err := ReadContainerSettings(t.Context(), projectWithConfig(t, config), "", "")
 
 		require.Error(t, err)
-		assert.Equal(t, ContainerSettings{EnvironmentType: "docker"}, settings)
+		assert.Equal(t, orchestration.ProjectSettings{EnvironmentType: "docker"}, settings)
 	})
 }
 

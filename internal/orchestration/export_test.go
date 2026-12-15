@@ -1,8 +1,10 @@
 package orchestration
 
-// WrappedResult exposes the exit code mapping of a wrapped CLI to tests.
-var WrappedResult = wrappedResult
-
-// RunInContainerOn exposes RunInContainer with the runtime constructor to
-// tests, which pass a fake runtime.
-var RunInContainerOn = runInContainer
+// The wrapped run starts a real container engine, so tests reach its steps
+// one by one.
+var (
+	SelectWrapped           = selectWrapped
+	WrappedContainerOptions = wrappedContainerOptions
+	WithImageHint           = withImageHint
+	WrappedResult           = wrappedResult
+)
