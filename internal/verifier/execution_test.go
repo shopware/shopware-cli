@@ -60,7 +60,7 @@ func TestToolExecutionRunDeliversDiagnosticsWithoutReportingFailure(t *testing.T
 		delivered = true
 		assert.Equal(t, "output", subprocess.Stdout)
 	}
-	subprocess := execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/bin/sh", "-c", "printf output; exit 1"))
+	subprocess := execution.Run(t.Context(), OperationCheck, execution.Runner().Command("sh", "-c", "printf output; exit 1"))
 	assert.True(t, delivered)
 	require.Error(t, subprocess.Err)
 	cause := errors.New("cannot parse output")
@@ -76,13 +76,13 @@ func TestToolExecutionRunDeliversDiagnosticsWithoutReportingFailure(t *testing.T
 func TestToolExecutionRunReportsCommandForDiagnostics(t *testing.T) {
 	dir := t.TempDir()
 	execution := NewToolExecution(newTestExecutor(), nil)
-	cmd := execution.Runner().Command("/bin/sh", "-c", "printf out; printf err >&2; exit 3").
+	cmd := execution.Runner().Command("sh", "-c", "printf out; printf err >&2; exit 3").
 		WithDir(dir)
 
 	subprocess := execution.Run(t.Context(), OperationCheck, cmd)
 
 	failure := subprocess.ToolError(subprocess.Err)
-	assert.Equal(t, []string{"/bin/sh", "-c", "printf out; printf err >&2; exit 3"}, failure.Command)
+	assert.Equal(t, []string{"sh", "-c", "printf out; printf err >&2; exit 3"}, failure.Command)
 	assert.Equal(t, dir, failure.Dir)
 	assert.Equal(t, "out", failure.Stdout)
 	assert.Equal(t, "err", failure.Stderr)
@@ -105,7 +105,7 @@ func TestToolExecutionRunTelemetry(t *testing.T) {
 			execution.onSubprocess = func(result SubprocessResult) {
 				tags = subprocessTelemetryTags("test", result)
 			}
-			result := execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/bin/sh", "-c", tt.script))
+			result := execution.Run(t.Context(), OperationCheck, execution.Runner().Command("sh", "-c", tt.script))
 			assert.Equal(t, "check", result.Operation)
 			require.True(t, result.Started)
 			assert.Equal(t, tt.code, result.ExitCode)
@@ -203,7 +203,7 @@ func TestToolExecutionRunTelemetryWithoutChildCPUTime(t *testing.T) {
 	execution.onSubprocess = func(result SubprocessResult) {
 		tags = subprocessTelemetryTags("test", result)
 	}
-	execution.Run(t.Context(), OperationCheck, execution.Runner().Command("/bin/sh", "-c", "exit 0"))
+	execution.Run(t.Context(), OperationCheck, execution.Runner().Command("sh", "-c", "exit 0"))
 
 	assert.Equal(t, "true", tags[tracking.TagStarted])
 	assert.NotContains(t, tags, tracking.TagCPUMS)

@@ -55,7 +55,7 @@ func TestDeploymentPackageArchiveCommand(t *testing.T) {
 	t.Setenv("PROJECT_ROOT", "")
 	t.Setenv("PHP_BINARY", "")
 	phpDir := t.TempDir()
-	testhelper.WriteFile(t, filepath.Join(phpDir, "php"), "#!/bin/sh\n[ \"$1\" = bin/ci ] || exit 1\n[ \"$COMPOSER_MIRROR_PATH_REPOS\" = 1 ] || exit 1\nprintf '%s' \"$PROJECT_ROOT\" > php-root.txt\n")
+	testhelper.WriteFile(t, filepath.Join(phpDir, "php"), testhelper.ShellScript(t, "[ \"$1\" = bin/ci ] || exit 1\n[ \"$COMPOSER_MIRROR_PATH_REPOS\" = 1 ] || exit 1\nprintf '%s' \"$PROJECT_ROOT\" > php-root.txt\n"))
 	require.NoError(t, os.Chmod(filepath.Join(phpDir, "php"), 0o755))
 	t.Setenv("PATH", phpDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
