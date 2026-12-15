@@ -549,6 +549,7 @@ func TestPreparePanelShowsResolvedVersions(t *testing.T) {
 
 	content := w.view(t)
 	assert.Contains(t, content, "2.0.0 -> 2.1.3", "queue shows the version composer resolved to")
+	assert.Contains(t, content, "needs update", "resolved upgrade must not stay labeled ok")
 }
 
 func TestPreparePanelBlockerDisprovenByResolve(t *testing.T) {

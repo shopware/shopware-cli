@@ -322,6 +322,52 @@ func TestClassifyPathInstalledPluginUsesLocalConstraint(t *testing.T) {
 	assert.Contains(t, blocked.Detail, "~6.6.0")
 }
 
+func TestClassifyExtensionIgnoresOlderCompatibleReleases(t *testing.T) {
+	dir := setupProject(t)
+	current := version.Must(version.NewVersion("6.7.16.0"))
+	target := version.Must(version.NewVersion("6.7.17.0"))
+
+	// Installed 3.3.139 explicitly blocks 6.7.17.0, while older 3.3.100 had
+	// a looser 6.7.* constraint. An older release must never be reported as
+	// an available upgrade.
+	u := compatUpgrader(t, dir, fakeProvider{
+		"store.shopware.com/redmagnalistersw6": {Name: "store.shopware.com/redmagnalistersw6", Versions: []repository.Version{
+			release("store.shopware.com/redmagnalistersw6", "3.3.139", ">=6.7.0.0 <6.7.17.0"),
+			release("store.shopware.com/redmagnalistersw6", "3.3.100", "6.7.*"),
+		}},
+	}, nil, nil)
+
+	results := u.CheckExtensions(t.Context(), current, target, []InstalledExtension{
+		{Name: "RedMagnalisterSW6", Package: "store.shopware.com/redmagnalistersw6", Version: "3.3.139", ComposerManaged: true},
+	})
+	require.Len(t, results, 1)
+	assert.Equal(t, ExtBlocked, results[0].Status, "only older release matches — must not classify as needs update")
+	assert.Empty(t, results[0].Available)
+	assert.Contains(t, results[0].Detail, "3.3.100")
+	assert.Contains(t, results[0].Detail, "downgrade")
+}
+
+func TestClassifyExtensionPicksLowestUpgradeNotOlderCompatibleRelease(t *testing.T) {
+	dir := setupProject(t)
+	current, target := compatVersions(t)
+
+	u := compatUpgrader(t, dir, fakeProvider{
+		"swag/ext": {Name: "swag/ext", Versions: []repository.Version{
+			release("swag/ext", "2.2.0", "~6.7.0"),
+			release("swag/ext", "2.1.0", "~6.7.0"),
+			release("swag/ext", "2.0.0", "~6.6.0"),
+			release("swag/ext", "1.0.0", "6.7.*"),
+		}},
+	}, nil, nil)
+
+	results := u.CheckExtensions(t.Context(), current, target, []InstalledExtension{
+		{Name: "SwagExt", Package: "swag/ext", Version: "2.0.0", ComposerManaged: true},
+	})
+	require.Len(t, results, 1)
+	assert.Equal(t, ExtNeedsUpdate, results[0].Status)
+	assert.Equal(t, "2.1.0", results[0].Available, "must pick the lowest release greater than installed, not an older release")
+}
+
 func TestClassifyUnpublishedPackageFallsBackToLocalComposerJSON(t *testing.T) {
 	dir := setupProject(t)
 	pluginDir := filepath.Join(dir, "custom", "static-plugins", "MyCustomPlugin")
