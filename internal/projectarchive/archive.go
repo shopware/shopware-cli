@@ -231,3 +231,16 @@ func walkArchive(path string, fn func(name string, r io.Reader) error) error {
 		}
 	}
 }
+
+// SameShopwareMinor reports whether two Shopware versions share their major
+// and minor version, e.g. 6.7.1 for 6.7.1.0 and 6.7.1.2. Database migrations
+// differ between minor versions.
+func SameShopwareMinor(a, b string) bool {
+	return shopwareMinor(a) == shopwareMinor(b)
+}
+
+func shopwareMinor(version string) string {
+	parts := strings.SplitN(version, ".", 4)
+
+	return strings.Join(parts[:min(len(parts), 3)], ".")
+}
