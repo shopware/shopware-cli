@@ -49,14 +49,14 @@ points.
 - **`internal/orchestration/`** - Command execution with `runtime` contracts,
   `runtime/local` for host processes, `runtime/docker` for disposable
   containers, `runtime/podman` as the Docker runtime on the Podman client, and
-  `executor` for commands with PHP and Node.js builders.
-  Commands get their executor from `orchestration.NewExecutor()` (see
+  `executor` for commands with PHP and Node.js builders. Commands get their
+  executor from `orchestration.NewExecutor()` (see
   `docs/adr/2026-11-10-execution-runtime-model.md`). A command that runs in
   containers describes them with `runtime.ContainerOptions`, usually from
   `orchestration.DefaultContainerOptions`, and uses
-  `executor.New(orchestration.NewContainerRuntime(engine, options))`. Outside
-  of tests, only `orchestration` imports the runtime implementations, and
-  the runtime implementations never import the `executor`. Tests of code that runs
+  `executor.New(orchestration.NewContainerRuntime(engine, options))`. Outside of
+  tests, only `orchestration` imports the runtime implementations, and the
+  runtime implementations never import the `executor`. Tests of code that runs
   commands use the fake runtime in `runtime/runtimetest` and pass it explicitly
   through `executor.New`. Only tests of process behaviour start real processes
 - **`internal/docker/`** - Generates the Docker Compose setup for local project
