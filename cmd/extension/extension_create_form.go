@@ -75,6 +75,12 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 	var fields []huh.Field
 
 	fields = append(fields,
+		huh.NewInput().
+			Title("Extension Name").
+			Description("Provide a name in PascalCase, e.g. MyExtension.").
+			Placeholder("MyExtension").
+			Value(&opts.Name).
+			Validate(extension.ValidateName),
 		huh.NewSelect[extension.ExtensionType]().
 			Title("Extension Type").
 			Description("Choose the type of extension you want to create.").
@@ -83,18 +89,25 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 				huh.NewOption("Theme", extension.Theme),
 			).
 			Value(&opts.Type),
+		huh.NewSelect[bool]().
+			Title("Community Store").
+			Description("If you plan to publish this extension in the Community Store, select 'Yes'.").
+			Options(
+				huh.NewOption("Yes", true),
+				huh.NewOption("No", false),
+			).
+			Value(&opts.Store),
 		huh.NewInput().
 			Title("Vendor Prefix (Namespace)").
-			Description("Provide a vendor prefix in PascalCase. This will be used as a namespace and as prefix.").
+			Description("Optional, but required for the Community Store. Use PascalCase.").
 			Placeholder("MyVendor").
 			Value(&opts.Vendor).
-			Validate(extension.ValidateVendor),
-		huh.NewInput().
-			Title("Extension Name").
-			Description("Provide a name in PascalCase, e.g. MyExtension.").
-			Placeholder("MyExtension").
-			Value(&opts.Name).
-			Validate(extension.ValidateName),
+			Validate(func(v string) error {
+				if v == "" && !opts.Store {
+					return nil
+				}
+				return extension.ValidateVendor(v)
+			}),
 	)
 
 	multiSelect := huh.NewMultiSelect[string]().
@@ -115,14 +128,16 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 
 		for _, generator := range scaffolding.Generators() {
 			if generator.Title == focusedOption {
-				text = generator.Title + "\n" + generator.Description
+				descStyle := extensionFormTheme.Theme(tui.HasDarkBackground()).Focused.Description
+				text = generator.Title + "\n" + descStyle.Render(generator.Description)
 				break
 			}
 		}
 
 		return lipgloss.NewStyle().
-			Width(100).
+			Width(75).
 			Border(lipgloss.NormalBorder()).
+			BorderForeground(tui.BorderColor).
 			Padding(0, 1).
 			Render(text)
 	}, &focusedOption))
@@ -132,7 +147,7 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 	}
 
 	group := huh.NewGroup(fields...).
-		Title("CREATING A SHOPWARE EXTENSION\n------------------------------").
+		Title("\nCREATING A SHOPWARE EXTENSION\n------------------------------\n").
 		WithTheme(extensionFormTheme)
 
 	return huh.NewForm(group).WithTheme(extensionFormTheme).Run()
