@@ -6,6 +6,8 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
+	"unicode"
 )
 
 // EnvironmentSSHHostConfig inherits unset scalar fields from the common SSH
@@ -17,6 +19,8 @@ type EnvironmentSSHHostConfig struct {
 	Cachetool    *EnvironmentSSHCachetoolConfig `yaml:"cachetool,omitempty"`
 	Host         string                         `yaml:"host" jsonschema:"required"`
 	User         string                         `yaml:"user,omitempty"`
+	BecomeUser   string                         `yaml:"become_user,omitempty"`
+	HTTPUser     string                         `yaml:"http_user,omitempty"`
 	Port         int                            `yaml:"port,omitempty"`
 	Directory    string                         `yaml:"directory,omitempty"`
 	IdentityFile string                         `yaml:"identity_file,omitempty"`
@@ -31,6 +35,8 @@ type SSHHost struct {
 }
 
 var sshHostLabel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+
+var sshAccountName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*\$?$`)
 
 // Validate checks a complete SSH configuration, including inherited host settings.
 func (c *EnvironmentSSHConfig) Validate() error {
@@ -118,8 +124,30 @@ func (c *EnvironmentSSHConfig) ResolveHosts() ([]SSHHost, string, error) {
 			target *string
 			value  string
 		}{
-			{&member.User, override.User}, {&member.Directory, override.Directory},
-			{&member.IdentityFile, override.IdentityFile}, {&member.PHPBinary, override.PHPBinary},
+			{
+				&member.User,
+				override.User,
+			},
+			{
+				&member.HTTPUser,
+				override.HTTPUser,
+			},
+			{
+				&member.BecomeUser,
+				override.BecomeUser,
+			},
+			{
+				&member.Directory,
+				override.Directory,
+			},
+			{
+				&member.IdentityFile,
+				override.IdentityFile,
+			},
+			{
+				&member.PHPBinary,
+				override.PHPBinary,
+			},
 		} {
 			if field.value != "" {
 				*field.target = field.value
@@ -157,17 +185,37 @@ func (c *EnvironmentSSHConfig) ResolveHosts() ([]SSHHost, string, error) {
 
 // validateSSHMember requires a host and directory and validates the resolved shared paths.
 func validateSSHMember(c *EnvironmentSSHConfig) error {
+	if c.BecomeUser != "" && !sshAccountName.MatchString(c.BecomeUser) {
+		return errors.New("cannot configure ssh.become_user: expected a Unix user name")
+	}
+	if c.HTTPUser != "" && !sshAccountName.MatchString(c.HTTPUser) {
+		return errors.New("cannot configure ssh.http_user: expected a Unix user name or numeric UID")
+	}
 	if c.Hooks != nil && c.Hooks.TimeoutSeconds < 0 {
 		return errors.New("cannot configure ssh.hooks.timeout_seconds: must be zero or positive")
 	}
 	if c.Host == "" {
 		return errors.New("ssh environment requires ssh.host")
 	}
+	if !validSSHDestinationPart(c.Host) {
+		return errors.New("cannot configure ssh.host: expected a host name or IP address")
+	}
+	if !validSSHDestinationPart(c.User) {
+		return errors.New("cannot configure ssh.user: expected a user name")
+	}
 	if c.Directory == "" {
 		return errors.New("ssh environment requires ssh.directory")
 	}
 	_, _, err := c.SharedPaths()
 	return err
+}
+
+// validSSHDestinationPart rejects values the ssh client would read as an
+// option or split into several arguments.
+func validSSHDestinationPart(value string) bool {
+	return !strings.HasPrefix(value, "-") && !strings.ContainsFunc(value, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r)
+	})
 }
 
 // cloneSSHMember copies a resolved host without retaining group settings or mutable shared slices.
