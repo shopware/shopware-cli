@@ -106,8 +106,11 @@ func writeProjectDeploymentPruneResult(output io.Writer, result deployment.Deplo
 	if len(result.Hosts) > 0 {
 		for _, host := range result.Hosts {
 			hostResult := deployment.DeploymentPruneResult{
-				Deployments: host.Deployments, Artifacts: host.Artifacts, RecentDeployments: host.RecentDeployments,
-				ArtifactSkipReasons: host.ArtifactSkipReasons, IncompleteDeployments: host.IncompleteDeployments,
+				Deployments:           host.Deployments,
+				Artifacts:             host.Artifacts,
+				RecentDeployments:     host.RecentDeployments,
+				ArtifactSkipReasons:   host.ArtifactSkipReasons,
+				IncompleteDeployments: host.IncompleteDeployments,
 			}
 			if writeErr := writeDeploymentPruneResult(output, hostResult, verb, "["+host.Host+"] "); writeErr != nil {
 				return errors.Join(err, writeErr)

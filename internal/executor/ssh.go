@@ -77,8 +77,8 @@ func (s *SSHExecutor) quotedPHP() string {
 // Callers own stdin, stdout and stderr independently through Process.Cmd.
 func (s *SSHExecutor) RemotePHPCommand(ctx context.Context, args ...string) *Process {
 	command := []string{"exec"}
-	if s.envCfg != nil && s.envCfg.SSH != nil && s.envCfg.SSH.Become != "" {
-		command = append(command, "sudo", "-n", "-H", "-u", shellQuoteArg(s.envCfg.SSH.Become), "--")
+	if s.envCfg != nil && s.envCfg.SSH != nil && s.envCfg.SSH.BecomeUser != "" {
+		command = append(command, "sudo", "-n", "-H", "-u", shellQuoteArg(s.envCfg.SSH.BecomeUser), "--")
 	}
 	command = append(command, s.quotedPHP())
 	for _, arg := range args {

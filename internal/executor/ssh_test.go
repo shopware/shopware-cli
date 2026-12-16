@@ -43,10 +43,17 @@ func TestSSHRemotePHPCommand(t *testing.T) {
 }
 
 func TestSSHRemotePHPCommandBecomesDeploymentUser(t *testing.T) {
-	cfg := &shop.EnvironmentConfig{Type: TypeSSH, SSH: &shop.EnvironmentSSHConfig{
-		Host: "host", User: "login", Directory: "/srv/shop", Become: "shop",
-		PHPBinary: "/opt/php bin/php", PHPArgs: []string{"-d", "memory_limit=512M"},
-	}}
+	cfg := &shop.EnvironmentConfig{
+		Type: TypeSSH,
+		SSH: &shop.EnvironmentSSHConfig{
+			Host:       "host",
+			User:       "login",
+			Directory:  "/srv/shop",
+			BecomeUser: "shop",
+			PHPBinary:  "/opt/php bin/php",
+			PHPArgs:    []string{"-d", "memory_limit=512M"},
+		},
+	}
 	e, err := New("/project", cfg, &shop.Config{})
 	require.NoError(t, err)
 	cmd := e.(*SSHExecutor).RemotePHPCommand(t.Context(), "-v")

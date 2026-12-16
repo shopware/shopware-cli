@@ -965,9 +965,9 @@
           "type": "string",
           "description": "SSH user. Defaults to the user configured in ~/.ssh/config or the current user"
         },
-        "become": {
+        "become_user": {
           "type": "string",
-          "description": "Account that runs remote deployment commands via non-interactive sudo. Defaults to the SSH login account."
+          "description": "Account that runs remote deployment commands via non-interactive sudo. Defaults to the SSH login user (`user`)."
         },
         "http_user": {
           "type": "string",
@@ -1063,7 +1063,7 @@
         "user": {
           "type": "string"
         },
-        "become": {
+        "become_user": {
           "type": "string"
         },
         "http_user": {

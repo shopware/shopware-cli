@@ -52,8 +52,8 @@ type EnvironmentSSHConfig struct {
 	Host string `yaml:"host,omitempty"`
 	// SSH user. Defaults to the user configured in ~/.ssh/config or the current user
 	User string `yaml:"user,omitempty"`
-	// Account that runs remote deployment commands via non-interactive sudo. Defaults to the SSH login account.
-	Become string `yaml:"become,omitempty"`
+	// Account that runs remote deployment commands via non-interactive sudo. Defaults to the SSH login user (`user`).
+	BecomeUser string `yaml:"become_user,omitempty"`
 	// PHP-FPM or web server account that needs access to SSH deployment runtime files. Uses POSIX ACLs on the target.
 	HTTPUser string `yaml:"http_user,omitempty"`
 	// SSH port. Defaults to 22

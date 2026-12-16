@@ -49,11 +49,22 @@ func TestSSHRolloutWithHTTPUser(t *testing.T) {
 		"public/media/nested/seed":              "media",
 	})
 
-	s := SSH{env: &shop.EnvironmentConfig{SSH: &shop.EnvironmentSSHConfig{HTTPUser: "nobody"}}}
+	s := SSH{
+		env: &shop.EnvironmentConfig{
+			SSH: &shop.EnvironmentSSHConfig{
+				HTTPUser: "nobody",
+			},
+		},
+	}
 	input := sshRolloutInput{
-		Root: root, Release: "release", Deployment: "release", Reference: "event",
-		SHA256: fmt.Sprintf("%x", sha256.Sum256(archive)), Size: int64(len(archive)),
-		SharedFiles: []string{".env.local"}, SharedDirectories: []string{"public/media"},
+		Root:              root,
+		Release:           "release",
+		Deployment:        "release",
+		Reference:         "event",
+		SHA256:            fmt.Sprintf("%x", sha256.Sum256(archive)),
+		Size:              int64(len(archive)),
+		SharedFiles:       []string{".env.local"},
+		SharedDirectories: []string{"public/media"},
 	}
 	run := func(input sshRolloutInput, stdin []byte) ([]byte, error) {
 		cmd, program := localDeploymentCommand(t, "deploy", s.rolloutInput(input))
@@ -100,7 +111,10 @@ func TestSSHRolloutWithHTTPUser(t *testing.T) {
 	_, err = run(input, nil)
 	require.Error(t, err)
 
-	candidates := sshRolloutInput{Root: root, Action: sshDeploymentCandidates}
+	candidates := sshRolloutInput{
+		Root:   root,
+		Action: sshDeploymentCandidates,
+	}
 	out, err = run(candidates, nil)
 	require.NoError(t, err, "%s", out)
 	assert.JSONEq(t, "[]", string(out))
@@ -114,7 +128,12 @@ func TestSSHRolloutWithHTTPUser(t *testing.T) {
 	out, err = run(second, []byte("CONTINUE second-event\nACTIVATE second-event\n"))
 	require.NoError(t, err, "%s", out)
 	assert.NotContains(t, acl(seed), "user:nobody:")
-	rollback := sshRolloutInput{Root: root, Action: sshDeploymentActivate, Release: "release", Reference: "rollback"}
+	rollback := sshRolloutInput{
+		Root:      root,
+		Action:    sshDeploymentActivate,
+		Release:   "release",
+		Reference: "rollback",
+	}
 	// A failed read-only inspection must leave the retained release reusable.
 	helper := filepath.Join(root, "releases/release/vendor/bin/shopware-deployment-helper")
 	require.NoError(t, os.Chmod(helper, 0o644))

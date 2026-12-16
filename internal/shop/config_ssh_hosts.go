@@ -19,7 +19,7 @@ type EnvironmentSSHHostConfig struct {
 	Cachetool    *EnvironmentSSHCachetoolConfig `yaml:"cachetool,omitempty"`
 	Host         string                         `yaml:"host" jsonschema:"required"`
 	User         string                         `yaml:"user,omitempty"`
-	Become       string                         `yaml:"become,omitempty"`
+	BecomeUser   string                         `yaml:"become_user,omitempty"`
 	HTTPUser     string                         `yaml:"http_user,omitempty"`
 	Port         int                            `yaml:"port,omitempty"`
 	Directory    string                         `yaml:"directory,omitempty"`
@@ -124,8 +124,30 @@ func (c *EnvironmentSSHConfig) ResolveHosts() ([]SSHHost, string, error) {
 			target *string
 			value  string
 		}{
-			{&member.User, override.User}, {&member.HTTPUser, override.HTTPUser}, {&member.Become, override.Become}, {&member.Directory, override.Directory},
-			{&member.IdentityFile, override.IdentityFile}, {&member.PHPBinary, override.PHPBinary},
+			{
+				&member.User,
+				override.User,
+			},
+			{
+				&member.HTTPUser,
+				override.HTTPUser,
+			},
+			{
+				&member.BecomeUser,
+				override.BecomeUser,
+			},
+			{
+				&member.Directory,
+				override.Directory,
+			},
+			{
+				&member.IdentityFile,
+				override.IdentityFile,
+			},
+			{
+				&member.PHPBinary,
+				override.PHPBinary,
+			},
 		} {
 			if field.value != "" {
 				*field.target = field.value
@@ -163,8 +185,8 @@ func (c *EnvironmentSSHConfig) ResolveHosts() ([]SSHHost, string, error) {
 
 // validateSSHMember requires a host and directory and validates the resolved shared paths.
 func validateSSHMember(c *EnvironmentSSHConfig) error {
-	if c.Become != "" && !sshAccountName.MatchString(c.Become) {
-		return errors.New("cannot configure ssh.become: expected a Unix user name")
+	if c.BecomeUser != "" && !sshAccountName.MatchString(c.BecomeUser) {
+		return errors.New("cannot configure ssh.become_user: expected a Unix user name")
 	}
 	if c.HTTPUser != "" && !sshAccountName.MatchString(c.HTTPUser) {
 		return errors.New("cannot configure ssh.http_user: expected a Unix user name or numeric UID")

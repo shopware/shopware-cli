@@ -34,7 +34,10 @@ var integrations = Directory{
 			Description:   "Configure SSH deployment accounts, shared permissions, and release pruning.",
 			Status:        StatusActive,
 			Documentation: "https://github.com/shopware/shopware-cli/tree/main/skills/shopware-cli-deployment",
-			Delivery:      Delivery{Kind: DeliveryGit, Repository: "shopware/shopware-cli"},
+			Delivery: Delivery{
+				Kind:       DeliveryGit,
+				Repository: "shopware/shopware-cli",
+			},
 		},
 		{
 			Name:          "deployment-helper",

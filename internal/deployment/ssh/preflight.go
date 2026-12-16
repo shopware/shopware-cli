@@ -74,7 +74,10 @@ func (s *SSH) preflightTarget(name string) (PreflightTarget, error) {
 		return target, err
 	}
 	if name != "" {
-		target.Fields = append(target.Fields, PreflightField{Label: "SSH target", Value: name})
+		target.Fields = append(target.Fields, PreflightField{
+			Label: "SSH target",
+			Value: name,
+		})
 	}
 	user := config.User
 	if user == "" {
@@ -86,17 +89,38 @@ func (s *SSH) preflightTarget(name string) (PreflightTarget, error) {
 		port = strconv.Itoa(config.Port)
 	}
 	target.Fields = append(target.Fields,
-		PreflightField{Label: "SSH host", Value: config.Host},
-		PreflightField{Label: "SSH user", Value: user},
-		PreflightField{Label: "SSH port", Value: port},
-		PreflightField{Label: "Active path", Value: path.Join(root, s.activeLinkName())},
-		PreflightField{Label: "Deployment root", Value: root},
+		PreflightField{
+			Label: "SSH host",
+			Value: config.Host,
+		},
+		PreflightField{
+			Label: "SSH user",
+			Value: user,
+		},
+		PreflightField{
+			Label: "SSH port",
+			Value: port,
+		},
+		PreflightField{
+			Label: "Active path",
+			Value: path.Join(root, s.activeLinkName()),
+		},
+		PreflightField{
+			Label: "Deployment root",
+			Value: root,
+		},
 	)
-	if config.Become != "" {
-		target.Fields = append(target.Fields, PreflightField{Label: "Deployment user", Value: config.Become})
+	if config.BecomeUser != "" {
+		target.Fields = append(target.Fields, PreflightField{
+			Label: "Deployment user",
+			Value: config.BecomeUser,
+		})
 	}
 	if config.HTTPUser != "" {
-		target.Fields = append(target.Fields, PreflightField{Label: "PHP runtime user", Value: config.HTTPUser})
+		target.Fields = append(target.Fields, PreflightField{
+			Label: "PHP runtime user",
+			Value: config.HTTPUser,
+		})
 	}
 	return target, nil
 }

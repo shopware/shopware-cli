@@ -25,7 +25,8 @@ func (g *sshGroup) PruneDeployments(ctx context.Context, options DeploymentPrune
 		for _, preview := range options.ExpectedPlan.Hosts {
 			if preview.Host == host.name {
 				hostOptions[i].ExpectedPlan = &DeploymentPruneResult{
-					Deployments: preview.Deployments, Artifacts: preview.Artifacts,
+					Deployments: preview.Deployments,
+					Artifacts:   preview.Artifacts,
 				}
 				break
 			}
@@ -40,8 +41,11 @@ func (g *sshGroup) PruneDeployments(ctx context.Context, options DeploymentPrune
 		pruned, err := host.backend.PruneDeployments(ctx, hostOptions[i])
 		if err == nil || !pruned.Empty() {
 			rows[i] = &DeploymentPruneHostResult{
-				Host: host.name, Deployments: pruned.Deployments, Artifacts: pruned.Artifacts,
-				RecentDeployments: pruned.RecentDeployments, ArtifactSkipReasons: pruned.ArtifactSkipReasons,
+				Host:                  host.name,
+				Deployments:           pruned.Deployments,
+				Artifacts:             pruned.Artifacts,
+				RecentDeployments:     pruned.RecentDeployments,
+				ArtifactSkipReasons:   pruned.ArtifactSkipReasons,
 				IncompleteDeployments: pruned.IncompleteDeployments,
 			}
 		}

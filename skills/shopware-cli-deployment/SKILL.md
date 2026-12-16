@@ -1,20 +1,38 @@
 ---
 name: shopware-cli-deployment
-description: Configure and troubleshoot Shopware CLI SSH deployments, including separate SSH, deployment, and PHP accounts, shared permissions, and release pruning.
+description: Use when configuring, troubleshooting or verifying Shopware CLI SSH deployments, including separate login, deployment and PHP users, shared permissions, rollouts, rollbacks and pruning.
 ---
 
 # Shopware CLI SSH deployment
 
-Check `shopware-cli project deploy --help` for the available commands. The
-experimental deployment commands require a CLI built with the `deployment`
-build tag. Use `shopware-cli project deploy init -e production` to initialize
-the target and review its preflight checks before rolling out a release.
+## Identify the target before connecting
 
-## Configure deployment and PHP accounts
+1. Check `shopware-cli project --help` for `deploy`, then check
+   `shopware-cli project deploy --help` for the available operations. If
+   `deploy` is missing, check the CLI version and build. The experimental
+   commands require the `deployment` build tag.
+2. Read the selected environment in `.config/shopware-project.yml` or the
+   project's existing config, including overrides. Identify each host, its
+   active symlink (`directory`), the deployment root (its parent) and the
+   migration host. Pass the intended environment explicitly with `-e`.
+   Replace `production` in the examples with that environment.
+3. For advice or diagnosis, start with local configuration and the reported
+   error. Use remote checks only within the user's authorized scope. If the
+   target is ambiguous, clarify it before connecting.
 
-Set `user` to the SSH login and `http_user` to the account running PHP-FPM or
-the web server in `.config/shopware-project.yml`. Set `become` when the SSH
-login needs to switch to a separate deployment account.
+**Guide the user through production changes by default.** Before acting on
+their behalf, explain the exact command, affected hosts and risks, and require
+explicit authorization for that change. A wrong permission change can expose
+shared secrets or take the shop offline. `deploy init` writes configuration,
+rollout and rollback can switch live traffic, and prune deletes releases and
+logs. Non-interactive runs can skip confirmation. Never use these operations
+as connectivity tests.
+
+## Check which account needs access
+
+Use the simplest configuration that matches the actual server accounts.
+When one user handles login, deployment and PHP, omit both `become_user` and
+`http_user`. For separate accounts, compare the configuration with this example.
 
 ```yaml
 environments:
@@ -23,54 +41,73 @@ environments:
     ssh:
       host: shop.example.com
       user: ci
-      become: deploy
+      become_user: deploy
       http_user: www-data
       directory: /srv/shop/current
 ```
 
-The deployment account owns releases, runs the Shopware Deployment Helper and
-hooks, and manages private deployment state. With this configuration the CLI
-runs remote deployment commands with `sudo -n -H -u deploy`. The login needs
-passwordless sudo for that command, and the target account needs access to the
-deployment root. For existing deployments, provision access to the existing
-files before changing the deployment account. Each named host can override
-`user`, `become` and `http_user`.
+- `user` logs in over SSH. Without `become_user`, it also runs deployments.
+- `become_user` owns releases and runs the Deployment Helper and hooks. If
+  login succeeds but sudo fails, ask the administrator to verify that the
+  login can run the configured PHP command via `sudo -n -H -u deploy` without
+  a password. Check access to existing deployment files before switching users.
+- `http_user` must match the PHP worker. If lookup fails, have the operator
+  verify the worker's identity on that host with `id -u www-data`, substituting
+  the configured user. Use a new release name when changing the PHP user.
+  Review obsolete grants with the operator when retiring an account.
 
-When the PHP runtime uses a different account, install the Linux `acl` tools
-on the target and use a filesystem that supports POSIX ACLs. The deployment
-account needs permission to set ACLs on the shared files and directory roots.
-The PHP account needs traversal access to the deployment path and read access
-to application code. The rollout grants the following permissions.
+Check overrides under `ssh.hosts` for all three settings. On shared storage,
+compare numeric user IDs across hosts and account for each ID in the ACLs.
 
-- Read access to configured shared files, including the default `.env.local`.
-- Write access to the release's runtime cache and configured shared directories.
-  Default ACLs give both accounts access to new content, subject to the modes
-  requested by the application.
+## Diagnose permission failures
 
-For existing shared directory trees, provision access to existing contents
-once. Rollouts set ACLs on the shared directory roots without recursively
-rewriting live media. On shared storage, provision the ACLs for the numeric
-user IDs of all participating hosts. Use a new release name when changing the
-PHP runtime user and remove obsolete ACLs when retiring an account.
-Use the CacheTool integration for OPcache resets with a separate PHP user.
+- **Missing `setfacl` or unsupported ACLs.** For separate deployment and PHP
+  users, ask the operator to check `command -v setfacl` as the deployment user
+  and confirm POSIX ACL support on the deployment filesystem. Managed hosts may
+  already provide the tools, enable them through support, or disallow ACLs
+  entirely. Ask the provider what is supported before suggesting package
+  installation. If ACLs are unavailable, explain that this split requires them.
+  Only suggest a single account if PHP and deployment can run as that user.
+- **PHP cannot read configuration or write media.** Inspect the failing path
+  and its parents with the operator. Use `getfacl` where available to check
+  effective permissions without printing file contents. PHP needs traversal
+  through parent directories, read access to code and shared files such as
+  `.env.local`, and write access to runtime cache and shared directories.
+  The deployment user must be able to set ACLs on the shared roots and files.
+  Rollouts update shared directory roots and set default ACLs for new content.
+  Have the owner address missing access on existing descendants.
+- **Prune reports an inaccessible cache.** Check the reported directory for
+  restrictive permissions from PHP or a plugin. Ask its owner to restore
+  read, write and traversal for the deployment user there. Preview cleanup
+  again before deleting anything.
 
-During rollout the deployment account prepares Shopware's HTMLPurifier cache
-directories before the first web request. PHP can then use its usual `0022`
-umask. Repeating a rollout or rolling back also works with caches created by
-the PHP account. If an older release or a plugin creates private directories,
-prune reports the inaccessible cache path before starting cleanup. Grant the
-deployment account read, write and traverse access to that directory as its
-owner, then retry prune.
+## Verify initialization and activation
 
-Omitting both options keeps the single-account behavior and requires no ACL
-tools or sudo.
+For first-time setup, guide the operator through
+`shopware-cli project deploy init -e production` and review its remaining
+setup steps. For a host group, confirm that every host sees the same shared
+runtime configuration without displaying its contents.
 
-## Pruning after an activation
+Before activation, compare the rollout or rollback preflight with the intended
+environment, hosts, users, paths and release. Stop on a mismatch. The preview
+uses local configuration and cannot prove remote access.
 
-`project deploy prune` keeps a recently deactivated release for at least
-120 seconds, including after rollback and with `--keep 0`. A higher
-`realpath_cache_ttl` on the target's PHP CLI extends the grace period. Both
-the preview and the actual prune list releases retained for PHP workers.
-Run prune again after the grace period to reclaim them. If the web server
-caches paths for longer or serves long-running requests, schedule cleanup
-after those workers have drained.
+After an authorized rollout or rollback, run
+`shopware-cli project deploy list -e production --format json`. Check the
+exit status and compare the active deployment on every expected host with
+the requested reference. If hosts disagree or output is partial, report
+which hosts changed and stop before retrying or pruning. Verify application
+health separately using the project's existing smoke check.
+
+For a failed rollout, inspect
+`shopware-cli project deploy logs RELEASE -e production` with the actual
+deployment reference. Redact secrets from helper output. These logs describe the
+original helper run. Reactivating a release does not refresh them. For stale PHP
+code with a separate runtime user, check the CacheTool integration for OPcache
+resets.
+
+For cleanup, preview `shopware-cli project deploy prune -e production --dry-run`
+with the intended `--keep` value. Even `--keep 0` retains recently deactivated
+releases for the greater of 120 seconds and the target PHP CLI's
+`realpath_cache_ttl`. This timer cannot detect active workers. If requests
+or cached paths outlive it, wait for workers to drain before cleanup.
