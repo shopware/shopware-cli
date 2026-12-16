@@ -129,6 +129,81 @@ func TestRunReadinessChecks(t *testing.T) {
 	assert.Equal(t, map[string]bool{"Demo": true, "LocalPlugin": false}, names)
 }
 
+func TestDiscoverExtensionsUsesComposerLockPackageNameForStorePlugins(t *testing.T) {
+	// Store plugins are locked and installed under vendor/store.shopware.com/<slug>,
+	// while their internal composer.json often declares a different vendor/package name.
+	plugin := testhelper.PluginComposer("redgecko/magnalister", "3.3.139", `Redgecko\Magnalister\RedMagnalisterSW6`)
+	plugin.Require = map[string]string{"shopware/core": ">=6.7.0.0 <6.7.17.0"}
+
+	p := testhelper.NewProject(t).
+		File("composer.json", testhelper.ComposerJSON{
+			Name: "shopware/production",
+			Require: map[string]string{
+				"shopware/core":                        "6.7.16.0",
+				"shopware/deployment-helper":           "*",
+				"store.shopware.com/redmagnalistersw6": "3.3.139",
+			},
+		}.String()).
+		File("composer.lock", testhelper.ComposerLock(
+			testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.16.0"},
+			testhelper.LockPackage{
+				Name:    "store.shopware.com/redmagnalistersw6",
+				Version: "3.3.139",
+				Type:    "shopware-platform-plugin",
+				Require: map[string]string{"shopware/core": ">=6.7.0.0 <6.7.17.0"},
+			},
+		)).
+		VendorPackage("store.shopware.com/redmagnalistersw6", plugin)
+
+	r := newTestUpgrader(t, p.Root).RunReadinessChecks(t.Context())
+
+	require.Len(t, r.Extensions, 1)
+	ext := r.Extensions[0]
+	assert.Equal(t, "RedMagnalisterSW6", ext.Name)
+	assert.Equal(t, "store.shopware.com/redmagnalistersw6", ext.Package, "must use composer.lock package name, not inner composer.json name")
+	assert.Equal(t, "3.3.139", ext.Version)
+	assert.True(t, ext.ComposerManaged)
+	assert.Equal(t, ">=6.7.0.0 <6.7.17.0", ext.Require["shopware/core"])
+}
+
+func TestDiscoverExtensionsUsesComposerLockPackageNameForComposerApps(t *testing.T) {
+	p := testhelper.NewProject(t).
+		File("composer.json", testhelper.ComposerJSON{
+			Name: "shopware/production",
+			Require: map[string]string{
+				"shopware/core":              "6.7.16.0",
+				"shopware/deployment-helper": "*",
+				"store.shopware.com/demoapp": "1.2.0",
+			},
+		}.String()).
+		File("composer.lock", testhelper.ComposerLock(
+			testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.16.0"},
+			testhelper.LockPackage{
+				Name:    "store.shopware.com/demoapp",
+				Version: "1.2.0",
+				Type:    "shopware-app",
+				Require: map[string]string{"shopware/core": "~6.7.0"},
+			},
+		)).
+		File("vendor/store.shopware.com/demoapp/manifest.xml", `<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <meta>
+        <name>DemoApp</name>
+        <label>Demo App</label>
+        <version>1.2.0</version>
+    </meta>
+</manifest>`)
+
+	r := newTestUpgrader(t, p.Root).RunReadinessChecks(t.Context())
+
+	require.Len(t, r.Extensions, 1)
+	ext := r.Extensions[0]
+	assert.Equal(t, "DemoApp", ext.Name)
+	assert.Equal(t, "store.shopware.com/demoapp", ext.Package)
+	assert.Equal(t, "1.2.0", ext.Version)
+	assert.True(t, ext.ComposerManaged)
+}
+
 func TestDiscoverExtensionsPathRepositoryIsComposerManaged(t *testing.T) {
 	dir := setupPathPluginProject(t)
 

@@ -90,9 +90,13 @@ func TestApplyResolvedVersions(t *testing.T) {
 
 	ApplyResolvedVersions(results, resolvedTestResult(t))
 
+	// Re-sorted by severity: NeedsUpdate, Review, OK.
+	assert.Equal(t, "SwagDemo", results[0].Extension.Name)
 	assert.Equal(t, "2.1.3", results[0].Available, "metadata guess is replaced by the resolved release")
-	assert.Equal(t, "1.0.0", results[1].Available, "unchanged packages keep their version")
-	assert.Empty(t, results[2].Available, "local extensions stay untouched")
+	assert.Equal(t, "LocalPlugin", results[1].Extension.Name)
+	assert.Empty(t, results[1].Available, "local extensions stay untouched")
+	assert.Equal(t, "Untouched", results[2].Extension.Name)
+	assert.Equal(t, "1.0.0", results[2].Available, "unchanged packages keep their version")
 }
 
 func TestResolveResultSecurityBlocked(t *testing.T) {
@@ -118,15 +122,66 @@ func TestApplyResolvedVersionsOverridesMetadataBlockers(t *testing.T) {
 	}
 	ApplyResolvedVersions(results, resolve)
 
-	assert.Equal(t, ExtOK, results[0].Status, "a successful resolve disproves the metadata blocker")
-	assert.Equal(t, "3.12.0", results[0].Available)
-	assert.Contains(t, results[0].Detail, "installed release")
-	assert.Contains(t, results[0].Detail, "Composer resolution determined the final compatibility result")
-	assert.NotContains(t, results[0].Detail, "wrong or incomplete")
+	// Re-sorted by severity: NeedsUpdate (SwagDemo) before OK (FroshTools).
+	assert.Equal(t, "SwagDemo", results[0].Extension.Name)
+	assert.Equal(t, ExtNeedsUpdate, results[0].Status)
+	assert.Equal(t, "2.1.3", results[0].Available)
+	assert.Equal(t, "Composer resolution determined the final compatibility result.", results[0].Detail)
 
-	assert.Equal(t, ExtNeedsUpdate, results[1].Status)
-	assert.Equal(t, "2.1.3", results[1].Available)
-	assert.Equal(t, "Composer resolution determined the final compatibility result.", results[1].Detail)
+	assert.Equal(t, "FroshTools", results[1].Extension.Name)
+	assert.Equal(t, ExtOK, results[1].Status, "a successful resolve disproves the metadata blocker")
+	assert.Equal(t, "3.12.0", results[1].Available)
+	assert.Contains(t, results[1].Detail, "installed release")
+	assert.Contains(t, results[1].Detail, "Composer resolution determined the final compatibility result")
+	assert.NotContains(t, results[1].Detail, "wrong or incomplete")
+}
+
+func TestApplyResolvedVersionsReconcilesDowngradeUpgradeAndRemovals(t *testing.T) {
+	results := []ExtensionResult{
+		{Extension: InstalledExtension{Name: "RedMagnalisterSW6", Package: "store.shopware.com/redmagnalistersw6", Version: "3.3.139"}, Status: ExtOK, Available: "3.3.139"},
+		{Extension: InstalledExtension{Name: "TcinnAdvancedCheckoutPlugin", Package: "store.shopware.com/tcinnadvancedcheckoutplugin", Version: "2.5.1"}, Status: ExtOK, Available: "2.5.1"},
+		{Extension: InstalledExtension{Name: "KeptDespiteGuess", Package: "swag/kept", Version: "1.0.0"}, Status: ExtNeedsUpdate, Available: "1.1.0"},
+		{Extension: InstalledExtension{Name: "RemovedPreviouslyOK", Package: "swag/removed", Version: "1.0.0"}, Status: ExtOK, Available: "1.0.0"},
+		{Extension: InstalledExtension{Name: "DeprecatedUpgraded", Package: "swag/deprecated", Version: "1.0.0"}, Status: ExtDeprecated, Available: "1.0.0"},
+	}
+
+	resolve := ResolveResult{
+		OK: true,
+		Changes: []PackageChange{
+			{Name: "store.shopware.com/redmagnalistersw6", From: "3.3.139", To: "3.3.100", Op: "downgrade"},
+			{Name: "store.shopware.com/tcinnadvancedcheckoutplugin", From: "2.5.1", To: "2.6.0", Op: "upgrade"},
+			{Name: "swag/removed", From: "1.0.0", Op: "remove"},
+			{Name: "swag/deprecated", From: "1.0.0", To: "1.1.0", Op: "upgrade"},
+		},
+	}
+
+	ApplyResolvedVersions(results, resolve)
+
+	// Severity order: Blocked (RedMagnalisterSW6, RemovedPreviouslyOK), Deprecated, NeedsUpdate, OK.
+	require.Len(t, results, 5)
+
+	assert.Equal(t, "RedMagnalisterSW6", results[0].Extension.Name)
+	assert.Equal(t, ExtBlocked, results[0].Status)
+	assert.True(t, results[0].Status.BlocksUpgrade())
+	assert.Equal(t, "3.3.100", results[0].Available)
+	assert.Contains(t, results[0].Detail, "downgrading from 3.3.139 to 3.3.100")
+
+	assert.Equal(t, "RemovedPreviouslyOK", results[1].Extension.Name)
+	assert.Equal(t, ExtBlocked, results[1].Status)
+	assert.Empty(t, results[1].Available)
+	assert.Contains(t, results[1].Detail, "removes this package")
+
+	assert.Equal(t, "DeprecatedUpgraded", results[2].Extension.Name)
+	assert.Equal(t, ExtDeprecated, results[2].Status, "deprecation warning must survive an upgrade")
+	assert.Equal(t, "1.1.0", results[2].Available)
+
+	assert.Equal(t, "TcinnAdvancedCheckoutPlugin", results[3].Extension.Name)
+	assert.Equal(t, ExtNeedsUpdate, results[3].Status, "previously ok extension upgraded by composer must become needs update")
+	assert.Equal(t, "2.6.0", results[3].Available)
+
+	assert.Equal(t, "KeptDespiteGuess", results[4].Extension.Name)
+	assert.Equal(t, ExtOK, results[4].Status, "unchanged package must not stay needs update")
+	assert.Equal(t, "1.0.0", results[4].Available)
 }
 
 func TestApplyResolvedVersionsRemovedPackageStaysBlocked(t *testing.T) {

@@ -3,6 +3,7 @@ package upgrade
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -549,6 +550,62 @@ func TestPreparePanelShowsResolvedVersions(t *testing.T) {
 
 	content := w.view(t)
 	assert.Contains(t, content, "2.0.0 -> 2.1.3", "queue shows the version composer resolved to")
+	assert.Contains(t, content, "needs update", "resolved upgrade must not stay labeled ok")
+}
+
+func TestPreparePanelBlocksExtensionDowngradeAndScopesReportExport(t *testing.T) {
+	dir := t.TempDir()
+	shell, m := newAppWithModel(t.Context(), Options{ProjectRoot: dir, EnvName: "local"})
+	h := &app.Harness{App: shell}
+	h.Send(tea.WindowSizeMsg{Width: 110, Height: 34})
+	w := &wizard{Harness: h, m: m}
+	w.Send(specialKey(tea.KeyEnter))
+	w.Send(checksDoneMsg{readiness: testReadiness(false)})
+	w.Send(catalogLoadedMsg{catalog: testCatalog()})
+	w.Send(specialKey(tea.KeyEnter))
+	require.Equal(t, panelPrepare, w.m.panel)
+
+	gen := w.m.prepareGen
+	w.Send(envStatusMsg{gen: gen, running: true})
+	w.Send(packagistMsg{gen: gen, reachable: true})
+	w.Send(compatDoneMsg{gen: gen, results: []backend.ExtensionResult{
+		{
+			Extension: backend.InstalledExtension{
+				Name:            "RedMagnalisterSW6",
+				Package:         "store.shopware.com/redmagnalistersw6",
+				Version:         "3.3.139",
+				ComposerManaged: true,
+			},
+			Status:    backend.ExtOK,
+			Available: "3.3.139",
+		},
+	}})
+	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{
+		OK: true,
+		Changes: []backend.PackageChange{
+			{Name: "store.shopware.com/redmagnalistersw6", From: "3.3.139", To: "3.3.100", Op: "downgrade"},
+		},
+	}})
+	staleExportCmd := w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
+	require.NotNil(t, staleExportCmd, "blocking downgrade schedules automatic report export")
+
+	assert.False(t, w.m.prepare.ready(), "an extension downgrade must block continuing")
+	content := w.view(t)
+	assert.Contains(t, content, "BLOCKED")
+	assert.Contains(t, content, "3.3.139 -> 3.3.100")
+
+	w.Send(key('c'))
+	assert.Equal(t, panelPrepare, w.m.panel, "continue must not advance when an extension would be downgraded")
+
+	// Starting a new preparation run invalidates the earlier report export:
+	// running the stale command must not write report.md or emit a message.
+	w.Send(key('r'))
+	require.Equal(t, gen+1, w.m.prepareGen)
+	assert.Nil(t, staleExportCmd(), "superseded preparation report export must be dropped")
+	_, statErr := os.Stat(w.m.upgrader.ReportPath())
+	assert.ErrorIs(t, statErr, os.ErrNotExist, "superseded export must not write report.md")
+	w.Send(reportWrittenMsg{gen: gen, path: "/stale/report.md"})
+	assert.Empty(t, w.m.prepare.reportPath, "stale report completion message must be ignored")
 }
 
 func TestPreparePanelBlockerDisprovenByResolve(t *testing.T) {
