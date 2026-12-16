@@ -5,9 +5,8 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
-
 	"charm.land/huh/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/shopware/shopware-cli/internal/extension"
 	"github.com/shopware/shopware-cli/internal/extension/scaffolding"
@@ -15,66 +14,53 @@ import (
 	"github.com/shopware/shopware-cli/internal/tui"
 )
 
-var extensionFormTheme = huh.ThemeFunc(func(isDark bool) *huh.Styles {
-	s := huh.ThemeCharm(isDark)
-	s.Focused.Title = s.Focused.Title.Foreground(tui.BlueColor)
-	s.Blurred.Title = s.Blurred.Title.Foreground(tui.BlueColor)
-	s.Group.Title = s.Group.Title.Foreground(tui.BlueColor)
-	return s
-})
+type summaryAction string
 
-func runValidatedForm(opts *extension.CreateOptions) error {
+const (
+	summaryActionProceed summaryAction = "proceed"
+	summaryActionRestart summaryAction = "restart"
+	summaryActionCancel  summaryAction = "cancel"
+
+	noneLabel                 = "(none)"
+	generatorDescriptionWidth = 75
+)
+
+var (
+	errExtensionCreateCancelled = tracking.NewCancelled("extension creation cancelled")
+
+	generatorDescriptionBoxStyle = lipgloss.NewStyle().
+					Width(generatorDescriptionWidth).
+					Border(lipgloss.NormalBorder()).
+					BorderForeground(tui.BorderColor).
+					Padding(0, 1)
+)
+
+func runCreateForm(opts *extension.CreateOptions) error {
 	for {
 		if err := runExtensionOptionsForm(opts); err != nil {
 			return err
 		}
 
-		choice := "proceed"
-		summaryGroup := huh.NewGroup(
-			huh.NewNote().Title("Summary").Description(extensionSummary(opts)),
-			huh.NewSelect[string]().
-				Title("What would you like to do?").
-				Options(
-					huh.NewOption("Proceed", "proceed"),
-					huh.NewOption("Restart form", "restart"),
-					huh.NewOption("Cancel", "cancel"),
-				).
-				Value(&choice),
-		)
-		if err := huh.NewForm(summaryGroup).WithTheme(extensionFormTheme).Run(); err != nil {
+		action, err := runSummaryConfirmation(opts)
+		if err != nil {
 			return err
 		}
 
-		switch choice {
-		case "proceed":
+		switch action {
+		case summaryActionProceed:
 			return nil
-		case "cancel":
-			return tracking.NewCancelled("extension creation cancelled")
+		case summaryActionCancel:
+			return errExtensionCreateCancelled
+		case summaryActionRestart:
+			continue
 		}
 	}
 }
 
-func extensionSummary(opts *extension.CreateOptions) string {
-	vendor := opts.Vendor
-	if vendor == "" {
-		vendor = "(none)"
-	}
-	store := "No"
-	if opts.Store {
-		store = "Yes"
-	}
-	options := "(none)"
-	if len(opts.Generators) > 0 {
-		options = "\n  - " + strings.Join(opts.Generators, "\n  - ")
-	}
-
-	return fmt.Sprintf("Type: %s\nName: %s\nVendor: %s\nStore: %s\nExtra options: %s", opts.Type, opts.Name, vendor, store, options)
-}
-
 func runExtensionOptionsForm(opts *extension.CreateOptions) error {
-	var fields []huh.Field
+	generatorSelect, generatorDescription := newGeneratorFields(&opts.Generators)
 
-	fields = append(fields,
+	group := huh.NewGroup(
 		huh.NewInput().
 			Title("Extension Name").
 			Description("Provide a name in PascalCase, e.g. MyExtension.").
@@ -102,73 +88,122 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 			Description("Optional, but required for the Community Store. Use PascalCase.").
 			Placeholder("MyVendor").
 			Value(&opts.Vendor).
-			Validate(func(v string) error {
-				if v == "" && !opts.Store {
+			Validate(func(vendor string) error {
+				if vendor == "" && !opts.Store {
 					return nil
 				}
-				return extension.ValidateVendor(v)
+				return extension.ValidateVendor(vendor)
 			}),
+		generatorSelect,
+		generatorDescription,
+	).Title("\nCREATING A SHOPWARE EXTENSION\n------------------------------\n")
+
+	return huh.NewForm(group).WithTheme(tui.ShopwareTheme()).Run()
+}
+
+func runSummaryConfirmation(opts *extension.CreateOptions) (summaryAction, error) {
+	action := summaryActionProceed
+
+	group := huh.NewGroup(
+		huh.NewNote().
+			Title("Summary").
+			Description(extensionSummary(opts)),
+		huh.NewSelect[summaryAction]().
+			Title("What would you like to do?").
+			Options(
+				huh.NewOption("Proceed", summaryActionProceed),
+				huh.NewOption("Restart form", summaryActionRestart),
+				huh.NewOption("Cancel", summaryActionCancel),
+			).
+			Value(&action),
 	)
+
+	if err := huh.NewForm(group).WithTheme(tui.ShopwareTheme()).Run(); err != nil {
+		return "", err
+	}
+
+	return action, nil
+}
+
+func extensionSummary(opts *extension.CreateOptions) string {
+	vendor := opts.Vendor
+	if vendor == "" {
+		vendor = noneLabel
+	}
+
+	store := "No"
+	if opts.Store {
+		store = "Yes"
+	}
+
+	extraOptions := noneLabel
+	if len(opts.Generators) > 0 {
+		extraOptions = "\n  - " + strings.Join(opts.Generators, "\n  - ")
+	}
+
+	return fmt.Sprintf(
+		"Name: %s\nType: %s\nStore: %s\nVendor: %s\nExtra options: %s",
+		opts.Name,
+		opts.Type,
+		store,
+		vendor,
+		extraOptions,
+	)
+}
+
+func newGeneratorFields(selected *[]string) (huh.Field, huh.Field) {
+	generators := scaffolding.Generators()
+	titles := make([]string, 0, len(generators))
+	descriptionsByTitle := make(map[string]string, len(generators))
+	for _, g := range generators {
+		titles = append(titles, g.Title)
+		descriptionsByTitle[g.Title] = g.Description
+	}
 
 	multiSelect := huh.NewMultiSelect[string]().
 		Title("Advanced Scaffolding Options").
 		Description("Select optional scaffolding for your extension.").
-		Options(huh.NewOptions(generatorNames()...)...).
-		Value(&opts.Generators)
+		Options(huh.NewOptions(titles...)...).
+		Value(selected)
 
-	focusedOption, _ := multiSelect.Hovered()
-
-	fields = append(fields, &hoverSelect{
-		MultiSelect: multiSelect,
-		FocusedOption:        &focusedOption,
-	})
-
-	fields = append(fields, huh.NewNote().TitleFunc(func() string {
-		var text string
-
-		for _, generator := range scaffolding.Generators() {
-			if generator.Title == focusedOption {
-				descStyle := extensionFormTheme.Theme(tui.HasDarkBackground()).Focused.Description
-				text = generator.Title + "\n" + descStyle.Render(generator.Description)
-				break
-			}
-		}
-
-		return lipgloss.NewStyle().
-			Width(75).
-			Border(lipgloss.NormalBorder()).
-			BorderForeground(tui.BorderColor).
-			Padding(0, 1).
-			Render(text)
-	}, &focusedOption))
-
-	if len(fields) == 0 {
-		return nil
+	hoveredTitle, _ := multiSelect.Hovered()
+	selector := &hoverTrackingMultiSelect{
+		MultiSelect:  multiSelect,
+		hoveredValue: &hoveredTitle,
 	}
 
-	group := huh.NewGroup(fields...).
-		Title("\nCREATING A SHOPWARE EXTENSION\n------------------------------\n").
-		WithTheme(extensionFormTheme)
+	descriptionNote := huh.NewNote().TitleFunc(func() string {
+		return renderGeneratorDescription(hoveredTitle, descriptionsByTitle[hoveredTitle])
+	}, &hoveredTitle)
 
-	return huh.NewForm(group).WithTheme(extensionFormTheme).Run()
+	return selector, descriptionNote
 }
 
-func generatorNames() []string {
-	generators := scaffolding.Generators()
-	names := make([]string, 0, len(generators))
-	for _, generator := range generators {
-			names = append(names, generator.Title)
+func renderGeneratorDescription(title, description string) string {
+	if title == "" {
+		return ""
 	}
-	return names
+
+	content := title
+	if description != "" {
+		content += "\n" + tui.DimStyle.Render(description)
+	}
+
+	return generatorDescriptionBoxStyle.Render(content)
 }
 
-type hoverSelect struct {
-    *huh.MultiSelect[string]
-    FocusedOption *string
+// hoverTrackingMultiSelect wraps huh.MultiSelect to record the currently
+// hovered option after each update so sibling fields (like the description
+// note) can react to cursor movement.
+type hoverTrackingMultiSelect struct {
+	*huh.MultiSelect[string]
+	hoveredValue *string
 }
 
-func (selectField *hoverSelect) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
-    _, cmd := selectField.MultiSelect.Update(msg)
-    *selectField.FocusedOption, _ = selectField.Hovered()
-    return selectField, cmd
+func (s *hoverTrackingMultiSelect) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
+	_, cmd := s.MultiSelect.Update(msg)
+	if s.hoveredValue != nil {
+		*s.hoveredValue, _ = s.Hovered()
+	}
+	return s, cmd
 }

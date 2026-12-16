@@ -9,6 +9,7 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/extension"
 	"github.com/shopware/shopware-cli/internal/system"
+	"github.com/shopware/shopware-cli/internal/tui"
 )
 
 // To ensure consistent naming the flag names are provided as constants
@@ -59,12 +60,18 @@ func newCreateCmd() *cobra.Command {
 			shouldRunForm := missing(isProvided, opts.Store) && system.IsInteractionEnabled(cmd.Context())
 
 			if shouldRunForm {
-				if err := runValidatedForm(opts); err != nil {
+				if err := runCreateForm(opts); err != nil {
 					return fmt.Errorf("running create form: %w", err)
 				}
 			}
 
-			return extension.Create(cmd.Context(), *opts)
+			if err := extension.Create(cmd.Context(), *opts); err != nil {
+				return err
+			}
+
+			printNextSteps()
+
+			return nil
 		},
 	}
 
@@ -84,6 +91,13 @@ func newCreateCmd() *cobra.Command {
 
 func init() {
 	extensionRootCmd.AddCommand(newCreateCmd())
+}
+
+func printNextSteps() {
+	fmt.Println()
+	fmt.Println(tui.SectionHeadingStyle.Render("Next steps"))
+	fmt.Println()
+	fmt.Println(tui.DimText.Render("  (Placeholder: next steps coming soon)"))
 }
 
 func missing(isProvided map[string]bool, store bool) bool {
