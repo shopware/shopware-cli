@@ -294,7 +294,11 @@ func (schema *TableSchema) writeIndexes(b *strings.Builder) {
 				b.WriteString(col.Name.String)
 				b.WriteString("`")
 			} else {
+				// Expressions in indexes must always be wrapped in parantheses, but the INFORMATION_SCHEMA.STATISTICS.EXPRESSION column can return
+				// expressions with or without them, depending on the expression, so we manually wrap the expression.
+				b.WriteByte('(')
 				b.WriteString(col.Expression.String)
+				b.WriteByte(')')
 			}
 			if col.SubPart.Valid {
 				fmt.Fprintf(b, "(%d)", col.SubPart.Int64)

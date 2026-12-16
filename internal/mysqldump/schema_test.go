@@ -171,6 +171,12 @@ func TestTableSchema_BuildCreateTableSQL_WithIndexes(t *testing.T) {
 				IsUnique: false,
 				Type:     "BTREE",
 			},
+			{
+				Name:     "idx_id_string",
+				Columns:  []IndexColumnSchema{{Expression: sql.NullString{String: "hex(`id`)", Valid: true}}},
+				IsUnique: false,
+				Type:     "BTREE",
+			},
 		},
 	}
 
@@ -179,7 +185,8 @@ func TestTableSchema_BuildCreateTableSQL_WithIndexes(t *testing.T) {
 	assert.Contains(t, sql, "KEY `idx_name` (`name`)")
 	assert.Contains(t, sql, "KEY `idx_name_desc` (`name` DESC)")
 	assert.Contains(t, sql, "UNIQUE KEY `uniq_sku` (`sku`)")
-	assert.Contains(t, sql, "KEY `idx_created_at_before_2026` ((`created_at` < _utf8mb4'2026-01-01 00:00:00'))")
+	assert.Contains(t, sql, "KEY `idx_created_at_before_2026` (((`created_at` < _utf8mb4'2026-01-01 00:00:00')))")
+	assert.Contains(t, sql, "KEY `idx_id_string` ((hex(`id`)))")
 }
 
 func TestTableSchema_BuildCreateTableSQL_WithForeignKeys(t *testing.T) {
@@ -642,6 +649,7 @@ func TestGetCreateTableStatement_Integration(t *testing.T) {
 			AddRow("products", "idx_created_at_before_2026", nil, "(`created_at` < _utf8mb4\\'2026-01-01 00:00:00\\')", 1, "BTREE", nil, "A", "", 1).
 			AddRow("products", "idx_complex", nil, "(LENGTH(`name`) < 5)", 1, "BTREE", nil, "A", "Some comment", 1).
 			AddRow("products", "idx_complex", "name", nil, 1, "BTREE", nil, "D", "Some comment", 2).
+			AddRow("products", "idx_function_call", nil, "hex(`id`)", 1, "BTREE", nil, "A", "", 1).
 			AddRow("products", "idx_prefix", "name", nil, 1, "BTREE", "5", "", "", 1).
 			AddRow("products", "unq_name", "name", nil, 0, "BTREE", nil, "A", "", 1).
 			AddRow("wrong_table", "idx_test", "test", nil, 1, "BTREE", nil, "A", "", 1))
@@ -677,8 +685,9 @@ func TestGetCreateTableStatement_Integration(t *testing.T) {
 	assert.Contains(t, stmt, "utf8mb4_unicode_ci")
 	assert.True(t, dumper.isColumnBinary("products", "id"))
 	assert.Contains(t, stmt, " KEY `idx_created_at` (`created_at`)")
-	assert.Contains(t, stmt, " KEY `idx_created_at_before_2026` ((`created_at` < _utf8mb4'2026-01-01 00:00:00'))")
-	assert.Contains(t, stmt, " KEY `idx_complex` ((LENGTH(`name`) < 5),`name` DESC) COMMENT 'Some comment'")
+	assert.Contains(t, stmt, " KEY `idx_created_at_before_2026` (((`created_at` < _utf8mb4'2026-01-01 00:00:00')))")
+	assert.Contains(t, stmt, " KEY `idx_complex` (((LENGTH(`name`) < 5)),`name` DESC) COMMENT 'Some comment'")
+	assert.Contains(t, stmt, " KEY `idx_function_call` ((hex(`id`)))")
 	assert.Contains(t, stmt, " KEY `idx_prefix` (`name`(5))")
 	assert.Contains(t, stmt, " UNIQUE KEY `unq_name` (`name`)")
 }
