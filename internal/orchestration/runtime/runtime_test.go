@@ -3,6 +3,7 @@ package runtime_test
 import (
 	"bytes"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -21,4 +22,10 @@ func TestSameWriter(t *testing.T) {
 	assert.True(t, runtime.SameWriter(&shared, &shared))
 	assert.False(t, runtime.SameWriter(&shared, &bytes.Buffer{}))
 	assert.False(t, runtime.SameWriter(uncomparable, uncomparable), "uncomparable writers must not panic")
+}
+
+func TestEffectiveGracePeriod(t *testing.T) {
+	assert.Equal(t, runtime.DefaultGracePeriod, runtime.Options{}.EffectiveGracePeriod())
+	assert.Equal(t, time.Minute, runtime.Options{GracePeriod: time.Minute}.EffectiveGracePeriod())
+	assert.Zero(t, runtime.Options{GracePeriod: -1}.EffectiveGracePeriod())
 }

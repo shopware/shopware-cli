@@ -119,7 +119,8 @@ func TestClientProcessIsEndedAndContainerRemovedOnCancellation(t *testing.T) {
 	defer cancel()
 	started := &lineSignal{line: make(chan string, 1)}
 
-	process, err := containers.Start(ctx, runtime.Command{Name: "tool"}, runtime.Options{Stdout: started})
+	options := runtime.Options{Stdout: started, GracePeriod: 100 * time.Millisecond}
+	process, err := containers.Start(ctx, runtime.Command{Name: "tool"}, options)
 	require.NoError(t, err)
 	select {
 	case <-started.line:

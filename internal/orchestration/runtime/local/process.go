@@ -21,15 +21,17 @@ type process struct {
 	logger  *zap.SugaredLogger
 	started time.Time
 
+	// grace is the time a cancelled command gets before it is killed.
+	grace time.Duration
+
 	// done publishes result and err, which only reap writes.
 	done   chan struct{}
 	result runtime.Result
 	err    error
 
-	// mu orders termination signals with completion.
-	mu           sync.Mutex
-	finished     bool
-	cancellation error
+	// mu orders the signals of Stop and Kill with completion.
+	mu       sync.Mutex
+	finished bool
 }
 
 // Wait blocks until the command has exited and its output is forwarded. Every
@@ -77,37 +79,45 @@ func (p *process) signal(ctx context.Context, send func(*os.Process) error) erro
 	return nil
 }
 
-// watchCancellation kills the process group when ctx is canceled before
-// completion. The returned function stops watching and waits for a running kill.
-func (p *process) watchCancellation(ctx context.Context) func() {
-	killed := make(chan struct{})
-	stop := context.AfterFunc(ctx, func() {
-		defer close(killed)
+// terminateOnCancel ends the process group of a command whose context was
+// cancelled. The group is asked to terminate and is killed when the command
+// has not completed after the grace period. Without a grace period it is
+// killed at once.
+func (p *process) terminateOnCancel(ctx context.Context) {
+	detached := context.WithoutCancel(ctx)
 
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		p.cancellation = errors.Join(ctx.Err(), killGroup(p.cmd.Process))
-	})
+	if p.grace > 0 {
+		_ = p.Stop(detached)
 
-	return func() {
-		if !stop() {
-			<-killed
+		select {
+		case <-p.done:
+			return
+		case <-time.After(p.grace):
 		}
 	}
+
+	_ = p.Kill(detached)
 }
 
-// reap waits for exit and output before it stops cancellation, so cancellation
-// still reaches workers that hold the output after the command itself exited.
-// A context that ends while output is still being forwarded is therefore
-// reported as cancellation, even when the command already exited successfully.
-func (p *process) reap(stopCancellation func()) {
+// reap waits until the command has exited and its output is forwarded. A
+// context that ended by then is reported as cancellation, even when the
+// command exited successfully. stopWatching drops the watch on the context.
+func (p *process) reap(ctx context.Context, stopWatching func() bool) {
 	waitErr := p.cmd.Wait()
 	outputErr := p.output.wait()
-	stopCancellation()
+
+	cancellation := ctx.Err()
+
+	// The command has ended, so a worker that is still alive after a
+	// cancellation is a leftover.
+	if cancellation != nil {
+		cancellation = errors.Join(cancellation, killGroup(p.cmd.Process))
+	}
+
+	stopWatching()
 
 	p.mu.Lock()
 	p.finished = true
-	cancellation := p.cancellation
 	p.mu.Unlock()
 
 	p.result, p.err = p.outcome(waitErr, outputErr, cancellation)

@@ -112,8 +112,9 @@ func (r *Runtime) WithoutMounts() *Runtime {
 // streams attached. A missing image is pulled first, with progress on Stderr.
 // The image's own entrypoint never runs. The command is started directly, or
 // through the configured entrypoint. An executable that is missing in the
-// image ends with exit code 127. The container is removed after completion
-// and after cancellation, also when nobody calls Wait.
+// image ends with exit code 127. Cancellation asks the command to terminate
+// and kills it after the grace period of its options. The container is removed
+// after completion and after cancellation, also when nobody calls Wait.
 func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams runtime.Options) (runtime.Process, error) {
 	if streams.TTY {
 		return nil, fmt.Errorf("cannot start container command with a terminal: %w", runtime.ErrUnsupported)
@@ -150,7 +151,10 @@ func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams ru
 		attach = append(attach, "--interactive")
 	}
 
-	client, err := r.host.Start(ctx, runtime.Command{Name: r.options.Binary, Args: append(attach, id)}, streams)
+	// The client outlives a cancelled context, because it forwards what the
+	// command prints while it terminates. The process ends it when needed.
+	clientCommand := runtime.Command{Name: r.options.Binary, Args: append(attach, id)}
+	client, err := r.host.Start(context.WithoutCancel(ctx), clientCommand, streams)
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("cannot start container: %w", err), r.removeDetached(ctx, id))
 	}
@@ -161,13 +165,14 @@ func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams ru
 		client:  client,
 		logger:  logging.FromContext(ctx).With("runtime", r.options.Binary, "container", shortID(id)),
 		started: time.Now(),
+		grace:   streams.EffectiveGracePeriod(),
 		exited:  make(chan struct{}),
 		done:    make(chan struct{}),
 	}
 	process.logger.Debugw("Started container command", "event", "container_started", "image", r.options.Image,
 		"executable", command.Name, "directory", command.Dir, "argument_count", len(command.Args))
 
-	go process.reap(ctx)
+	go process.reap(ctx, context.AfterFunc(ctx, func() { process.terminateOnCancel(ctx) }))
 
 	return process, nil
 }
