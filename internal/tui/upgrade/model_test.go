@@ -592,6 +592,7 @@ func TestPreparePanelBlocksExtensionDowngradeAndScopesReportExport(t *testing.T)
 	assert.False(t, w.m.prepare.ready(), "an extension downgrade must block continuing")
 	content := w.view(t)
 	assert.Contains(t, content, "BLOCKED")
+	assert.Contains(t, content, "downgrade")
 	assert.Contains(t, content, "3.3.139 -> 3.3.100")
 
 	w.Send(key('c'))
@@ -663,7 +664,7 @@ func TestExtensionDetailPathInstalledBlocked(t *testing.T) {
 		Status: backend.ExtBlocked,
 		Detail: "The installed package requires shopware/core ~6.6.0, which does not allow Shopware 6.7.11.0.",
 	}
-	detail := newExtensionDetail(result, "Target 6.7.11.0")
+	detail := newExtensionDetail(result, "Target 6.7.11.0", false)
 	content := ansi.Strip(detail.View(110, 34))
 	assert.Contains(t, content, "Blocked local extension")
 	assert.Contains(t, content, "Update the plugin's shopware/core constraint")
@@ -696,6 +697,7 @@ func TestExtensionDetailVariants(t *testing.T) {
 	}{
 		{backend.ExtOK, "OK"},
 		{backend.ExtNeedsUpdate, "NEEDS UPDATE"},
+		{backend.ExtDowngrade, "DOWNGRADE BLOCKED"},
 		{backend.ExtMismatch, "NEEDS REVIEW"},
 		{backend.ExtDeprecated, "REPLACE REQUIRED"},
 		{backend.ExtBlocked, "BLOCKED"},
@@ -705,28 +707,93 @@ func TestExtensionDetailVariants(t *testing.T) {
 	for _, tc := range cases {
 		result := okResult()
 		result.Status = tc.status
-		detail := newExtensionDetail(result, "Target 6.7.11.0")
+		detail := newExtensionDetail(result, "Target 6.7.11.0", true)
 		content := ansi.Strip(detail.View(110, 34))
 		assert.Contains(t, content, tc.badge, "status %v renders its badge", tc.status)
 		assert.Contains(t, content, "User action")
 	}
+
+	// Before Composer finishes resolving, ExtNeedsUpdate shows provisional
+	// minimum wording; once resolved, it shows the exact selected version.
+	update := okResult()
+	update.Status = backend.ExtNeedsUpdate
+	update.Available = "2.1.0"
+	provisional := newExtensionDetail(update, "Target 6.7.11.0", false)
+	provisionalView := ansi.Strip(provisional.View(110, 34))
+	assert.Contains(t, provisionalView, "2.1.0 or higher")
+	assert.Contains(t, provisionalView, "updates it to 2.1.0+")
+
+	resolved := newExtensionDetail(update, "Target 6.7.11.0", true)
+	resolvedView := ansi.Strip(resolved.View(110, 34))
+	assert.Contains(t, resolvedView, "Target")
+	assert.NotContains(t, resolvedView, "2.1.0 or higher")
+	assert.NotContains(t, resolvedView, "2.1.0+")
 }
 
 func TestExtensionDetailPrefersStoreListingLink(t *testing.T) {
 	result := okResult()
 	result.ChangelogURL = "https://store.shopware.com/swag-demo.html"
-	store := newExtensionDetail(result, "Target 6.7.11.0")
+	store := newExtensionDetail(result, "Target 6.7.11.0", true)
 	content := ansi.Strip(store.View(110, 34))
 	assert.Contains(t, content, "View in Store")
 	assert.Contains(t, content, "Open the Shopware Store listing")
 	assert.NotContains(t, content, "View changelog")
 
 	result.ChangelogURL = "https://packagist.org/packages/swag/demo"
-	packagist := newExtensionDetail(result, "Target 6.7.11.0")
+	packagist := newExtensionDetail(result, "Target 6.7.11.0", true)
 	content = ansi.Strip(packagist.View(110, 34))
 	assert.Contains(t, content, "View changelog")
 	assert.Contains(t, content, "Open release notes in browser")
 	assert.NotContains(t, content, "View in Store")
+}
+
+func TestPreparePanelBlocksRemovedExtension(t *testing.T) {
+	w := wizardAtCheck(t, false)
+	w.Send(specialKey(tea.KeyEnter))
+	require.Equal(t, panelPrepare, w.m.panel)
+
+	gen := w.m.prepareGen
+	w.Send(envStatusMsg{gen: gen, running: true})
+	w.Send(packagistMsg{gen: gen, reachable: true})
+	w.Send(compatDoneMsg{gen: gen, results: []backend.ExtensionResult{okResult()}})
+	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{
+		OK:      true,
+		Changes: []backend.PackageChange{{Name: "swag/demo", From: "2.0.0", Op: "remove"}},
+	}})
+	w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
+
+	assert.False(t, w.m.prepare.ready())
+	content := w.view(t)
+	assert.Contains(t, content, "BLOCKED")
+	assert.Contains(t, content, "removed or incompatible")
+}
+
+func TestReviewPanelShowsAutomaticUpdatesAndPreservesExecutionPlan(t *testing.T) {
+	w := wizardAtCheck(t, false)
+	w.Send(specialKey(tea.KeyEnter))
+
+	gen := w.m.prepareGen
+	w.Send(envStatusMsg{gen: gen, running: true})
+	w.Send(packagistMsg{gen: gen, reachable: true})
+	w.Send(compatDoneMsg{gen: gen, results: []backend.ExtensionResult{okResult()}})
+	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{
+		OK:      true,
+		Changes: []backend.PackageChange{{Name: "swag/demo", From: "2.0.0", To: "2.1.3", Op: "upgrade"}},
+	}})
+	w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
+
+	w.Send(key('c'))
+	require.Equal(t, panelReview, w.m.panel)
+
+	content := w.view(t)
+	assert.Contains(t, content, "1 extensions to update")
+	assert.Contains(t, content, "automatic")
+	assert.Contains(t, content, "0 extensions to review")
+
+	w.m.upgrader.DisableAuditBlock()
+	data := w.m.reportData()
+	assert.Contains(t, data.PlannedChanges, "run Composer with security blocking disabled (COMPOSER_NO_SECURITY_BLOCKING=1)")
+	assert.Contains(t, data.PlannedChanges, "composer update --with-all-dependencies")
 }
 
 func TestReviewPanel(t *testing.T) {

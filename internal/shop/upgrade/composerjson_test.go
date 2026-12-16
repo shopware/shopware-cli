@@ -233,6 +233,36 @@ func TestRewriteComposerJSONPinsOutOfSyncUnchangedConstraint(t *testing.T) {
 	assert.Equal(t, "2.0.0", parsed.Require["acme/plugin"])
 }
 
+func TestPreviewComposerChangesDoesNotModifyDisk(t *testing.T) {
+	dir := t.TempDir()
+	original := testhelper.ComposerJSON{
+		Name: "shopware/production",
+		Require: map[string]string{
+			"shopware/core":              "6.6.10.3",
+			"shopware/deployment-helper": "*",
+			"swag/demo":                  "^2.0",
+		},
+	}.String()
+	testhelper.WriteFile(t, filepath.Join(dir, "composer.json"), original)
+	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testComposerLock)
+
+	changes := newTestUpgrader(t, dir).PreviewComposerChanges("6.7.11.0", map[string]string{"swag/demo": "2.1.3"})
+	assert.ElementsMatch(t, []string{
+		"shopware/core: 6.6.10.3 -> 6.7.11.0",
+		"swag/demo: ^2.0 -> 2.1.3",
+	}, changes)
+
+	onDisk, err := os.ReadFile(filepath.Join(dir, "composer.json"))
+	require.NoError(t, err)
+	assert.Equal(t, original, string(onDisk))
+
+	// Missing composer.json or composer.lock degrades cleanly to nil.
+	assert.Nil(t, newTestUpgrader(t, t.TempDir()).PreviewComposerChanges("6.7.11.0", nil))
+	noLockDir := t.TempDir()
+	testhelper.WriteFile(t, filepath.Join(noLockDir, "composer.json"), original)
+	assert.Nil(t, newTestUpgrader(t, noLockDir).PreviewComposerChanges("6.7.11.0", nil))
+}
+
 func TestRewriteComposerJSONDoesNotMoveRequireDevPackages(t *testing.T) {
 	dir := t.TempDir()
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.json"), testhelper.ComposerJSON{

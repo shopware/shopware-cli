@@ -177,6 +177,22 @@ func lockedExtensions(projectRoot string) ([]lockedExtension, error) {
 	return packages, nil
 }
 
+// PreviewComposerChanges returns the exact composer.json constraint changes
+// RewriteComposerJSON would make, without modifying any file.
+func (u *ProjectUpgrader) PreviewComposerChanges(target string, resolved map[string]string) []string {
+	c, err := composer.ReadJson(filepath.Join(u.projectRoot, "composer.json"))
+	if err != nil {
+		return nil
+	}
+
+	extensions, err := lockedExtensions(u.projectRoot)
+	if err != nil {
+		return nil
+	}
+
+	return applyTargetConstraints(c, target, extensions, resolved)
+}
+
 // RewriteComposerJSON applies the target constraints to the project's real
 // composer.json and saves it, pinning changed extensions to the versions the
 // preflight resolution picked. Used by the runner after the user confirmed

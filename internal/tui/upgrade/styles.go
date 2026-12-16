@@ -45,7 +45,7 @@ func statusDot(s backend.ExtStatus) string {
 		return tui.StateDot(tui.DotOK)
 	case backend.ExtNeedsUpdate, backend.ExtReview, backend.ExtDeprecated:
 		return tui.StateDot(tui.DotWarn)
-	case backend.ExtBlocked, backend.ExtMismatch:
+	case backend.ExtBlocked, backend.ExtMismatch, backend.ExtDowngrade:
 		return tui.StateDot(tui.DotError)
 	}
 	return tui.StateDot(tui.DotPending)

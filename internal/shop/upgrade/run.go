@@ -175,7 +175,7 @@ func (u *ProjectUpgrader) runSteps(ctx context.Context, opts *RunOptions, emit f
 			if err != nil {
 				return err
 			}
-			opts.Report.PlannedChanges = changes
+			opts.Report.ComposerChanges = changes
 			for _, c := range changes {
 				line(c)
 			}

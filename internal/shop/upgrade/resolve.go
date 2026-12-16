@@ -180,7 +180,8 @@ func (r ResolveResult) VersionMap() map[string]string {
 //
 // A successful resolution is the source of truth:
 //   - upgrades flip "ok"/"review"/blocked findings to ExtNeedsUpdate with the resolved release,
-//   - downgrades and removals become ExtBlocked,
+//   - downgrades become ExtDowngrade (which blocks the upgrade),
+//   - removals become ExtBlocked (dropping a package is not compatibility),
 //   - unchanged packages disprove stale metadata blockers and clear stale
 //     "needs update" guesses while preserving non-blocking flags (review/replace).
 func ApplyResolvedVersions(results []ExtensionResult, resolve ResolveResult) {
@@ -206,7 +207,7 @@ func ApplyResolvedVersions(results []ExtensionResult, resolve ResolveResult) {
 			res.Available = ""
 			res.Detail = "The Composer resolution removes this package — it would no longer be installed after the upgrade."
 		case inDiff && change.Op == "downgrade":
-			res.Status = ExtBlocked
+			res.Status = ExtDowngrade
 			res.Available = change.To
 			res.Detail = fmt.Sprintf("Composer resolved this upgrade only by downgrading from %s to %s. Downgrading extensions can break database schema and features.", res.Extension.Version, change.To)
 		case inDiff && change.To != "" && !sameRelease(change.To, res.Extension.Version):
