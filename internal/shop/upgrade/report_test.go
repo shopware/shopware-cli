@@ -73,6 +73,46 @@ func indexOf(haystack, needle string) int {
 	return -1
 }
 
+func TestWriteReportIncludesDowngradeGroup(t *testing.T) {
+	dir := t.TempDir()
+
+	path, err := newTestUpgrader(t, dir).WriteReport(ReportData{
+		ProjectName: "acme-shop",
+		Current:     "6.7.16.0",
+		Target:      "6.7.17.0",
+		Extensions: []ExtensionResult{
+			{
+				Extension: InstalledExtension{Name: "RedMagnalisterSW6", Package: "store.shopware.com/redmagnalistersw6", Version: "3.3.139"},
+				Status:    ExtDowngrade,
+				Available: "3.3.100",
+				Detail:    "Composer resolved this upgrade only by downgrading from 3.3.139 to 3.3.100.",
+			},
+			{
+				Extension: InstalledExtension{Name: "AcmeBlocked", Package: "acme/blocked", Version: "3.0.0"},
+				Status:    ExtBlocked,
+				Detail:    "No compatible release",
+			},
+			{
+				Extension: InstalledExtension{Name: "TcinnAdvancedCheckoutPlugin", Package: "store.shopware.com/tcinnadvancedcheckoutplugin", Version: "2.5.1"},
+				Status:    ExtNeedsUpdate,
+				Available: "2.6.0",
+				Detail:    "Composer resolution updates this extension from 2.5.1 to 2.6.0.",
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	content, err := os.ReadFile(path)
+	require.NoError(t, err)
+	report := string(content)
+
+	assert.Contains(t, report, "## Extensions: Downgrade (blocked) (1)")
+	assert.Contains(t, report, "| RedMagnalisterSW6 | store.shopware.com/redmagnalistersw6 | 3.3.139 | 3.3.100 | downgrade |")
+	assert.Contains(t, report, "## Extensions: Blocked (1)")
+	assert.Contains(t, report, "## Extensions: Needs update (1)")
+	assert.Less(t, indexOf(report, "Downgrade (blocked)"), indexOf(report, "Blocked"), "downgrade section appears first")
+}
+
 func TestWriteReportSkipsEmptyGroups(t *testing.T) {
 	dir := t.TempDir()
 
