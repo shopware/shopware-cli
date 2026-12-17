@@ -114,9 +114,12 @@ type ExtStatus int
 const (
 	// ExtOK: the installed release already allows the target version.
 	ExtOK ExtStatus = iota
-	// ExtNeedsUpdate: a compatible Composer release exists but is newer than
+	// ExtNeedsUpdate: a compatible Composer release exists that is newer than
 	// the installed one.
 	ExtNeedsUpdate
+	// ExtDowngrade: Composer resolved the upgrade only by downgrading this
+	// extension to an older release. Downgrades block the upgrade.
+	ExtDowngrade
 	// ExtMismatch: the Store labels the extension compatible but no Composer
 	// release satisfies the target — Composer is the source of truth.
 	ExtMismatch
@@ -129,9 +132,9 @@ const (
 	ExtReview
 )
 
-// Blocksupgrade reports whether this status prevents starting the upgrade.
+// BlocksUpgrade reports whether this status prevents starting the upgrade.
 func (s ExtStatus) BlocksUpgrade() bool {
-	return s == ExtBlocked || s == ExtMismatch
+	return s == ExtBlocked || s == ExtMismatch || s == ExtDowngrade
 }
 
 // NeedsAttention reports whether this finding requires the user's review —
@@ -145,18 +148,20 @@ func (s ExtStatus) Rank() int {
 	switch s {
 	case ExtBlocked:
 		return 0
-	case ExtMismatch:
+	case ExtDowngrade:
 		return 1
-	case ExtDeprecated:
+	case ExtMismatch:
 		return 2
-	case ExtNeedsUpdate:
+	case ExtDeprecated:
 		return 3
-	case ExtReview:
+	case ExtNeedsUpdate:
 		return 4
-	case ExtOK:
+	case ExtReview:
 		return 5
+	case ExtOK:
+		return 6
 	}
-	return 6
+	return 7
 }
 
 // Label returns the short result column text used in the extension queue.
@@ -166,6 +171,8 @@ func (s ExtStatus) Label() string {
 		return "ok"
 	case ExtNeedsUpdate:
 		return "needs update"
+	case ExtDowngrade:
+		return "downgrade"
 	case ExtMismatch:
 		return "mismatch"
 	case ExtDeprecated:

@@ -66,7 +66,8 @@ points.
 The experimental `project deploy` commands require the `deployment` build tag
 (for now), see `docs/deployment.md`. Without the tag, build, vet and lint skip
 their files; prefix a task with `GOFLAGS=-tags=deployment` to include them, e.g.
-`GOFLAGS=-tags=deployment mise run lint`.
+`GOFLAGS=-tags=deployment mise run lint`. When removing the tag requirement,
+update the availability check in `skills/shopware-cli-deployment/SKILL.md`.
 
 ### Configuration Files
 
