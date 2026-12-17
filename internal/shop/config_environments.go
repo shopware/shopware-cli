@@ -1,15 +1,21 @@
 package shop
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
 
+	"go.uber.org/zap"
 	"gopkg.in/yaml.v3"
+
+	"github.com/shopware/shopware-cli/internal/system"
+	"github.com/shopware/shopware-cli/logging"
 )
 
-// The helpers below add and remove environments.<name> blocks of the
+// The helpers below add, change and remove environments.<name> blocks of the
 // project config in place (via yaml.Node), for the same reason as the url
 // patching: comments, key order, ${VAR} references and unrelated settings of
 // a committed file must survive a change to a single environment.
@@ -22,6 +28,31 @@ func ValidateEnvironmentName(name string) error {
 		return errors.New("use letters, numbers and dashes, starting with a letter or number")
 	}
 	return nil
+}
+
+// EnvironmentChange describes an edit of one environment. Nil fields are left
+// alone; an empty string or a zero port removes the key so the default applies.
+type EnvironmentChange struct {
+	// Name renames the environment.
+	Name *string
+	URL  *string
+
+	Host         *string
+	User         *string
+	Port         *int
+	Directory    *string
+	IdentityFile *string
+	PHPBinary    *string
+}
+
+// Empty reports whether the change leaves the environment untouched.
+func (c EnvironmentChange) Empty() bool {
+	return c.Name == nil && c.URL == nil && !c.ChangesSSH()
+}
+
+// ChangesSSH reports whether any SSH setting is included in the change.
+func (c EnvironmentChange) ChangesSSH() bool {
+	return c.Host != nil || c.User != nil || c.Port != nil || c.Directory != nil || c.IdentityFile != nil || c.PHPBinary != nil
 }
 
 // AddEnvironment appends environments.<name> to the project config file.
@@ -75,6 +106,105 @@ func AddEnvironment(configPath, name string, env *EnvironmentConfig) error {
 	return writeConfigDoc(configPath, doc)
 }
 
+// UpdateEnvironment applies change to environments.<name> of the project config
+// file. The resulting environment is validated before anything is written.
+func UpdateEnvironment(configPath, name string, change EnvironmentChange) error {
+	doc, root, err := loadEnvironmentConfigDoc(configPath)
+	if err != nil {
+		return err
+	}
+
+	environments := configMapValue(root, "environments")
+	var env *yaml.Node
+	if environments != nil && environments.Kind == yaml.MappingNode {
+		env = configMapValue(environments, name)
+	}
+	if env == nil || env.Kind != yaml.MappingNode {
+		return fmt.Errorf("cannot edit environment %q: it is not defined in %s", name, configPath)
+	}
+
+	refs := referencedAnchors(doc)
+	if change.URL != nil || change.ChangesSSH() {
+		if err := rejectSharedAnchor(env, refs); err != nil {
+			return fmt.Errorf("cannot edit environment %q: %w", name, err)
+		}
+	}
+
+	if change.URL != nil {
+		if err := setConfigScalarChecked(env, "url", *change.URL, "!!str", refs); err != nil {
+			return fmt.Errorf("cannot edit environment %q: %w", name, err)
+		}
+	}
+
+	if change.ChangesSSH() {
+		ssh, err := mutableSSHNode(env, name, configPath, refs)
+		if err != nil {
+			return err
+		}
+
+		var port *string
+		if change.Port != nil {
+			port = new("")
+			if *change.Port != 0 {
+				*port = strconv.Itoa(*change.Port)
+			}
+		}
+		// A slice keeps the order of newly appended keys stable.
+		for _, field := range []struct {
+			key, tag string
+			value    *string
+		}{
+			{"host", "!!str", change.Host},
+			{"user", "!!str", change.User},
+			{"port", "!!int", port},
+			{"directory", "!!str", change.Directory},
+			{"identity_file", "!!str", change.IdentityFile},
+			{"php_binary", "!!str", change.PHPBinary},
+		} {
+			if field.value != nil {
+				if err := setConfigScalarChecked(ssh, field.key, *field.value, field.tag, refs); err != nil {
+					return fmt.Errorf("cannot edit environment %q: %w", name, err)
+				}
+			}
+		}
+	}
+
+	targetName := name
+	if change.Name != nil && *change.Name != name {
+		if err := ValidateEnvironmentName(*change.Name); err != nil {
+			return fmt.Errorf("cannot rename environment %q to %q: %w", name, *change.Name, err)
+		}
+		if effectiveMappingValue(environments, *change.Name) != nil {
+			return fmt.Errorf("cannot rename environment %q to %q: it already exists in %s", name, *change.Name, configPath)
+		}
+		if source, err := findExternalEnvironmentSource(configPath, root, *change.Name); err != nil {
+			return fmt.Errorf("cannot rename environment %q to %q: %w", name, *change.Name, err)
+		} else if source != "" {
+			return fmt.Errorf("cannot rename environment %q to %q: it already exists in %s", name, *change.Name, source)
+		}
+		if source, err := findExternalEnvironmentSource(configPath, root, name); err != nil {
+			return fmt.Errorf("cannot rename environment %q to %q: %w", name, *change.Name, err)
+		} else if source != "" {
+			return fmt.Errorf("cannot rename environment %q to %q: %q is also defined in %s; rename or remove it there first", name, *change.Name, name, source)
+		}
+		for i := 0; i+1 < len(environments.Content); i += 2 {
+			if environments.Content[i].Value == name {
+				if err := rejectSharedAnchor(environments.Content[i], refs); err != nil {
+					return fmt.Errorf("cannot rename environment %q to %q: %w", name, *change.Name, err)
+				}
+				environments.Content[i].SetString(*change.Name)
+			}
+		}
+		targetName = *change.Name
+	}
+
+	if err := validateEnvironmentEdit(configPath, doc, name, targetName, change); err != nil {
+		return fmt.Errorf("cannot edit environment %q: %w", name, err)
+	}
+
+	return writeConfigDoc(configPath, doc)
+}
+
 // RemoveEnvironment deletes environments.<name> from the project config file.
 func RemoveEnvironment(configPath, name string) error {
 	doc, root, err := loadEnvironmentConfigDoc(configPath)
@@ -109,6 +239,44 @@ func RemoveEnvironment(configPath, name string) error {
 	}
 
 	return writeConfigDoc(configPath, doc)
+}
+
+func validateEnvironmentEdit(configPath string, doc *yaml.Node, originalName, targetName string, change EnvironmentChange) error {
+	if err := checkEnvironmentAliases(doc); err != nil {
+		return err
+	}
+
+	// Compose the edited document with its local override and includes using
+	// the same rules as ReadConfig, without modifying any file on disk.
+	content, err := yaml.Marshal(doc)
+	if err != nil {
+		return err
+	}
+	ctx := logging.WithLogger(context.Background(), zap.NewNop().Sugar())
+	cfg, err := readConfigWithContent(ctx, configPath, false, content, true)
+	if err != nil {
+		return err
+	}
+	if targetName != originalName {
+		if _, stillDefined := cfg.Environments[originalName]; stillDefined {
+			return fmt.Errorf("%q is still defined after renaming", originalName)
+		}
+	}
+	updated, ok := cfg.Environments[targetName]
+	if !ok || updated == nil {
+		return errors.New("expanded project config has no matching environment")
+	}
+	if change.ChangesSSH() && updated.Type != "ssh" {
+		envType := updated.Type
+		if envType == "" {
+			envType = "local"
+		}
+		return fmt.Errorf("SSH settings cannot be changed on a %s environment", envType)
+	}
+	if err := validateEnvironment(updated); err != nil {
+		return err
+	}
+	return change.checkEffectiveValues(content, targetName, updated)
 }
 
 func checkEnvironmentAliases(doc *yaml.Node) error {
@@ -168,4 +336,44 @@ func scalarNode(value string) *yaml.Node {
 	node := &yaml.Node{}
 	node.SetString(value)
 	return node
+}
+
+// Compare only the fields the caller edited. Decode the proposed base file
+// separately so clearing a key can legitimately reveal a YAML merge default.
+func (c EnvironmentChange) checkEffectiveValues(content []byte, name string, effective *EnvironmentConfig) error {
+	var base struct {
+		Environments map[string]*EnvironmentConfig `yaml:"environments"`
+	}
+	if err := yaml.Unmarshal([]byte(system.ExpandEnv(string(content))), &base); err != nil {
+		return err
+	}
+	proposed := base.Environments[name]
+	if proposed == nil {
+		return errors.New("edited environment is missing from the project file")
+	}
+	var want, got EnvironmentSSHConfig
+	if proposed.SSH != nil {
+		want = *proposed.SSH
+	}
+	if effective.SSH != nil {
+		got = *effective.SSH
+	}
+	fields := []struct {
+		key        string
+		overridden bool
+	}{
+		{"url", c.URL != nil && proposed.URL != effective.URL},
+		{"ssh.host", c.Host != nil && want.Host != got.Host},
+		{"ssh.user", c.User != nil && want.User != got.User},
+		{"ssh.port", c.Port != nil && want.Port != got.Port},
+		{"ssh.directory", c.Directory != nil && want.Directory != got.Directory},
+		{"ssh.identity_file", c.IdentityFile != nil && want.IdentityFile != got.IdentityFile},
+		{"ssh.php_binary", c.PHPBinary != nil && want.PHPBinary != got.PHPBinary},
+	}
+	for _, field := range fields {
+		if field.overridden {
+			return fmt.Errorf("a local override or included config overrides %s, edit it there instead", field.key)
+		}
+	}
+	return nil
 }
