@@ -138,8 +138,9 @@ func copyPackageSource(ctx context.Context, root, stage, temp string, exclude fu
 	defer section.End()
 
 	return system.CopyFilesWithOptions(ctx, root, stage, system.CopyOptions{
-		PreserveTimes: true,
-		Exclude:       func(rel string) bool { return filepath.Join(root, rel) == temp || exclude(rel) },
+		PreserveTimes:          true,
+		PreserveDirectoryModes: true,
+		Exclude:                func(rel string) bool { return filepath.Join(root, rel) == temp || exclude(rel) },
 	})
 }
 

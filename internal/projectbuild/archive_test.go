@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -296,4 +297,36 @@ func TestPackageArchivePreservesContainedSymlinks(t *testing.T) {
 	source, err := os.ReadFile(filepath.Join(root, "target"))
 	require.NoError(t, err)
 	assert.Equal(t, "source", string(source))
+}
+
+func TestCopyPackageSourceDirectoryMetadata(t *testing.T) {
+	t.Parallel()
+	root, stage := t.TempDir(), t.TempDir()
+	parent := filepath.Join(root, "data")
+	child := filepath.Join(parent, "private")
+	require.NoError(t, os.MkdirAll(child, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(child, "file"), []byte("test"), 0o600))
+	stamp := time.Unix(1600000000, 0)
+	for _, path := range []string{parent, child} {
+		require.NoError(t, os.Chtimes(path, stamp, stamp))
+	}
+	if runtime.GOOS != "windows" {
+		require.NoError(t, os.Chmod(child, 0o500))
+		t.Cleanup(func() {
+			assert.NoError(t, os.Chmod(child, 0o700))
+			assert.NoError(t, os.Chmod(filepath.Join(stage, "data", "private"), 0o700))
+		})
+	}
+	require.NoError(t, copyPackageSource(t.Context(), root, stage, "", func(string) bool { return false }))
+	for _, name := range []string{"data", filepath.Join("data", "private")} {
+		src, err := os.Stat(filepath.Join(root, name))
+		require.NoError(t, err)
+		dst, err := os.Stat(filepath.Join(stage, name))
+		require.NoError(t, err)
+		assert.Equal(t, src.ModTime().Unix(), dst.ModTime().Unix())
+		if runtime.GOOS != "windows" {
+			assert.Equal(t, src.Mode().Perm(), dst.Mode().Perm())
+		}
+	}
+	require.FileExists(t, filepath.Join(stage, "data", "private", "file"))
 }

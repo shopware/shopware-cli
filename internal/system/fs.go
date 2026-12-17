@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/sync/errgroup"
@@ -27,9 +28,10 @@ type copyJob struct {
 // CopyOptions controls how a staged tree differs from a cache copy.
 type CopyOptions struct {
 	// Exclude receives a slash-separated path relative to the source root.
-	Exclude       func(string) bool
-	SkipSymlinks  bool
-	PreserveTimes bool
+	Exclude                func(string) bool
+	SkipSymlinks           bool
+	PreserveTimes          bool
+	PreserveDirectoryModes bool
 }
 
 func CopyFiles(ctx context.Context, currentPath string, targetPath string) error {
@@ -95,6 +97,11 @@ func excludedParent(root, target string, opts CopyOptions) bool {
 	return err == nil && rel != "." && opts.Exclude(filepath.ToSlash(rel))
 }
 
+type stagedDirectory struct {
+	path string
+	info fs.FileInfo
+}
+
 func copyDirectoryTree(ctx context.Context, currentPath string, targetPath string, opts CopyOptions) error {
 	jobs := make(chan copyJob, copyFileWorkers)
 	group, ctx := errgroup.WithContext(ctx)
@@ -106,7 +113,8 @@ func copyDirectoryTree(ctx context.Context, currentPath string, targetPath strin
 
 	// WalkDir avoids statting every entry on the walking goroutine. Workers
 	// fetch file metadata once and reuse it for symlinks and permissions.
-	walkErr := filepath.WalkDir(currentPath, walkCopySource(currentPath, targetPath, jobs, ctx, opts))
+	var directories []stagedDirectory
+	walkErr := filepath.WalkDir(currentPath, walkCopySource(currentPath, targetPath, jobs, ctx, opts, &directories))
 	close(jobs)
 
 	// Always join the workers, including when walking fails. Return the actual
@@ -114,7 +122,25 @@ func copyDirectoryTree(ctx context.Context, currentPath string, targetPath strin
 	if err := group.Wait(); err != nil {
 		return err
 	}
-	return walkErr
+	if walkErr != nil {
+		return walkErr
+	}
+	// WalkDir visits parents first. Restore children first, after the last
+	// write, so read-only directories and their timestamps survive staging.
+	for _, dir := range slices.Backward(directories) {
+		if opts.PreserveTimes {
+			stamp := dir.info.ModTime()
+			if err := os.Chtimes(dir.path, stamp, stamp); err != nil {
+				return fmt.Errorf("restore directory time: %w", err)
+			}
+		}
+		if opts.PreserveDirectoryModes {
+			if err := os.Chmod(dir.path, dir.info.Mode().Perm()); err != nil {
+				return fmt.Errorf("restore directory permissions: %w", err)
+			}
+		}
+	}
+	return nil
 }
 
 func runCopyJobs(ctx context.Context, jobs <-chan copyJob, opts CopyOptions) error {
@@ -145,7 +171,7 @@ func runCopyJobs(ctx context.Context, jobs <-chan copyJob, opts CopyOptions) err
 	return nil
 }
 
-func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, ctx context.Context, opts CopyOptions) fs.WalkDirFunc {
+func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, ctx context.Context, opts CopyOptions, directories *[]stagedDirectory) fs.WalkDirFunc {
 	return func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return fmt.Errorf("failed to access path %q: %w", path, err)
@@ -176,7 +202,17 @@ func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, 
 			if relPath == "." {
 				return nil
 			}
-			return ensureCopyTargetDir(targetFilePath)
+			if err := ensureCopyTargetDir(targetFilePath); err != nil {
+				return err
+			}
+			if opts.PreserveTimes || opts.PreserveDirectoryModes {
+				info, err := entry.Info()
+				if err != nil {
+					return fmt.Errorf("read directory metadata: %w", err)
+				}
+				*directories = append(*directories, stagedDirectory{path: targetFilePath, info: info})
+			}
+			return nil
 		}
 
 		select {
