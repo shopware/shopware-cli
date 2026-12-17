@@ -9,6 +9,7 @@ import (
 	"github.com/shopware/shopware-cli/internal/environment"
 	"github.com/shopware/shopware-cli/internal/executor"
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -18,8 +19,9 @@ var projectConfigEnvEditCmd = &cobra.Command{
 	Long: `Change the settings of an environment and keep the rest of the project config
 as it is.
 
-An empty value removes the setting, so the default applies again. The
-environment counts as untested afterwards.`,
+Asks what to change when no setting is passed. An empty value removes the
+setting, so the default applies again. The environment counts as untested
+afterwards.`,
 	Example: `  shopware-cli project config env edit production --host new.example.com --port 2222`,
 	Args:    cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -35,7 +37,18 @@ environment counts as untested afterwards.`,
 		change := envChangeFromFlags(cmd)
 
 		if name == "" || change.Empty() {
-			return errors.New("cannot edit environment: pass the name and the settings to change, e.g. --host")
+			if !system.IsInteractionEnabled(cmd.Context()) {
+				return errors.New("cannot edit environment without interaction: pass the name and the settings to change, e.g. --host")
+			}
+			wizard := newEnvWizard(cmd, project.Path)
+			if name == "" {
+				if name, err = wizard.pick("edit", ""); err != nil {
+					return wizard.direct(err)
+				}
+			}
+			if change.Empty() {
+				return wizard.direct(wizard.edit(name, ""))
+			}
 		}
 
 		env, err := project.Config.ResolveEnvironment(name)
