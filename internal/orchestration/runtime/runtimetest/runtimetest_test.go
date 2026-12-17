@@ -89,3 +89,14 @@ func TestRuntimeReportsRejectedOutput(t *testing.T) {
 	require.ErrorIs(t, err, rejected)
 	assert.Equal(t, 3, result.ExitCode)
 }
+
+func TestRuntimeLeavesStreamsUntouchedWithoutOutput(t *testing.T) {
+	fake := runtimetest.New(func(runtime.Command) runtimetest.Reply { return runtimetest.Reply{} })
+	rejecting := rejectingWriter{err: errors.New("stream is closed")}
+
+	process, err := fake.Start(t.Context(), runtime.Command{Name: "php"}, runtime.Options{Stdout: rejecting, Stderr: rejecting})
+	require.NoError(t, err)
+
+	_, err = process.Wait()
+	require.NoError(t, err)
+}

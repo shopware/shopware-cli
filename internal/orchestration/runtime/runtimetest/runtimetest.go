@@ -70,9 +70,10 @@ func (r *Runtime) Start(ctx context.Context, command runtime.Command, options ru
 	}, nil
 }
 
-// forward writes output to the stream of the caller, if there is one.
+// forward writes output to the stream of the caller, if there is one. Like a
+// real runtime, it leaves the stream untouched when there is no output.
 func forward(stream io.Writer, output string) error {
-	if stream == nil {
+	if stream == nil || output == "" {
 		return nil
 	}
 	_, err := io.WriteString(stream, output)
