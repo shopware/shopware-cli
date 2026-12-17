@@ -1,16 +1,35 @@
 package project
 
 import (
+	"errors"
+
 	"github.com/spf13/cobra"
 
 	"github.com/shopware/shopware-cli/internal/environment"
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/tui"
 )
 
 var projectConfigEnvCmd = &cobra.Command{
 	Use:   "env",
 	Short: "Manage the environments of the project config",
+	Long: `Open a guided menu to list, add, edit, test and remove the environments of the
+project config.
+
+Each action is also available as a subcommand for scripts. Test results are
+remembered per machine and shown as READY or NOT READY.`,
+	Args: cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		if !system.IsInteractionEnabled(cmd.Context()) {
+			return errors.New("cannot open the environments menu without interaction: use the list, add, edit, test or remove subcommand")
+		}
+		project, err := loadEnvProject(cmd)
+		if err != nil {
+			return err
+		}
+		return newEnvWizard(cmd, project.Path).menu()
+	},
 }
 
 func init() {
