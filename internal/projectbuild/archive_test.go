@@ -311,7 +311,7 @@ func TestCopyPackageSourceDirectoryMetadata(t *testing.T) {
 		require.NoError(t, os.Chtimes(path, stamp, stamp))
 	}
 	if runtime.GOOS != "windows" {
-		require.NoError(t, os.Chmod(child, 0o500))
+		require.NoError(t, os.Chmod(child, 0o500|os.ModeSticky|os.ModeSetgid))
 		t.Cleanup(func() {
 			assert.NoError(t, os.Chmod(child, 0o700))
 			assert.NoError(t, os.Chmod(filepath.Join(stage, "data", "private"), 0o700))
@@ -325,7 +325,7 @@ func TestCopyPackageSourceDirectoryMetadata(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, src.ModTime().Unix(), dst.ModTime().Unix())
 		if runtime.GOOS != "windows" {
-			assert.Equal(t, src.Mode().Perm(), dst.Mode().Perm())
+			assert.Equal(t, src.Mode(), dst.Mode())
 		}
 	}
 	require.FileExists(t, filepath.Join(stage, "data", "private", "file"))

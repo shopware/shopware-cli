@@ -135,7 +135,7 @@ func copyDirectoryTree(ctx context.Context, currentPath string, targetPath strin
 			}
 		}
 		if opts.PreserveDirectoryModes {
-			if err := os.Chmod(dir.path, dir.info.Mode().Perm()); err != nil {
+			if err := os.Chmod(dir.path, dir.info.Mode()); err != nil {
 				return fmt.Errorf("restore directory permissions: %w", err)
 			}
 		}
