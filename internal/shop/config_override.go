@@ -206,7 +206,11 @@ func readConfigAsMap(fileName string) (map[string]any, error) {
 		return nil, fmt.Errorf("reading config %s: %w", fileName, err)
 	}
 
-	substituted := system.ExpandEnv(string(fileHandle))
+	return parseConfigAsMap(fileName, fileHandle)
+}
+
+func parseConfigAsMap(fileName string, content []byte) (map[string]any, error) {
+	substituted := system.ExpandEnv(string(content))
 
 	var node yaml.Node
 	if err := yaml.Unmarshal([]byte(substituted), &node); err != nil {
