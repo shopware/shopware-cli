@@ -3,6 +3,7 @@ package shop
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math/rand/v2"
 	"os/exec"
 	"sync"
@@ -16,23 +17,25 @@ import (
 type StartScheduledTaskRunFunc func(ctx context.Context) (*exec.Cmd, error)
 
 // ScheduledTaskRunArgs returns the console arguments for a single scheduled
-// task cycle that exits afterwards. Shopware 6.5 added --no-wait; older
-// versions fall back to a time limit of one second, which also stops the
-// runner after its first cycle.
-func ScheduledTaskRunArgs(projectRoot string, verbose bool) []string {
-	args := []string{"scheduled-task:run"}
-
-	if is, err := IsShopwareVersion(projectRoot, ">=6.5"); err == nil && !is {
-		args = append(args, "--time-limit=1")
-	} else {
-		args = append(args, "--no-wait")
+// task cycle that exits afterwards. It builds on --no-wait, which Shopware
+// added in 6.5.5.0.
+func ScheduledTaskRunArgs(projectRoot string, verbose bool) ([]string, error) {
+	supported, err := IsShopwareVersion(projectRoot, ">=6.5.5.0")
+	if err != nil {
+		return nil, fmt.Errorf("cannot determine the Shopware version: %w", err)
 	}
+
+	if !supported {
+		return nil, errors.New("cannot run scheduled tasks with Shopware older than 6.5.5.0")
+	}
+
+	args := []string{"scheduled-task:run", "--no-wait"}
 
 	if verbose {
 		args = append(args, "-vvv")
 	}
 
-	return args
+	return args, nil
 }
 
 // RunScheduledTasks starts a scheduled task run immediately and then once per
@@ -43,8 +46,16 @@ func ScheduledTaskRunArgs(projectRoot string, verbose bool) []string {
 // released once its process has exited. It blocks until the context is
 // cancelled and all runs have stopped.
 func RunScheduledTasks(ctx context.Context, interval, maxJitter, runTimeout time.Duration, maxConcurrent int, start StartScheduledTaskRunFunc) error {
+	if interval <= 0 {
+		return errors.New("cannot run scheduled tasks without a positive interval")
+	}
+
+	if runTimeout <= 0 {
+		return errors.New("cannot run scheduled tasks without a positive run timeout")
+	}
+
 	if maxConcurrent < 1 {
-		return errors.New("max concurrent scheduled task runs must be at least 1")
+		return errors.New("cannot run scheduled tasks with fewer than one concurrent run")
 	}
 
 	slots := make(chan struct{}, maxConcurrent)
@@ -64,7 +75,7 @@ func RunScheduledTasks(ctx context.Context, interval, maxJitter, runTimeout time
 		if err != nil {
 			runCancel()
 			<-slots
-			logging.FromContext(ctx).Error(err)
+			logging.FromContext(ctx).Errorf("Cannot start scheduled task run: %v", err)
 			return
 		}
 
@@ -82,7 +93,7 @@ func RunScheduledTasks(ctx context.Context, interval, maxJitter, runTimeout time
 			case runCtx.Err() != nil:
 				logging.FromContext(ctx).Errorf("Scheduled task run did not finish within %s and was stopped", runTimeout)
 			case err != nil:
-				logging.FromContext(ctx).Error(err)
+				logging.FromContext(ctx).Errorf("Scheduled task run failed: %v", err)
 			}
 		}()
 	}

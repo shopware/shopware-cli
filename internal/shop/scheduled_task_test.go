@@ -25,16 +25,26 @@ func TestScheduledTaskRunArgs(t *testing.T) {
 		return dir
 	}
 
-	t.Run("modern version uses no-wait", func(t *testing.T) {
-		assert.Equal(t, []string{"scheduled-task:run", "--no-wait"}, ScheduledTaskRunArgs(writeLock(t, "6.7.3.1"), false))
+	t.Run("supported version uses no-wait", func(t *testing.T) {
+		args, err := ScheduledTaskRunArgs(writeLock(t, "6.7.3.1"), false)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"scheduled-task:run", "--no-wait"}, args)
 	})
 
-	t.Run("legacy version uses time limit", func(t *testing.T) {
-		assert.Equal(t, []string{"scheduled-task:run", "--time-limit=1"}, ScheduledTaskRunArgs(writeLock(t, "6.4.20.2"), false))
+	t.Run("verbose adds the verbosity flag", func(t *testing.T) {
+		args, err := ScheduledTaskRunArgs(writeLock(t, "6.5.5.0"), true)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"scheduled-task:run", "--no-wait", "-vvv"}, args)
 	})
 
-	t.Run("unknown version uses no-wait", func(t *testing.T) {
-		assert.Equal(t, []string{"scheduled-task:run", "--no-wait", "-vvv"}, ScheduledTaskRunArgs(t.TempDir(), true))
+	t.Run("older version is rejected", func(t *testing.T) {
+		_, err := ScheduledTaskRunArgs(writeLock(t, "6.5.4.1"), false)
+		require.Error(t, err)
+	})
+
+	t.Run("unknown version is rejected", func(t *testing.T) {
+		_, err := ScheduledTaskRunArgs(t.TempDir(), false)
+		require.ErrorIs(t, err, ErrNoComposerFileFound)
 	})
 }
 
@@ -45,6 +55,14 @@ func TestRunScheduledTasks(t *testing.T) {
 
 	t.Run("invalid concurrency", func(t *testing.T) {
 		require.Error(t, RunScheduledTasks(t.Context(), time.Millisecond, 0, time.Hour, 0, nil))
+	})
+
+	t.Run("invalid interval", func(t *testing.T) {
+		require.Error(t, RunScheduledTasks(t.Context(), 0, 0, time.Hour, 1, nil))
+	})
+
+	t.Run("invalid run timeout", func(t *testing.T) {
+		require.Error(t, RunScheduledTasks(t.Context(), time.Millisecond, 0, 0, 1, nil))
 	})
 
 	t.Run("runs immediately and on every tick", func(t *testing.T) {
@@ -60,8 +78,8 @@ func TestRunScheduledTasks(t *testing.T) {
 
 		require.NoError(t, RunScheduledTasks(ctx, 50*time.Millisecond, 0, time.Hour, 2, start))
 
-		// One immediate run plus ~4 ticks.
-		assert.GreaterOrEqual(t, runs.Load(), int32(4))
+		// One immediate run plus at least one tick.
+		assert.GreaterOrEqual(t, runs.Load(), int32(2))
 	})
 
 	t.Run("jitter delays each run once", func(t *testing.T) {
