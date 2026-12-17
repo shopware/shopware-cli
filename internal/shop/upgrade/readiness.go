@@ -289,7 +289,29 @@ func discoverExtensions(ctx context.Context, projectRoot string) []InstalledExte
 		underVendor := err == nil && rel != "." && rel != ".." &&
 			!strings.HasPrefix(rel, ".."+string(filepath.Separator))
 
-		info := lockInfo[pkg]
+		// Prefer the composer.lock package name for vendor-installed
+		// extensions: Store packages (store.shopware.com/<name>) often
+		// declare a different internal name in their own composer.json, and
+		// Composer-installed apps have no composer.json name at all.
+		var info lockExtInfo
+		if underVendor {
+			vendorPkg := filepath.ToSlash(rel)
+			if locked, ok := lockInfo[strings.ToLower(vendorPkg)]; ok {
+				info = locked
+			} else if pkg == "" {
+				pkg = vendorPkg
+			}
+		}
+		if !info.inLock && pkg != "" {
+			info = lockInfo[strings.ToLower(pkg)]
+		}
+		if info.inLock {
+			pkg = info.name
+			if ver == "" {
+				ver = info.version
+			}
+		}
+
 		isManaged := underVendor || info.inLock
 
 		require := info.require
@@ -312,12 +334,14 @@ func discoverExtensions(ctx context.Context, projectRoot string) []InstalledExte
 }
 
 type lockExtInfo struct {
+	name          string
+	version       string
 	require       map[string]string
 	pathInstalled bool
 	inLock        bool
 }
 
-// lockExtensionInfo indexes composer.lock packages by name.
+// lockExtensionInfo indexes composer.lock packages by lowercase package name.
 func lockExtensionInfo(projectRoot string) map[string]lockExtInfo {
 	lock, err := composer.ReadLock(filepath.Join(projectRoot, "composer.lock"))
 	if err != nil {
@@ -327,7 +351,9 @@ func lockExtensionInfo(projectRoot string) map[string]lockExtInfo {
 	info := make(map[string]lockExtInfo, len(lock.Packages)+len(lock.PackagesDev))
 	add := func(pkgs []composer.LockPackage) {
 		for _, pkg := range pkgs {
-			info[pkg.Name] = lockExtInfo{
+			info[strings.ToLower(pkg.Name)] = lockExtInfo{
+				name:          pkg.Name,
+				version:       strings.TrimPrefix(pkg.Version, "v"),
 				require:       pkg.Require,
 				pathInstalled: pkg.Dist.Type == "path",
 				inLock:        true,

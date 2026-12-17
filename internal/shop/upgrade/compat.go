@@ -44,14 +44,18 @@ func (u *ProjectUpgrader) CheckExtensions(ctx context.Context, current, target *
 		results = append(results, res)
 	}
 
+	sortExtensionResults(results)
+
+	return results
+}
+
+func sortExtensionResults(results []ExtensionResult) {
 	sort.SliceStable(results, func(i, j int) bool {
 		if results[i].Status.Rank() != results[j].Status.Rank() {
 			return results[i].Status.Rank() < results[j].Status.Rank()
 		}
 		return results[i].Extension.Name < results[j].Extension.Name
 	})
-
-	return results
 }
 
 // loadStoreStatus queries the Shopware Store update check. Store metadata is
@@ -169,9 +173,12 @@ func classifyExtension(ctx context.Context, repos *repository.Set, target *versi
 		res.ChangelogURL = changelogURL(client.URL(), ext.Package)
 	}
 
+	extVersion, extVersionErr := version.NewVersion(strings.TrimPrefix(ext.Version, "v"))
+
 	installedCompatible := false
 	sawConstraint := false
-	var lowestCompatible *version.Version
+	var lowestUpgrade *version.Version
+	var highestDowngrade *version.Version
 
 	for _, rel := range pkg.Versions {
 		constraint := shopwareConstraintOf(rel)
@@ -191,11 +198,21 @@ func classifyExtension(ctx context.Context, repos *repository.Set, target *versi
 			continue
 		}
 
-		if extVersion, err := version.NewVersion(strings.TrimPrefix(ext.Version, "v")); err == nil && relVersion.Equal(extVersion) {
-			installedCompatible = true
+		if extVersionErr == nil {
+			switch {
+			case relVersion.Equal(extVersion):
+				installedCompatible = true
+				continue
+			case relVersion.LessThan(extVersion):
+				if highestDowngrade == nil || relVersion.GreaterThan(highestDowngrade) {
+					highestDowngrade = relVersion
+				}
+				continue
+			}
 		}
-		if lowestCompatible == nil || relVersion.LessThan(lowestCompatible) {
-			lowestCompatible = relVersion
+
+		if lowestUpgrade == nil || relVersion.LessThan(lowestUpgrade) {
+			lowestUpgrade = relVersion
 		}
 	}
 
@@ -204,10 +221,13 @@ func classifyExtension(ctx context.Context, repos *repository.Set, target *versi
 		res.Status = ExtOK
 		res.Available = ext.Version
 		res.Detail = "The installed release already supports the selected Shopware version."
-	case lowestCompatible != nil:
+	case lowestUpgrade != nil:
 		res.Status = ExtNeedsUpdate
-		res.Available = lowestCompatible.String()
+		res.Available = lowestUpgrade.String()
 		res.Detail = "A compatible Composer release is available; the upgrade updates the extension automatically."
+	case highestDowngrade != nil:
+		res.Status = ExtBlocked
+		res.Detail = fmt.Sprintf("No release >= %s supports Shopware %s (only older release %s matches, which would downgrade the extension).", ext.Version, target, highestDowngrade)
 	case !sawConstraint:
 		// No release declares a Shopware constraint (some repositories strip
 		// require metadata) — that is "unknown", not "incompatible". The

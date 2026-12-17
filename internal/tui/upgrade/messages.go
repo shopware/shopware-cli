@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync/atomic"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/shyim/go-version"
@@ -62,8 +63,10 @@ type phpInfoMsg struct {
 	installed   string
 }
 
-// reportWrittenMsg is the outcome of "Export report".
+// reportWrittenMsg is the outcome of "Export report". gen is non-zero for
+// automatic preparation exports so superseded runs cannot overwrite UI state.
 type reportWrittenMsg struct {
+	gen  int
 	path string
 	err  error
 }
@@ -144,6 +147,22 @@ func exportReportCmd(u *backend.ProjectUpgrader, data backend.ReportData) tea.Cm
 	return func() tea.Msg {
 		path, err := u.WriteReport(data)
 		return reportWrittenMsg{path: path, err: err}
+	}
+}
+
+// exportPrepareReportCmd writes the preparation failure report only while gen
+// is still the active preparation generation, preventing a superseded run from
+// overwriting a newer report.md or emitting a stale completion message.
+func exportPrepareReportCmd(u *backend.ProjectUpgrader, data backend.ReportData, gen int, activeGen *atomic.Int64) tea.Cmd {
+	return func() tea.Msg {
+		if activeGen != nil && int(activeGen.Load()) != gen {
+			return nil
+		}
+		path, err := u.WriteReport(data)
+		if activeGen != nil && int(activeGen.Load()) != gen {
+			return nil
+		}
+		return reportWrittenMsg{gen: gen, path: path, err: err}
 	}
 }
 
