@@ -110,8 +110,9 @@ func (*Runtime) Start(ctx context.Context, command runtime.Command, options runt
 
 	p.started = time.Now()
 	p.logger = logging.FromContext(ctx).With("runtime", "local", "pid", cmd.Process.Pid)
+	// The environment is left out because it can hold credentials.
 	p.logger.Debugw("Started local command", "event", "process_started",
-		"executable", command.Name, "directory", command.Dir, "argument_count", len(command.Args))
+		"executable", command.Name, "directory", command.Dir, "arguments", command.Args)
 
 	p.output.start()
 	go p.reap(ctx, context.AfterFunc(ctx, func() { p.terminateOnCancel(ctx) }))

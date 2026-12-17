@@ -359,13 +359,13 @@ func TestFileStreamsRemainOwnedByCaller(t *testing.T) {
 	}
 }
 
-func TestLocalDebugLoggingOmitsSensitiveData(t *testing.T) {
+func TestLocalDebugLoggingShowsTheCommandWithoutSensitiveData(t *testing.T) {
 	core, observed := observer.New(zap.DebugLevel)
 	ctx := logging.WithLogger(t.Context(), zap.New(core).Sugar())
-	const argumentSecret = "argument-secret-not-for-logs"
+	const argument = "argument-for-logs"
 	const environmentSecret = "environment-secret-not-for-logs"
 	failure := errors.New("sensitive stream payload")
-	cmd := helper(t, "payloads", argumentSecret)
+	cmd := helper(t, "payloads", argument)
 	cmd.Env["LOCAL_LOGGING_SECRET"] = environmentSecret
 
 	process, err := local.New().Start(ctx, cmd, runtime.Options{Stdout: failingWriter{err: failure}})
@@ -382,10 +382,12 @@ func TestLocalDebugLoggingOmitsSensitiveData(t *testing.T) {
 	require.Len(t, started, 1)
 	require.Len(t, completed, 1, "completion belongs to the process, not each Wait call")
 
+	assert.Contains(t, started[0].ContextMap()["arguments"], argument)
+
 	encoded, err := json.Marshal(observed.All())
 	require.NoError(t, err)
 	secrets := []string{
-		argumentSecret, environmentSecret, "stdout-payload-not-for-logs", "stderr-payload-not-for-logs", failure.Error(),
+		environmentSecret, "stdout-payload-not-for-logs", "stderr-payload-not-for-logs", failure.Error(),
 	}
 	for _, secret := range secrets {
 		assert.NotContains(t, string(encoded), secret)

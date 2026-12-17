@@ -90,16 +90,16 @@ func TestTerminalAllocationIsUnsupported(t *testing.T) {
 	assert.Empty(t, host.calls)
 }
 
-func TestDebugLoggingOmitsSensitiveData(t *testing.T) {
+func TestDebugLoggingShowsTheCommandWithoutSensitiveData(t *testing.T) {
 	core, observed := observer.New(zap.DebugLevel)
 	ctx := logging.WithLogger(t.Context(), zap.New(core).Sugar())
 
-	const argumentSecret = "argument-secret-not-for-logs"
+	const argument = "argument-for-logs"
 
 	const environmentSecret = "environment-secret-not-for-logs"
 
 	host := &fakeHost{replies: map[string]reply{"start": {stdout: "stdout-payload-not-for-logs"}}}
-	command := runtime.Command{Name: "tool", Args: []string{argumentSecret}, Env: map[string]string{"TOKEN": environmentSecret}}
+	command := runtime.Command{Name: "tool", Args: []string{argument}, Env: map[string]string{"TOKEN": environmentSecret}}
 
 	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, command, runtime.Options{Stdout: io.Discard})
 	require.NoError(t, err)
@@ -107,13 +107,15 @@ func TestDebugLoggingOmitsSensitiveData(t *testing.T) {
 	_, err = process.Wait()
 	require.NoError(t, err)
 
-	assert.Len(t, observed.FilterField(zap.String("event", "container_started")).All(), 1)
+	started := observed.FilterField(zap.String("event", "container_started")).All()
+	require.Len(t, started, 1)
+	assert.Equal(t, []any{argument}, started[0].ContextMap()["arguments"])
 	assert.Len(t, observed.FilterField(zap.String("event", "container_completed")).All(), 1)
 
 	encoded, err := json.Marshal(observed.All())
 	require.NoError(t, err)
 
-	for _, secret := range []string{argumentSecret, environmentSecret, "stdout-payload-not-for-logs"} {
+	for _, secret := range []string{environmentSecret, "stdout-payload-not-for-logs"} {
 		assert.NotContains(t, string(encoded), secret)
 	}
 }

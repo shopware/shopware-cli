@@ -5,14 +5,12 @@ import (
 	"errors"
 	"runtime"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/shopware/shopware-cli/internal/orchestration/executor"
 	executionruntime "github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/internal/validation"
-	"github.com/shopware/shopware-cli/logging"
 )
 
 type ToolError = validation.ToolError
@@ -114,8 +112,6 @@ func (e *ToolExecution) Run(ctx context.Context, operation string, cmd *executor
 		Dir:       description.Dir,
 		ExitCode:  -1,
 	}
-	// The environment is left out because it can hold credentials.
-	logging.FromContext(ctx).Debugf("Executing command: %s", strings.Join(result.Command, " "))
 
 	started := time.Now()
 	process, err := cmd.Start(ctx, executor.Options{Capture: executor.CaptureSeparate})
