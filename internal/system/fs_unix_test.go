@@ -13,6 +13,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestVerifyDirectorySetgid(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	require.NoError(t, restoreDirectoryMode(dir, 0o750|os.ModeSetgid))
+
+	// Simulate a filesystem that accepted chmod but dropped setgid.
+	require.NoError(t, os.Chmod(dir, 0o750))
+	err := verifyDirectorySetgid(dir)
+	require.ErrorContains(t, err, "setgid")
+	assert.ErrorContains(t, err, dir)
+
+	err = verifyDirectorySetgid(filepath.Join(dir, "missing"))
+	require.ErrorIs(t, err, os.ErrNotExist)
+}
+
 func TestCopyFilesNamedPipe(t *testing.T) {
 	t.Parallel()
 	src, dst := t.TempDir(), t.TempDir()

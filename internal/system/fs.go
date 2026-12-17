@@ -135,10 +135,33 @@ func copyDirectoryTree(ctx context.Context, currentPath string, targetPath strin
 			}
 		}
 		if opts.PreserveDirectoryModes {
-			if err := os.Chmod(dir.path, dir.info.Mode()); err != nil {
-				return fmt.Errorf("restore directory permissions: %w", err)
+			if err := restoreDirectoryMode(dir.path, dir.info.Mode()); err != nil {
+				return err
 			}
 		}
+	}
+	return nil
+}
+
+func restoreDirectoryMode(path string, mode fs.FileMode) error {
+	if err := os.Chmod(path, mode); err != nil {
+		return fmt.Errorf("restore directory permissions for %q: %w", path, err)
+	}
+	// Linux can silently clear setgid when the caller does not belong to
+	// the staged directory's group. Only these directories need a second check.
+	if mode&os.ModeSetgid != 0 {
+		return verifyDirectorySetgid(path)
+	}
+	return nil
+}
+
+func verifyDirectorySetgid(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("check staged directory permissions for %q: %w", path, err)
+	}
+	if info.Mode()&os.ModeSetgid == 0 {
+		return fmt.Errorf("could not preserve setgid on staged directory %q", path)
 	}
 	return nil
 }
