@@ -15,12 +15,28 @@ var projectConfigEnvCmd = &cobra.Command{
 
 func init() {
 	projectConfigCmd.AddCommand(projectConfigEnvCmd)
-	projectConfigEnvCmd.AddCommand(projectConfigEnvListCmd, projectConfigEnvTestCmd)
+	projectConfigEnvCmd.AddCommand(projectConfigEnvListCmd, projectConfigEnvAddCmd, projectConfigEnvEditCmd, projectConfigEnvTestCmd, projectConfigEnvRemoveCmd)
 
 	projectConfigEnvListCmd.Flags().Bool("refresh", false, "Test all environments before listing their status")
 	projectConfigEnvListCmd.Flags().String("format", string(tui.TableFormatTable), "Output format (table, json)")
+
+	for _, cmd := range []*cobra.Command{projectConfigEnvAddCmd, projectConfigEnvEditCmd} {
+		cmd.Flags().String("url", "", "Shop URL of the environment")
+		cmd.Flags().String("host", "", "SSH host name or IP address")
+		cmd.Flags().String("directory", "", "Absolute path of the Shopware project on the remote host")
+		cmd.Flags().String("user", "", "SSH user")
+		cmd.Flags().Int("port", 0, "SSH port")
+		cmd.Flags().String("identity-file", "", "Path to the SSH private key file")
+		cmd.Flags().String("php-binary", "", "PHP binary on the remote host")
+	}
+	projectConfigEnvAddCmd.Flags().Bool("test", false, "Test the environment after adding it")
+	projectConfigEnvEditCmd.Flags().String("name", "", "New name of the environment")
 	projectConfigEnvTestCmd.Flags().Bool("all", false, "Test every environment of the project config")
-	projectConfigEnvTestCmd.ValidArgsFunction = completeEnvironmentNames
+	projectConfigEnvRemoveCmd.Flags().Bool("force", false, "Remove without confirmation")
+
+	for _, cmd := range []*cobra.Command{projectConfigEnvEditCmd, projectConfigEnvTestCmd, projectConfigEnvRemoveCmd} {
+		cmd.ValidArgsFunction = completeEnvironmentNames
+	}
 }
 
 func loadEnvProject(cmd *cobra.Command) (*environment.Project, error) {
