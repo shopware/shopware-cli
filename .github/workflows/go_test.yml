@@ -72,6 +72,11 @@ jobs:
         env:
           GOFLAGS: -tags=deployment
 
+      - name: Test the execution runtime's signal handling (sandboxed, no network)
+        run: ./scripts/run-tests.sh ./cmd
+        env:
+          GOFLAGS: -tags=executionv2
+
       - name: Upload code coverage
         uses: codecov/codecov-action@v7.1.1
         with:

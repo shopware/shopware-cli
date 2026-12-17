@@ -46,6 +46,11 @@ points.
   see `docs/adr/2026-10-22-unified-tool-results.md`
 - **`internal/executor/`** - Runs console, Composer, PHP and npm commands in the
   project's environment (local, Docker or SSH)
+- **`internal/orchestration/`** - Command execution with `runtime` contracts,
+  `runtime/local` for host processes and `executor` for commands with PHP and
+  Node.js builders. Commands get their executor from
+  `orchestration.NewExecutor()`, the single place that selects the runtime (see
+  `docs/adr/2026-11-10-execution-runtime-model.md`)
 - **`internal/docker/`** - Generates the Docker Compose setup for local project
   environments
 - **`internal/proxy/`** - Local proxy to run many shops at once, see
