@@ -78,10 +78,9 @@ for one.
 
 The engine of an environment of type `docker` is the one pinned
 in `SHOPWARE_CLI_CONTAINER_RUNTIME`, then the one pinned as `container.runtime`
-in the project configuration, then the only installed one. With several
-installed engines and no pin, the CLI asks in a terminal and uses Docker
-otherwise, so existing unattended runs keep their engine. A named engine is
-never replaced by another one.
+in the project configuration, then the first installed one of Docker and
+Podman, in that order. A named engine is never replaced by another one.
+`--verbose` shows the selected runtime and the reason for it.
 
 ### Dispatch through the orchestration API
 

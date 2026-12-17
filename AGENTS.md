@@ -82,13 +82,12 @@ itself again in its own image with the same arguments, without `--runtime` (see
 `docs/adr/2026-11-11-containerized-qa.md`). For a project environment of type
 `docker`, `orchestration.SelectRuntime` takes the engine from
 `SHOPWARE_CLI_CONTAINER_RUNTIME`, then from `container.runtime` in the project
-config, then from the only installed engine. With several engines and no pin
-the command asks, or uses Docker without a terminal.
-A command that can run in a container calls `orchestration.RunInContainer`
-with an `orchestration.WrappedCommand` first and runs itself when that reports
-false. `RunInContainer` selects the runtime, asks for the engine, and starts
-the wrapped CLI. A project command passes `shop.ReadContainerSettings` as the
-command's `Project`.
+config, then the first installed engine, Docker before Podman. `--verbose` shows
+the decision and every command a runtime starts. A command that can run in a
+container calls `orchestration.RunInContainer` with an
+`orchestration.WrappedCommand` first and runs itself when that reports false.
+`RunInContainer` selects the runtime and starts the wrapped CLI. A project
+command passes `shop.ReadContainerSettings` as the command's `Project`.
 `orchestration.RunWrappedCLI` starts the wrapped CLI, and
 `orchestration.WorkspaceContainerOptions` describes its container. The image
 sets `SHOPWARE_CLI_TOOLING_CONTEXT`, so a CLI in the image never starts another

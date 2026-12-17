@@ -6,15 +6,10 @@ import (
 	"fmt"
 	"os"
 
-	"charm.land/huh/v2"
-	"github.com/mattn/go-isatty"
-
 	"github.com/shopware/shopware-cli/internal/orchestration/executor"
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime/docker"
-	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/tracking"
-	"github.com/shopware/shopware-cli/internal/tui"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -51,9 +46,7 @@ type WrappedCommand struct {
 // runtime or its project selects one, and reports whether it did. A caller
 // that gets false runs the command itself.
 //
-// It asks for the container engine when several are installed and none is
-// pinned. Without a terminal it takes the first of them, which is Docker. A
-// CLI that printed its failure in the container returns a silent error.
+// A CLI that printed its failure in the container returns a silent error.
 func RunInContainer(ctx context.Context, command WrappedCommand) (bool, error) {
 	if err := ValidateRuntime(command.Runtime); err != nil {
 		return true, err
@@ -73,15 +66,10 @@ func RunInContainer(ctx context.Context, command WrappedCommand) (bool, error) {
 	return true, startWrapped(ctx, command, selected)
 }
 
-// selectWrapped returns the runtime of command. It asks for the container
-// engine when several are installed and none is pinned, or takes the first
-// one without a terminal.
+// selectWrapped returns the runtime of command. A CLI in its own image never
+// starts another container.
 func selectWrapped(ctx context.Context, command WrappedCommand) (string, error) {
-	if command.Runtime == RuntimeLocal {
-		return RuntimeLocal, nil
-	}
-
-	if InCLIImage() {
+	if command.Runtime != RuntimeLocal && InCLIImage() {
 		if command.Runtime != "" {
 			logging.FromContext(ctx).Infof("Running in the CLI image (%s is set), no container is started", InCLIImageEnv)
 		}
@@ -89,18 +77,7 @@ func selectWrapped(ctx context.Context, command WrappedCommand) (string, error) 
 		return RuntimeLocal, nil
 	}
 
-	selected, err := SelectRuntime(command.Runtime, command.Project.EnvironmentType, command.Project.PinnedRuntime)
-
-	var undecided *UndecidedRuntimeError
-
-	if errors.As(err, &undecided) {
-		if canAsk(ctx) {
-			return askRuntime(ctx, undecided.Installed)
-		}
-
-		selected, err = undecided.Installed[0], nil
-	}
-
+	selected, err := SelectRuntime(ctx, command.Runtime, command.Project.EnvironmentType, command.Project.PinnedRuntime)
 	if err == nil && selected != RuntimeLocal && command.Runtime == "" {
 		logging.FromContext(ctx).Infof("Running in a container of %s", selected)
 	}
@@ -143,41 +120,6 @@ func wrappedContainerOptions(ctx context.Context, phpVersion, source, directory,
 	options.Env[tracking.RuntimeEnv] = engine
 
 	return options, nil
-}
-
-// canAsk reports whether the user can answer a question. The question is
-// drawn on stderr, so a redirected stderr would hide it.
-func canAsk(ctx context.Context) bool {
-	return system.IsInteractionEnabled(ctx) && isatty.IsTerminal(os.Stderr.Fd())
-}
-
-// askRuntime lets the user choose one of the installed container engines.
-func askRuntime(ctx context.Context, installed []string) (string, error) {
-	selected := installed[0]
-
-	form := huh.NewForm(huh.NewGroup(
-		huh.NewSelect[string]().
-			Title("Several container engines are installed. Which one runs the command?").
-			Options(huh.NewOptions(installed...)...).
-			Value(&selected),
-	)).WithTheme(tui.ShopwareTheme()).WithOutput(os.Stderr)
-
-	err := form.RunWithContext(ctx)
-	if ctx.Err() != nil {
-		return "", context.Cause(ctx)
-	}
-
-	if errors.Is(err, huh.ErrUserAborted) {
-		return "", tracking.NewCancelled("no container engine chosen")
-	}
-
-	if err != nil {
-		return "", fmt.Errorf("cannot choose a container engine: %w", err)
-	}
-
-	logging.FromContext(ctx).Infof("Pin the engine with \"container.runtime: %s\" in the project config or with %s to skip this question", selected, ContainerRuntimeEnv)
-
-	return selected, nil
 }
 
 // withImageHint tells the user of a development build how to build the image
