@@ -76,15 +76,24 @@ func (s *SSHExecutor) quotedPHP() string {
 // account, without a directory change or a TTY.
 // Callers own stdin, stdout and stderr independently through Process.Cmd.
 func (s *SSHExecutor) RemotePHPCommand(ctx context.Context, args ...string) *Process {
-	command := []string{"exec"}
-	if s.envCfg != nil && s.envCfg.SSH != nil && s.envCfg.SSH.BecomeUser != "" {
-		command = append(command, "sudo", "-n", "-H", "-u", shellQuoteArg(s.envCfg.SSH.BecomeUser), "--")
+	var becomeUser string
+	if s.envCfg != nil && s.envCfg.SSH != nil {
+		becomeUser = s.envCfg.SSH.BecomeUser
+	}
+	command := "exec " + s.deploymentPHP(becomeUser, args...)
+	return newProcess(exec.CommandContext(ctx, "ssh", append(s.sshArgs(), "-T", "--", s.target(), command)...))
+}
+
+func (s *SSHExecutor) deploymentPHP(becomeUser string, args ...string) string {
+	var command []string
+	if becomeUser != "" {
+		command = append(command, "sudo", "-n", "-H", "-u", shellQuoteArg(becomeUser), "--")
 	}
 	command = append(command, s.quotedPHP())
 	for _, arg := range args {
 		command = append(command, shellQuoteArg(arg))
 	}
-	return newProcess(exec.CommandContext(ctx, "ssh", append(s.sshArgs(), "-T", "--", s.target(), strings.Join(command, " "))...))
+	return strings.Join(command, " ")
 }
 
 // target is the ssh destination. Callers pass "--" before it, so a host or
