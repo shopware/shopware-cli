@@ -30,8 +30,8 @@ type Generator struct {
 	Short string
 	// Args documents the positional arguments, e.g. "ENTITY...".
 	// It is empty for generators that take no arguments.
-	Args string
-	Title string
+	Args        string
+	Title       string
 	Description string
 
 	build func(plugin PluginInfo, args []string) (output, error)

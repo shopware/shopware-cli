@@ -21,18 +21,18 @@ const (
 
 // CreateOptions contains the choices used to create extension scaffolding.
 type CreateOptions struct {
-	Name   string
-	Vendor string
-	Type   ExtensionType
-	Store  bool
+	Name       string
+	Vendor     string
+	Type       ExtensionType
+	Store      bool
 	Generators []string
 }
 
 type ExtensionInfo struct {
-	Options CreateOptions
-	ProjectDir string
+	Options       CreateOptions
+	ProjectDir    string
 	TechnicalName string
-	ExtensionDir string
+	ExtensionDir  string
 }
 
 // Create writes extension scaffolding in the closest Shopware project.
@@ -43,12 +43,12 @@ func Create(ctx context.Context, opts CreateOptions) (err error) {
 
 	var createBaseFiles func(string, string, string) error
 	switch opts.Type {
-		case Plugin:
-			createBaseFiles = scaffolding.CreatePluginFiles
-		case Theme:
-			createBaseFiles = scaffolding.CreateThemeFiles
-		default:
-			return fmt.Errorf("unsupported extension type %q", opts.Type)
+	case Plugin:
+		createBaseFiles = scaffolding.CreatePluginFiles
+	case Theme:
+		createBaseFiles = scaffolding.CreateThemeFiles
+	default:
+		return fmt.Errorf("unsupported extension type %q", opts.Type)
 	}
 
 	projectDir, err := shop.FindClosestShopwareProject(false)
@@ -82,11 +82,11 @@ func Create(ctx context.Context, opts CreateOptions) (err error) {
 	generatorsMap := scaffolding.GeneratorsByTitle()
 
 	pluginInfo := scaffolding.PluginInfo{
-		Dir: extensionDir,
-		Namespace:         scaffolding.DeriveNamespace(opts.Vendor, opts.Name),
-		ClassName:       scaffolding.DeriveClassName(opts.Vendor, opts.Name),
+		Dir:       extensionDir,
+		Namespace: scaffolding.DeriveNamespace(opts.Vendor, opts.Name),
+		ClassName: scaffolding.DeriveClassName(opts.Vendor, opts.Name),
 	}
-	
+
 	// Run the selected generators for the plugin.
 	for _, title := range opts.Generators {
 		generator, ok := generatorsMap[title]
@@ -136,4 +136,4 @@ Todos:
 - remove add command?
 - add a summary and confirmation step
 - better naming for generatros "name" and "title" variables
- */
+*/
