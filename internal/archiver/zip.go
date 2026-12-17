@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/shopware/shopware-cli/internal/system"
 )
 
 // Unzip extracts an archive, checking cancellation between reads.
@@ -105,6 +107,9 @@ func AddZipFiles(w *zip.Writer, basePath, baseInZip string) error {
 	}
 
 	for _, file := range files {
+		if system.SkipCopyName(file.Name()) || (!file.IsDir() && !file.Type().IsRegular()) {
+			continue
+		}
 		if file.IsDir() {
 			// Add files of directory recursively
 			if err = AddZipFiles(w, filepath.Join(basePath, file.Name()), filepath.Join(baseInZip, file.Name())); err != nil {

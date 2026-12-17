@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -219,4 +220,25 @@ func TestAddZipFiles(t *testing.T) {
 		assert.Contains(t, fileNames, filepath.Join("prefix", "a", "level1.txt"))
 		assert.Contains(t, fileNames, filepath.Join("prefix", "a", "b", "level2.txt"))
 	})
+}
+
+func TestZipOmitsLinksAndDevelopmentFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks require privileges on Windows")
+	}
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "regular"), []byte("ok"), 0o600))
+	require.NoError(t, os.Symlink("regular", filepath.Join(root, "alias")))
+	for _, name := range []string{".git", ".direnv", ".devenv"} {
+		require.NoError(t, os.Mkdir(filepath.Join(root, name), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(root, name, "local"), nil, 0o600))
+	}
+	var buf bytes.Buffer
+	writer := zip.NewWriter(&buf)
+	require.NoError(t, AddZipFiles(writer, root, ""))
+	require.NoError(t, writer.Close())
+	reader, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+	require.NoError(t, err)
+	require.Len(t, reader.File, 1)
+	assert.Equal(t, "regular", reader.File[0].Name)
 }

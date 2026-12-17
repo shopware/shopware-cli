@@ -24,7 +24,20 @@ type copyJob struct {
 	entry    fs.DirEntry
 }
 
+// CopyOptions controls how a staged tree differs from a cache copy.
+type CopyOptions struct {
+	// Exclude receives a slash-separated path relative to the source root.
+	Exclude       func(string) bool
+	SkipSymlinks  bool
+	PreserveTimes bool
+}
+
 func CopyFiles(ctx context.Context, currentPath string, targetPath string) error {
+	return CopyFilesWithOptions(ctx, currentPath, targetPath, CopyOptions{})
+}
+
+// CopyFilesWithOptions copies a directory without following links inside it.
+func CopyFilesWithOptions(ctx context.Context, currentPath string, targetPath string, opts CopyOptions) error {
 	currentPath, err := prepareCopySource(currentPath)
 	if err != nil {
 		return err
@@ -36,7 +49,7 @@ func CopyFiles(ctx context.Context, currentPath string, targetPath string) error
 	if err != nil {
 		return err
 	}
-	if isCopyTargetInsideSource(currentPath, targetPath) {
+	if isCopyTargetInsideSource(currentPath, targetPath) && !excludedParent(currentPath, targetPath, opts) {
 		return fmt.Errorf("target directory %q must not be inside source directory %q", targetPath, currentPath)
 	}
 
@@ -45,7 +58,7 @@ func CopyFiles(ctx context.Context, currentPath string, targetPath string) error
 		return fmt.Errorf("failed to create target directory: %w", err)
 	}
 
-	return copyDirectoryTree(ctx, currentPath, targetPath)
+	return copyDirectoryTree(ctx, currentPath, targetPath, opts)
 }
 
 func prepareCopySource(currentPath string) (string, error) {
@@ -72,18 +85,28 @@ func prepareCopySource(currentPath string) (string, error) {
 	return currentPath, nil
 }
 
-func copyDirectoryTree(ctx context.Context, currentPath string, targetPath string) error {
+// A temporary staging tree may live in the source only when the walk
+// prunes its parent, so the copy can never visit its own output.
+func excludedParent(root, target string, opts CopyOptions) bool {
+	if opts.Exclude == nil || root == target {
+		return false
+	}
+	rel, err := filepath.Rel(root, filepath.Dir(target))
+	return err == nil && rel != "." && opts.Exclude(filepath.ToSlash(rel))
+}
+
+func copyDirectoryTree(ctx context.Context, currentPath string, targetPath string, opts CopyOptions) error {
 	jobs := make(chan copyJob, copyFileWorkers)
 	group, ctx := errgroup.WithContext(ctx)
 	for range copyFileWorkers {
 		group.Go(func() error {
-			return runCopyJobs(ctx, jobs)
+			return runCopyJobs(ctx, jobs, opts)
 		})
 	}
 
 	// WalkDir avoids statting every entry on the walking goroutine. Workers
 	// fetch file metadata once and reuse it for symlinks and permissions.
-	walkErr := filepath.WalkDir(currentPath, walkCopySource(currentPath, targetPath, jobs, ctx))
+	walkErr := filepath.WalkDir(currentPath, walkCopySource(currentPath, targetPath, jobs, ctx, opts))
 	close(jobs)
 
 	// Always join the workers, including when walking fails. Return the actual
@@ -94,7 +117,7 @@ func copyDirectoryTree(ctx context.Context, currentPath string, targetPath strin
 	return walkErr
 }
 
-func runCopyJobs(ctx context.Context, jobs <-chan copyJob) error {
+func runCopyJobs(ctx context.Context, jobs <-chan copyJob, opts CopyOptions) error {
 	for job := range jobs {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -103,14 +126,26 @@ func runCopyJobs(ctx context.Context, jobs <-chan copyJob) error {
 		if err != nil {
 			return fmt.Errorf("failed to access path %q: %w", job.src, err)
 		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			if opts.SkipSymlinks {
+				continue
+			}
+		} else if !info.Mode().IsRegular() {
+			continue
+		}
 		if err := copyFile(ctx, job.src, job.dst, info); err != nil {
 			return fmt.Errorf("failed to copy %q to %q: %w", job.src, job.dst, err)
+		}
+		if opts.PreserveTimes && info.Mode().IsRegular() {
+			if err := os.Chtimes(job.dst, info.ModTime(), info.ModTime()); err != nil {
+				return fmt.Errorf("preserve modification time: %w", err)
+			}
 		}
 	}
 	return nil
 }
 
-func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, ctx context.Context) fs.WalkDirFunc {
+func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, ctx context.Context, opts CopyOptions) fs.WalkDirFunc {
 	return func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return fmt.Errorf("failed to access path %q: %w", path, err)
@@ -126,7 +161,10 @@ func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, 
 		}
 
 		// Skip VCS and dev environment folders at any depth, but never the source root
-		if relPath != "." && entry.IsDir() && isSkippedCopyDir(entry.Name()) {
+		if relPath != "." && (SkipCopyName(entry.Name()) || (opts.Exclude != nil && opts.Exclude(filepath.ToSlash(relPath)))) {
+			if !entry.IsDir() {
+				return nil
+			}
 			return filepath.SkipDir
 		}
 
@@ -150,7 +188,8 @@ func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, 
 	}
 }
 
-func isSkippedCopyDir(name string) bool {
+// SkipCopyName identifies local development metadata at any depth.
+func SkipCopyName(name string) bool {
 	return name == ".devenv" || name == ".direnv" || name == ".git"
 }
 

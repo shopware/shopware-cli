@@ -4,16 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
-	cp "github.com/otiai10/copy"
-
 	"github.com/shopware/shopware-cli/internal/archiver"
 	"github.com/shopware/shopware-cli/internal/ci"
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -139,34 +137,9 @@ func copyPackageSource(ctx context.Context, root, stage, temp string, exclude fu
 	section := ci.Start("Copying project")
 	defer section.End()
 
-	return cp.Copy(root, stage, cp.Options{
+	return system.CopyFilesWithOptions(ctx, root, stage, system.CopyOptions{
 		PreserveTimes: true,
-		OnSymlink:     func(string) cp.SymlinkAction { return cp.Shallow },
-		WrapReader: func(r io.Reader) io.Reader {
-			return archiver.ContextReader(ctx, r)
-		},
-		Skip: func(info os.FileInfo, source, _ string) (bool, error) {
-			if err := ctx.Err(); err != nil {
-				return false, err
-			}
-			if source == temp {
-				return true, nil
-			}
-			rel, err := filepath.Rel(root, source)
-			if err != nil {
-				return false, err
-			}
-			if exclude(filepath.ToSlash(rel)) {
-				return true, nil
-			}
-			if info.Mode()&os.ModeSymlink != 0 {
-				return false, nil
-			}
-			if !info.IsDir() && !info.Mode().IsRegular() {
-				return false, fmt.Errorf("cannot copy special file %q", rel)
-			}
-			return false, nil
-		},
+		Exclude:       func(rel string) bool { return filepath.Join(root, rel) == temp || exclude(rel) },
 	})
 }
 
@@ -190,7 +163,7 @@ func validateBuildSymlinks(ctx context.Context, root string) error {
 // new runtime files. Composer auth is available only in the private build tree.
 func archiveExcluded(name string, final bool) bool {
 	base := filepath.Base(name)
-	if base == ".git" || base == ".shopware-cli" {
+	if system.SkipCopyName(base) || base == ".shopware-cli" {
 		return true
 	}
 	if (base == ".env" || strings.HasPrefix(base, ".env.")) && base != ".env.dist" && base != ".env.example" {
