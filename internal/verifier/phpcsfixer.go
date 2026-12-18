@@ -38,9 +38,11 @@ func (p PHPCSFixer) Check(ctx context.Context, config ToolConfig, execution *Too
 	return p.Format(ctx, config, execution, true)
 }
 
+const phpCsFixerConfigFile = ".php-cs-fixer.dist.php"
+
 func (p PHPCSFixer) getConfigPath(toolDirectory, rootDir string) string {
-	if _, err := os.Stat(path.Join(rootDir, ".php-cs-fixer.dist.php")); err == nil {
-		return path.Join(rootDir, ".php-cs-fixer.dist.php")
+	if _, err := os.Stat(path.Join(rootDir, phpCsFixerConfigFile)); err == nil {
+		return path.Join(rootDir, phpCsFixerConfigFile)
 	}
 
 	return path.Join(toolDirectory, "php", "configs", "php-cs-fixer.dist.php")
@@ -50,19 +52,36 @@ func (p PHPCSFixer) Format(ctx context.Context, config ToolConfig, execution *To
 	if result, applicable := preparePHPTool(config, execution); !applicable {
 		return result
 	}
+	configPath := p.getConfigPath(config.ToolDirectory, config.RootDir)
+	// The default override path mode replaces a Finder that defines its directories,
+	// dropping the extension's exclusions. Intersection mode keeps them but rejects a
+	// Finder without directories, which override mode completes instead. Projects keep
+	// override mode, so a root Finder does not decide which plugin files are checked.
+	pathMode := "override"
+	if !config.IsProject && configPath == path.Join(config.RootDir, phpCsFixerConfigFile) {
+		pathMode = "intersection"
+	}
+	operation := OperationFormat
+	if dryRun {
+		operation = OperationCheck
+	}
 	runDirectories(ctx, config.SourceDirectories, func(directory string) {
-		args := []string{
-			"fix", "--show-progress", "dots", "-vv", "--no-ansi", "--format", "json",
-			"--config", p.getConfigPath(config.ToolDirectory, config.RootDir), directory,
+		run := func(pathMode string) SubprocessResult {
+			args := []string{
+				"fix", "--show-progress", "dots", "-vv", "--no-ansi", "--format", "json",
+				"--config", configPath, "--path-mode", pathMode, directory,
+			}
+			if dryRun {
+				args = append(args, "--dry-run")
+			}
+			cmd := CommandContext(ctx, path.Join(config.ToolDirectory, "php", "vendor", "bin", "php-cs-fixer"), args...)
+			cmd.Dir = config.RootDir
+			return execution.Run(operation, cmd)
 		}
-		operation := OperationFormat
-		if dryRun {
-			operation = OperationCheck
-			args = append(args, "--dry-run")
+		subprocess := run(pathMode)
+		if pathMode == "intersection" && strings.Contains(subprocess.Stderr, "not-fully defined Finder") {
+			subprocess = run("override")
 		}
-		cmd := CommandContext(ctx, path.Join(config.ToolDirectory, "php", "vendor", "bin", "php-cs-fixer"), args...)
-		cmd.Dir = config.RootDir
-		subprocess := execution.Run(operation, cmd)
 		output, stderr, runErr := []byte(subprocess.Stdout), []byte(subprocess.Stderr), subprocess.Err
 		if !p.isExpectedPHPCSFixerExit(runErr) {
 			execution.Fail(subprocess.ToolError(fmt.Errorf("cannot run php-cs-fixer in %s: %w", directory, runErr)))
@@ -90,7 +109,7 @@ func (p PHPCSFixer) Format(ctx context.Context, config ToolConfig, execution *To
 					continue
 				}
 				if !filepath.IsAbs(filePath) {
-					filePath = filepath.Join(cmd.Dir, filePath)
+					filePath = filepath.Join(config.RootDir, filePath)
 				}
 				changedFiles = append(changedFiles, filePath)
 				continue
