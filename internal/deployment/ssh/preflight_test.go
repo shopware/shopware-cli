@@ -79,33 +79,101 @@ func TestSSHDeploymentPreflightRollbackNeedsNoLocalArchive(t *testing.T) {
 func TestSSHDeploymentPreflightShowsInheritedGroupTargets(t *testing.T) {
 	s := preflightBackend(t)
 	config := &shop.EnvironmentSSHConfig{
-		User: "deploy", Port: 2222, Directory: "/srv/shop/live", MigrationHost: "web-b",
+		User:          "deploy",
+		Port:          2222,
+		Directory:     "/srv/shop/live",
+		MigrationHost: "web-b",
+		BecomeUser:    "shop",
+		HTTPUser:      "www-data",
 		Hosts: map[string]*shop.EnvironmentSSHHostConfig{
 			"web-b": {Host: "second"},
-			"web-a": {Host: "first", User: "release", Port: 2200, Directory: "/srv/other/shop"},
+			"web-a": {
+				Host:      "first",
+				User:      "release",
+				Port:      2200,
+				Directory: "/srv/other/shop",
+			},
 		},
 	}
-	backend, err := New(s.root, s.configPath, s.config, &shop.EnvironmentConfig{Type: "ssh", SSH: config})
+	backend, err := New(s.root, s.configPath, s.config, &shop.EnvironmentConfig{
+		Type: "ssh",
+		SSH:  config,
+	})
 	require.NoError(t, err)
 	preview, err := backend.(PreflightProvider).DeploymentPreflight(t.Context(), Deployment{Reference: "release"}, PreflightRollout)
 	require.NoError(t, err)
 	assert.Equal(t, []PreflightTarget{
 		{Fields: []PreflightField{
-			{Label: "SSH target", Value: "web-a"},
-			{Label: "SSH host", Value: "first"},
-			{Label: "SSH user", Value: "release"},
-			{Label: "SSH port", Value: "2200"},
-			{Label: "Active path", Value: "/srv/other/shop"},
-			{Label: "Deployment root", Value: "/srv/other"},
+			{
+				Label: "SSH target",
+				Value: "web-a",
+			},
+			{
+				Label: "SSH host",
+				Value: "first",
+			},
+			{
+				Label: "SSH user",
+				Value: "release",
+			},
+			{
+				Label: "SSH port",
+				Value: "2200",
+			},
+			{
+				Label: "Active path",
+				Value: "/srv/other/shop",
+			},
+			{
+				Label: "Deployment root",
+				Value: "/srv/other",
+			},
+			{
+				Label: "Deployment user",
+				Value: "shop",
+			},
+			{
+				Label: "PHP runtime user",
+				Value: "www-data",
+			},
 		}},
 		{Fields: []PreflightField{
-			{Label: "SSH target", Value: "web-b"},
-			{Label: "SSH host", Value: "second"},
-			{Label: "SSH user", Value: "deploy"},
-			{Label: "SSH port", Value: "2222"},
-			{Label: "Active path", Value: "/srv/shop/live"},
-			{Label: "Deployment root", Value: "/srv/shop"},
-			{Label: "Role", Value: "Deployment Helper host"},
+			{
+				Label: "SSH target",
+				Value: "web-b",
+			},
+			{
+				Label: "SSH host",
+				Value: "second",
+			},
+			{
+				Label: "SSH user",
+				Value: "deploy",
+			},
+			{
+				Label: "SSH port",
+				Value: "2222",
+			},
+			{
+				Label: "Active path",
+				Value: "/srv/shop/live",
+			},
+			{
+				Label: "Deployment root",
+				Value: "/srv/shop",
+			},
+			{
+				Label: "Deployment user",
+				Value: "shop",
+			},
+			{
+				Label: "PHP runtime user",
+				Value: "www-data",
+			},
+			{
+				Label: "Role",
+				Value: "Deployment Helper host",
+			},
 		}},
 	}, preview.Targets)
 

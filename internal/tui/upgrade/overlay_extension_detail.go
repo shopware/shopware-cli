@@ -15,10 +15,13 @@ import (
 type extensionDetail struct {
 	result      backend.ExtensionResult
 	targetLabel string
+	// resolved reports whether Composer resolution finished and selected the
+	// exact target version; when false, Available is only a provisional minimum.
+	resolved bool
 }
 
-func newExtensionDetail(result backend.ExtensionResult, targetLabel string) extensionDetail {
-	return extensionDetail{result: result, targetLabel: targetLabel}
+func newExtensionDetail(result backend.ExtensionResult, targetLabel string, resolved bool) extensionDetail {
+	return extensionDetail{result: result, targetLabel: targetLabel, resolved: resolved}
 }
 
 func (d *extensionDetail) Init() tea.Cmd { return nil }
@@ -43,10 +46,13 @@ func (d *extensionDetail) headline() (title, badge string, kind tui.Variant, tex
 	switch d.result.Status {
 	case backend.ExtOK:
 		return "Compatible extension", "OK", tui.VariantSuccess,
-			"A compatible Composer release is available for the selected Shopware version."
+			"The installed release already supports the selected Shopware version."
 	case backend.ExtNeedsUpdate:
 		return "Needs update extension", "NEEDS UPDATE", tui.VariantWarning,
 			"A compatible Composer release is available; the upgrade updates the extension automatically."
+	case backend.ExtDowngrade:
+		return "Downgraded extension", "DOWNGRADE BLOCKED", tui.VariantError,
+			"Composer resolved this upgrade only by downgrading this extension. Downgrades are blocked."
 	case backend.ExtMismatch:
 		return "Extension needs review", "NEEDS REVIEW", tui.VariantWarning,
 			"Store compatibility metadata and Composer constraints do not match. Composer resolution blocks this upgrade."
@@ -100,8 +106,15 @@ func (d *extensionDetail) viewLeft() string {
 
 	switch r.Status {
 	case backend.ExtNeedsUpdate:
-		b.WriteString(detailRow("Required", r.Available+" or higher"))
+		if d.resolved {
+			b.WriteString(detailRow("Target", r.Available))
+		} else {
+			b.WriteString(detailRow("Required", r.Available+" or higher"))
+		}
 		b.WriteString(detailRow("Result", warnStyle.Render("update required")))
+	case backend.ExtDowngrade:
+		b.WriteString(detailRow("Resolved", failStyle.Render(r.Available+" (downgrade)")))
+		b.WriteString(detailRow("Result", failStyle.Render("downgrade blocked")))
 	case backend.ExtOK:
 		b.WriteString(detailRow("Target", r.Available))
 		b.WriteString(detailRow("Result", okStyle.Render("compatible upgrade")))
@@ -164,9 +177,17 @@ func (d *extensionDetail) viewRight() string {
 		bullet("Keep this extension in the upgrade plan")
 		bullet("Return to the extension queue")
 	case backend.ExtNeedsUpdate:
-		bullet("The upgrade updates it to " + r.Available + "+")
+		if d.resolved {
+			bullet("The upgrade updates it to " + r.Available)
+		} else {
+			bullet("The upgrade updates it to " + r.Available + "+")
+		}
 		bullet("Nothing to do manually")
 		bullet("Return to the extension queue")
+	case backend.ExtDowngrade:
+		bullet("Downgrading extensions can break database migrations and features")
+		bullet("Check which dependency requires an older version or ask the vendor for a compatible release")
+		bullet("Postpone the upgrade until the conflict is resolved")
 	case backend.ExtMismatch:
 		bullet("Check the extension package constraints")
 		bullet("Update or replace the extension")
@@ -215,7 +236,9 @@ func (d *extensionDetail) viewRight() string {
 func (d *extensionDetail) note() string {
 	switch d.result.Status {
 	case backend.ExtNeedsUpdate:
-		return "Extensions are passed to composer update with an\nopen constraint, so the matching release is\ninstalled together with the platform."
+		return "Extensions are resolved with a >=installed lower\nbound so Composer can pick a compatible newer\nrelease without downgrading."
+	case backend.ExtDowngrade:
+		return "Composer selected an older release to satisfy the\ndependency constraints. The upgrade blocks downgrades\nto avoid regressions and broken migrations."
 	case backend.ExtMismatch:
 		return "The Shopware Store label may be outdated.\nComposer is the source of truth."
 	case backend.ExtDeprecated:

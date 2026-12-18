@@ -27,8 +27,7 @@ stdin. After initialization, the command prints any remaining setup steps.
 
 Requirements:
   - The target server runs PHP 8.4 or higher
-  - The SSH user is the same user that runs PHP (web server / PHP-FPM), so
-    files created during a deployment are readable and writable by the shop`,
+  - A separate PHP user requires ssh.http_user, setfacl and POSIX ACL support`,
 	Example: `  shopware-cli project deploy init -e production
   shopware-cli -n project deploy init -e production --init-config - < init.json`,
 	Args: cobra.MaximumNArgs(1),

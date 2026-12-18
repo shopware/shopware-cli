@@ -31,7 +31,7 @@ func TestSSHRemotePHPCommand(t *testing.T) {
 	assert.Equal(t, []string{
 		"ssh", "-o", "ControlMaster=auto", "-o", "ControlPath=" + e.controlPath(),
 		"-o", "ControlPersist=10m", "-o", "LogLevel=ERROR", "-p", "2222", "-i", "/keys/deploy key",
-		"-T", "deploy@shop.example.com",
+		"-T", "--", "deploy@shop.example.com",
 		`exec '/opt/php'\''s bin/php' -r 'echo "hello";' -- 'secret'\''s value'`,
 	}, p.Cmd.Args)
 	assert.Nil(t, p.Cmd.Stdin)
@@ -40,6 +40,25 @@ func TestSSHRemotePHPCommand(t *testing.T) {
 	assert.Empty(t, p.Cmd.Dir)
 	e.phpBinary = ""
 	assert.Equal(t, "exec php -v", lastSSHShell(t, e.RemotePHPCommand(t.Context(), "-v")))
+}
+
+func TestSSHRemotePHPCommandBecomesDeploymentUser(t *testing.T) {
+	cfg := &shop.EnvironmentConfig{
+		Type: TypeSSH,
+		SSH: &shop.EnvironmentSSHConfig{
+			Host:       "host",
+			User:       "login",
+			Directory:  "/srv/shop",
+			BecomeUser: "shop",
+			PHPBinary:  "/opt/php bin/php",
+			PHPArgs:    []string{"-d", "memory_limit=512M"},
+		},
+	}
+	e, err := New("/project", cfg, &shop.Config{})
+	require.NoError(t, err)
+	cmd := e.(*SSHExecutor).RemotePHPCommand(t.Context(), "-v")
+	assert.Contains(t, cmd.Cmd.Args, "login@host")
+	assert.Equal(t, "exec sudo -n -H -u shop -- '/opt/php bin/php' -d memory_limit=512M -v", lastSSHShell(t, cmd))
 }
 
 func TestSSHRemotePHPCommandStreams(t *testing.T) {
@@ -126,6 +145,7 @@ func TestSSHExecutorConsoleCommand(t *testing.T) {
 		"-o", "ControlPersist=10m",
 		"-o", "LogLevel=ERROR",
 		"-T",
+		"--",
 		"deploy@shop.example.com",
 		"cd /var/www/shop && php bin/console cache:clear",
 	}
@@ -515,6 +535,7 @@ func TestDialViaSSHUnixSocket(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(recorded), "-W")
 	assert.Contains(t, string(recorded), "/run/mysqld/mysqld.sock")
+	assert.Contains(t, string(recorded), "--\ndeploy@shop.example.com")
 }
 
 func TestSSHExecutorDatabaseConnectionEnvOverride(t *testing.T) {
