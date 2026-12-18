@@ -25,8 +25,24 @@ func TestMinimalCommandAddsNoOptionalSettings(t *testing.T) {
 	created := host.called("create")
 	require.Len(t, created, 1)
 	assert.Equal(t, "podman", created[0].name)
-	assert.Equal(t, []string{"create", "--pull", "never", "--init", "--security-opt", "no-new-privileges", "--label", "com.shopware-cli.role=command", "--entrypoint", "true", "tools:1"}, withoutName(t, created[0].args))
+	assert.Equal(t, []string{"create", "--pull", "never", "--init", "--security-opt", "no-new-privileges", "--label", "com.shopware-cli.role=command", "tools:1", "true"}, withoutName(t, created[0].args))
 	assert.Empty(t, created[0].input)
+}
+
+func TestCommandGoesToTheEntrypointOfTheImageByDefault(t *testing.T) {
+	host := &fakeHost{}
+
+	process, err := docker.New(host, docker.Options{Image: "tools:1"}).
+		Start(t.Context(), runtime.Command{Name: "php", Args: []string{"-v"}}, runtime.Options{})
+	require.NoError(t, err)
+
+	_, err = process.Wait()
+	require.NoError(t, err)
+
+	created := host.called("create")
+	require.Len(t, created, 1)
+	assert.NotContains(t, created[0].args, "--entrypoint")
+	assert.Equal(t, []string{"tools:1", "php", "-v"}, created[0].args[len(created[0].args)-3:])
 }
 
 func TestConfiguredEntrypointStartsTheCommand(t *testing.T) {
@@ -66,7 +82,7 @@ func TestEngineOptionsOfTheRuntimeReachEveryContainer(t *testing.T) {
 			assert.Equal(t, slices.Concat(
 				[]string{"create", "--pull", "never", "--init", "--security-opt", "no-new-privileges", "--label", "com.shopware-cli.role=command"},
 				tc.expected,
-				[]string{"--entrypoint", "true", "tools:1"},
+				[]string{"tools:1", "true"},
 			), args)
 		})
 	}

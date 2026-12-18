@@ -25,7 +25,7 @@ type Options struct {
 	// Image is the image every command's container is created from.
 	Image string
 	// Entrypoint is started in place of the image's entrypoint and gets the
-	// command to run as its arguments. Empty starts the command directly.
+	// command to run as its arguments. Empty keeps the image's entrypoint.
 	Entrypoint []string
 	// Mounts are made available in every command's container.
 	Mounts []runtime.ContainerMount
@@ -110,10 +110,11 @@ func (r *Runtime) WithoutMounts() *Runtime {
 
 // Start creates a container for the command and starts it with the caller's
 // streams attached. A missing image is pulled first, with progress on Stderr.
-// The image's own entrypoint never runs. The command is started directly, or
-// through the configured entrypoint. An executable that is missing in the
-// image ends with exit code 127. The container is removed after completion
-// and after cancellation, also when nobody calls Wait.
+// The command is passed to the image's entrypoint, or to the configured one.
+// An image without an entrypoint starts the command directly. An executable
+// that is missing in the image ends with exit code 127. The container is
+// removed after completion and after cancellation, also when nobody calls
+// Wait.
 func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams runtime.Options) (runtime.Process, error) {
 	if streams.TTY {
 		return nil, fmt.Errorf("cannot start container command with a terminal: %w", runtime.ErrUnsupported)
@@ -125,7 +126,11 @@ func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams ru
 
 	interactive := streams.Stdin != nil
 
-	program := slices.Concat(r.options.Entrypoint, []string{command.Name}, command.Args)
+	// Without an entrypoint the engine passes the arguments to the image's own.
+	entrypoint, args := "", slices.Concat([]string{command.Name}, command.Args)
+	if len(r.options.Entrypoint) > 0 {
+		entrypoint, args = r.options.Entrypoint[0], slices.Concat(r.options.Entrypoint[1:], args)
+	}
 
 	env := map[string]string{}
 	maps.Copy(env, r.options.Env)
@@ -133,8 +138,8 @@ func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams ru
 
 	id, err := r.createContainer(ctx, runtime.CreateContainerOptions{
 		Image:      r.options.Image,
-		Entrypoint: program[0],
-		Args:       program[1:],
+		Entrypoint: entrypoint,
+		Args:       args,
 		Dir:        command.Dir,
 		User:       r.options.User,
 		Env:        env,
