@@ -72,7 +72,6 @@ can execute a single scheduled task cycle.`,
 
 func init() {
 	projectRootCmd.AddCommand(projectScheduledTaskRunnerCmd)
-	projectScheduledTaskRunnerCmd.PersistentFlags().Bool("verbose", false, "Enable verbose scheduled task output")
 	projectScheduledTaskRunnerCmd.PersistentFlags().Uint("graceful-stop-limit", 0, "Seconds to wait for running tasks to stop gracefully (0 = force-stop immediately)")
 	projectScheduledTaskRunnerCmd.PersistentFlags().Duration("max-jitter", 30*time.Second, "Maximum random delay before each run (0 = disable jitter)")
 }
