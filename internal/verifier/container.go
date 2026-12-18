@@ -95,13 +95,16 @@ func runInContainer(ctx context.Context, phpVersion, source string, args []strin
 // wrappedContainerOptions describes the container of a wrapped CLI. The CLI
 // is started by its name, so the scripts that prepare PHP replace the image's
 // entrypoint, which would start the CLI itself.
-func wrappedContainerOptions(ctx context.Context, phpVersion, source, directory string) (runtime.ContainerOptions, error) {
+func wrappedContainerOptions(
+	ctx context.Context,
+	phpVersion, source, directory string,
+) (runtime.ContainerOptions, error) {
 	options, err := orchestration.WorkspaceContainerOptions(ctx, phpVersion, source, directory)
 	if err != nil {
 		return runtime.ContainerOptions{}, err
 	}
 
-	options.Entrypoint = orchestration.CLIImageEntrypoint()
+	options.Entrypoint = orchestration.CLIImageProgramEntrypoint()
 
 	return options, nil
 }

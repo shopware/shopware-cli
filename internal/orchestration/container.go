@@ -33,22 +33,20 @@ const (
 	containerUserConfig = "/etc/shopware-cli/config.yaml"
 )
 
-// CLIImageEntrypoint returns the scripts of the CLI image that prepare PHP
-// before a command starts. The Dockerfile uses the same two and adds the CLI.
-// A caller sets them as the entrypoint of its container options to start a
-// program by its name, because the image's own entrypoint always starts the
-// CLI.
-func CLIImageEntrypoint() []string {
+// CLIImageProgramEntrypoint returns the entrypoint that starts any program of
+// the CLI image by its name. It consists of the scripts that prepare PHP. The
+// image's own entrypoint uses the same two and then always starts the CLI,
+// see the Dockerfile.
+func CLIImageProgramEntrypoint() []string {
 	return []string{"/entrypoint", "/usr/local/bin/entrypoint.sh"}
 }
 
 // DefaultContainerOptions describes a container of the CLI image for
 // phpVersion. An empty version selects the default. It sets no entrypoint, so
-// the image's own one starts the CLI, see CLIImageEntrypoint. The container
-// gets the
-// CLI's settings, the user config, Composer's credentials and a home that
-// keeps caches between runs. A caller adds its own mounts, such as a project.
-// The home is created in the CLI's cache directory.
+// the image's own one starts the CLI, see CLIImageProgramEntrypoint. The
+// container gets the CLI's settings, the user config, Composer's credentials
+// and a home that keeps caches between runs. A caller adds its own mounts,
+// such as a project. The home is created in the CLI's cache directory.
 func DefaultContainerOptions(ctx context.Context, phpVersion string) (runtime.ContainerOptions, error) {
 	home, err := containerHomeDir()
 	if err != nil {

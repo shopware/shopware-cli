@@ -115,5 +115,5 @@ func TestAWrappedCLIStartsThroughTheEntrypointOfItsImage(t *testing.T) {
 	options, err := wrappedContainerOptions(t.Context(), "", source, source)
 	require.NoError(t, err)
 
-	assert.Equal(t, orchestration.CLIImageEntrypoint(), options.Entrypoint)
+	assert.Equal(t, orchestration.CLIImageProgramEntrypoint(), options.Entrypoint)
 }
