@@ -7,14 +7,21 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 )
 
+const (
+	composerDirectory = ".composer"
+	composerAuthFile  = "auth.json"
+)
+
 // composerHome lies in the mounted home, so Composer keeps its cache between
-// runs.
-const composerHome = containerHome + "/.composer"
+// runs. Paths in the container are joined with path, because filepath would
+// use the separator of the host.
+var composerHome = path.Join(containerHome, composerDirectory)
 
 // composerAuthEnv holds Composer credentials as JSON.
 const composerAuthEnv = "COMPOSER_AUTH"
@@ -37,7 +44,7 @@ func composerCredentialsMount(home string) (runtime.ContainerMount, bool, error)
 		return runtime.ContainerMount{}, false, nil
 	}
 
-	return runtime.ContainerMount{Source: credentials, Target: composerHome + "/auth.json", ReadOnly: true}, true, nil
+	return runtime.ContainerMount{Source: credentials, Target: path.Join(composerHome, composerAuthFile), ReadOnly: true}, true, nil
 }
 
 // prepareCredentialsMountPoint creates the empty file that auth.json is
@@ -49,7 +56,8 @@ func composerCredentialsMount(home string) (runtime.ContainerMount, bool, error)
 // of Composer's home or the file is replaced, and os.Root refuses a symlink
 // that points out of the home.
 func prepareCredentialsMountPoint(home string, wanted bool) error {
-	const directory, mountPoint = ".composer", ".composer/auth.json"
+	directory := composerDirectory
+	mountPoint := filepath.Join(directory, composerAuthFile)
 
 	root, err := os.OpenRoot(home)
 	if err != nil {
@@ -104,15 +112,15 @@ func composerCredentialsFile() string {
 		}
 
 		homes = []string{
-			filepath.Join(home, ".composer"),
+			filepath.Join(home, composerDirectory),
 			filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(home, ".config")), "composer"),
 		}
 	}
 
 	for _, home := range homes {
-		path := filepath.Join(home, "auth.json")
-		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
-			return path
+		file := filepath.Join(home, composerAuthFile)
+		if info, err := os.Stat(file); err == nil && info.Mode().IsRegular() {
+			return file
 		}
 	}
 
