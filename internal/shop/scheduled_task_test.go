@@ -53,16 +53,12 @@ func TestRunScheduledTasks(t *testing.T) {
 		t.Skip("requires the true and sleep binaries")
 	}
 
-	t.Run("invalid concurrency", func(t *testing.T) {
-		require.Error(t, RunScheduledTasks(t.Context(), time.Millisecond, 0, time.Hour, 0, nil))
-	})
-
 	t.Run("invalid interval", func(t *testing.T) {
-		require.Error(t, RunScheduledTasks(t.Context(), 0, 0, time.Hour, 1, nil))
+		require.Error(t, RunScheduledTasks(t.Context(), 0, 0, time.Hour, nil))
 	})
 
 	t.Run("invalid run timeout", func(t *testing.T) {
-		require.Error(t, RunScheduledTasks(t.Context(), time.Millisecond, 0, 0, 1, nil))
+		require.Error(t, RunScheduledTasks(t.Context(), time.Millisecond, 0, 0, nil))
 	})
 
 	t.Run("runs immediately and on every tick", func(t *testing.T) {
@@ -76,7 +72,7 @@ func TestRunScheduledTasks(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 250*time.Millisecond)
 		defer cancel()
 
-		require.NoError(t, RunScheduledTasks(ctx, 50*time.Millisecond, 0, time.Hour, 2, start))
+		require.NoError(t, RunScheduledTasks(ctx, 50*time.Millisecond, 0, time.Hour, start))
 
 		// One immediate run plus at least one tick.
 		assert.GreaterOrEqual(t, runs.Load(), int32(2))
@@ -93,7 +89,7 @@ func TestRunScheduledTasks(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 		defer cancel()
 
-		require.NoError(t, RunScheduledTasks(ctx, time.Hour, 50*time.Millisecond, time.Hour, 2, start))
+		require.NoError(t, RunScheduledTasks(ctx, time.Hour, 50*time.Millisecond, time.Hour, start))
 
 		assert.Equal(t, int32(1), runs.Load())
 	})
@@ -109,12 +105,12 @@ func TestRunScheduledTasks(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		require.NoError(t, RunScheduledTasks(ctx, time.Hour, time.Hour, time.Hour, 2, start))
+		require.NoError(t, RunScheduledTasks(ctx, time.Hour, time.Hour, time.Hour, start))
 
 		assert.Equal(t, int32(0), runs.Load())
 	})
 
-	t.Run("caps concurrent runs", func(t *testing.T) {
+	t.Run("runs one process at a time", func(t *testing.T) {
 		var mu sync.Mutex
 		active, maxActive, runs := 0, 0, 0
 
@@ -139,15 +135,15 @@ func TestRunScheduledTasks(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 		defer cancel()
 
-		require.NoError(t, RunScheduledTasks(ctx, 20*time.Millisecond, 0, time.Hour, 2, start))
+		require.NoError(t, RunScheduledTasks(ctx, 20*time.Millisecond, 0, time.Hour, start))
 
 		mu.Lock()
 		defer mu.Unlock()
-		assert.Equal(t, 2, maxActive)
-		assert.Equal(t, 2, runs)
+		assert.Equal(t, 1, maxActive)
+		assert.Equal(t, 1, runs)
 	})
 
-	t.Run("start errors free the slot", func(t *testing.T) {
+	t.Run("start errors do not stop the runner", func(t *testing.T) {
 		var attempts atomic.Int32
 
 		start := func(_ context.Context) (*exec.Cmd, error) {
@@ -158,7 +154,7 @@ func TestRunScheduledTasks(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 		defer cancel()
 
-		require.NoError(t, RunScheduledTasks(ctx, 20*time.Millisecond, 0, time.Hour, 1, start))
+		require.NoError(t, RunScheduledTasks(ctx, 20*time.Millisecond, 0, time.Hour, start))
 
 		assert.GreaterOrEqual(t, attempts.Load(), int32(3))
 	})
@@ -168,7 +164,7 @@ func TestRunScheduledTasks(t *testing.T) {
 		var prev *exec.Cmd
 
 		start := func(ctx context.Context) (*exec.Cmd, error) {
-			// With a single slot, the previous run must be reaped before the next one starts.
+			// The previous run must be reaped before the next one starts.
 			if prev != nil {
 				assert.NotNil(t, prev.ProcessState)
 			}
@@ -182,9 +178,9 @@ func TestRunScheduledTasks(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 		defer cancel()
 
-		require.NoError(t, RunScheduledTasks(ctx, 20*time.Millisecond, 0, 50*time.Millisecond, 1, start))
+		require.NoError(t, RunScheduledTasks(ctx, 20*time.Millisecond, 0, 50*time.Millisecond, start))
 
-		// Without the run timeout, the first run would hold the only slot.
+		// Without the run timeout, the first run would block the runner.
 		assert.GreaterOrEqual(t, runs.Load(), int32(3))
 	})
 }

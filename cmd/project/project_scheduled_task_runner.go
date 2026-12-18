@@ -20,9 +20,9 @@ instances to avoid a thundering herd of simultaneous executions, and can be
 adjusted or disabled with --max-jitter.
 
 Each run executes a single scheduled task cycle and exits, so no long-running
-PHP process lingers. When a run takes longer than a minute, the next one is
-started anyway, but never more than two runs are active at the same time. A run
-that takes longer than ten minutes is stopped.
+PHP process lingers. Only one run is active at a time, so a run that takes
+longer than a minute delays the next one. A run that takes longer than ten
+minutes is stopped.
 
 The project must run Shopware 6.5.5.0 or newer, which is the first version that
 can execute a single scheduled task cycle.`,
@@ -66,7 +66,7 @@ can execute a single scheduled task cycle.`,
 			return p.Cmd, nil
 		}
 
-		return shop.RunScheduledTasks(cancelCtx, time.Minute, maxJitter, 10*time.Minute, 2, startRun)
+		return shop.RunScheduledTasks(cancelCtx, time.Minute, maxJitter, 10*time.Minute, startRun)
 	},
 }
 

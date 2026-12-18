@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os/exec"
-	"sync"
 	"time"
 
 	"github.com/shopware/shopware-cli/logging"
@@ -39,13 +38,11 @@ func ScheduledTaskRunArgs(projectRoot string, verbose bool) ([]string, error) {
 }
 
 // RunScheduledTasks starts a scheduled task run immediately and then once per
-// interval, each delayed by a random jitter of up to maxJitter. A run that is
-// still busy when the next tick fires does not block it, but at most
-// maxConcurrent runs are active at the same time; ticks beyond that are
-// skipped. A run that exceeds runTimeout is stopped, and its slot is only
-// released once its process has exited. It blocks until the context is
-// cancelled and all runs have stopped.
-func RunScheduledTasks(ctx context.Context, interval, maxJitter, runTimeout time.Duration, maxConcurrent int, start StartScheduledTaskRunFunc) error {
+// interval, each delayed by a random jitter of up to maxJitter. Only one run is
+// active at a time, so a run that is still busy when the next tick fires delays
+// it. A run that exceeds runTimeout is stopped. It blocks until the context is
+// cancelled and the active run has stopped.
+func RunScheduledTasks(ctx context.Context, interval, maxJitter, runTimeout time.Duration, start StartScheduledTaskRunFunc) error {
 	if interval <= 0 {
 		return errors.New("cannot run scheduled tasks without a positive interval")
 	}
@@ -54,53 +51,36 @@ func RunScheduledTasks(ctx context.Context, interval, maxJitter, runTimeout time
 		return errors.New("cannot run scheduled tasks without a positive run timeout")
 	}
 
-	if maxConcurrent < 1 {
-		return errors.New("cannot run scheduled tasks with fewer than one concurrent run")
-	}
-
-	slots := make(chan struct{}, maxConcurrent)
-	var wg sync.WaitGroup
-
-	spawn := func() {
-		select {
-		case slots <- struct{}{}:
-		default:
-			logging.FromContext(ctx).Warnf("Skipping scheduled task run, %d runs are still active", maxConcurrent)
-			return
-		}
-
+	run := func() {
 		runCtx, runCancel := context.WithTimeout(ctx, runTimeout)
+		defer runCancel()
 
 		cmd, err := start(runCtx)
 		if err != nil {
-			runCancel()
-			<-slots
 			logging.FromContext(ctx).Errorf("Cannot start scheduled task run: %v", err)
 			return
 		}
 
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			defer func() { <-slots }()
-			defer runCancel()
+		err = cmd.Run()
 
-			err := cmd.Run()
-
-			switch {
-			case ctx.Err() != nil:
-				// The runner is shutting down, so stopped runs are expected.
-			case runCtx.Err() != nil:
-				logging.FromContext(ctx).Errorf("Scheduled task run did not finish within %s and was stopped", runTimeout)
-			case err != nil:
-				logging.FromContext(ctx).Errorf("Scheduled task run failed: %v", err)
-			}
-		}()
+		switch {
+		case ctx.Err() != nil:
+			// The runner is shutting down, so stopped runs are expected.
+		case runCtx.Err() != nil:
+			logging.FromContext(ctx).Errorf("Scheduled task run did not finish within %s and was stopped", runTimeout)
+		case err != nil:
+			logging.FromContext(ctx).Errorf("Scheduled task run failed: %v", err)
+		}
 	}
 
-	// spawnWithJitter reports false when the context got cancelled while
-	// waiting for the jitter to pass.
-	spawnWithJitter := func() bool {
+	// runWithJitter reports false when the context got cancelled before or
+	// while waiting for the jitter to pass. A run that outlives the context
+	// leaves a tick pending, so the cancellation has to be checked here too.
+	runWithJitter := func() bool {
+		if ctx.Err() != nil {
+			return false
+		}
+
 		if maxJitter > 0 {
 			select {
 			case <-ctx.Done():
@@ -109,7 +89,7 @@ func RunScheduledTasks(ctx context.Context, interval, maxJitter, runTimeout time
 			}
 		}
 
-		spawn()
+		run()
 
 		return true
 	}
@@ -117,16 +97,14 @@ func RunScheduledTasks(ctx context.Context, interval, maxJitter, runTimeout time
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	for ok := spawnWithJitter(); ok; {
+	for ok := runWithJitter(); ok; {
 		select {
 		case <-ctx.Done():
 			ok = false
 		case <-ticker.C:
-			ok = spawnWithJitter()
+			ok = runWithJitter()
 		}
 	}
-
-	wg.Wait()
 
 	return nil
 }
