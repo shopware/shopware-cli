@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"go.uber.org/zap"
 	"gopkg.in/yaml.v3"
@@ -329,7 +330,26 @@ func validateEnvironment(env *EnvironmentConfig) error {
 	if err := env.SSH.validateCachetool(); err != nil {
 		return err
 	}
-	return env.SSH.Validate()
+	if err := env.SSH.Validate(); err != nil {
+		return err
+	}
+	if len(env.SSH.Hosts) == 0 {
+		if env.SSH.Port < 0 || env.SSH.Port > 65535 {
+			return errors.New("ssh.port must be between 1 and 65535 or 0 for the default")
+		}
+		if err := ValidateSSHDirectory(env.SSH.Directory); err != nil {
+			return fmt.Errorf("ssh.directory: %w", err)
+		}
+	}
+	return nil
+}
+
+// ValidateSSHDirectory checks the absolute remote project path before saving.
+func ValidateSSHDirectory(value string) error {
+	if !strings.HasPrefix(value, "/") || strings.ContainsAny(value, "\r\n\x00") {
+		return errors.New("enter an absolute path, e.g. /var/www/shop/current")
+	}
+	return nil
 }
 
 func scalarNode(value string) *yaml.Node {
