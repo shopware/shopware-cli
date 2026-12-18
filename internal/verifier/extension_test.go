@@ -22,7 +22,7 @@ func TestSetupExtensionToolConfigUsesConfiguredToolDirectory(t *testing.T) {
 	ext, err := extension.GetExtensionByFolder(t.Context(), testhelper.NewPlugin(t, "Example"))
 	require.NoError(t, err)
 
-	cfg, err := SetupExtensionToolConfig(t.Context(), "test", ext)
+	cfg, err := SetupExtensionToolConfig(t.Context(), newTestExecutor(), "test", ext)
 	require.NoError(t, err)
 	assert.Equal(t, toolDir, cfg.ToolDirectory)
 }

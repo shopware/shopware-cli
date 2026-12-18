@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shopware/shopware-cli/internal/deprecation"
+	"github.com/shopware/shopware-cli/internal/orchestration"
 	"github.com/shopware/shopware-cli/internal/shop"
 	"github.com/shopware/shopware-cli/internal/validation"
 	"github.com/shopware/shopware-cli/internal/verifier"
@@ -41,6 +42,8 @@ does not undo changes already made.`,
 		return err
 	},
 	RunE: func(cmd *cobra.Command, args []string) error {
+		runner := orchestration.NewExecutor()
+
 		// Reporting format was validated in PreRunE.
 		reportingFormat, _ := projectValidationFormat(cmd)
 		timeout, _ := cmd.Flags().GetString("timeout")
@@ -59,7 +62,7 @@ does not undo changes already made.`,
 		// Tool selection was validated in PreRunE.
 		tools, statuses, _ := selectProjectFixTools(only, exclude)
 		finishSetup := progress.Start("preparing tools")
-		setupErr := verifier.SetupTools(ctx, cmd.Root().Version)
+		setupErr := verifier.SetupTools(ctx, runner, cmd.Root().Version)
 		setupErr = verifier.QAPhaseError(ctx, verifier.QAPhaseToolSetup, setupErr)
 		finishSetup(setupErr)
 		if setupErr != nil {
@@ -92,7 +95,7 @@ does not undo changes already made.`,
 		}
 
 		results := verifier.RunTools(
-			ctx, tools, statuses, *toolCfg, progress,
+			ctx, runner, tools, statuses, *toolCfg, progress,
 			func(tool verifier.FixTool, execution *verifier.ToolExecution) verifier.ToolSummary {
 				return tool.Fix(ctx, *toolCfg, execution, dryRun)
 			},

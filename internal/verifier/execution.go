@@ -1,17 +1,18 @@
 package verifier
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"os"
-	"os/exec"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/shopware/shopware-cli/internal/orchestration/executor"
+	executionruntime "github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/internal/validation"
+	"github.com/shopware/shopware-cli/logging"
 )
 
 type ToolError = validation.ToolError
@@ -34,8 +35,12 @@ type SubprocessResult struct {
 	Err       error
 	// Duration measures the command attempt, including time spent starting it.
 	Duration time.Duration
-	// ProcessState is nil when the process could not start.
-	ProcessState *os.ProcessState
+	// Started is false when the process could not start.
+	Started bool
+	// ExitCode is -1 when the process did not start or did not exit by itself.
+	ExitCode int
+	// Usage is nil when the runtime reports no resource usage.
+	Usage *executionruntime.ResourceUsage
 }
 
 func (r SubprocessResult) ToolError(err error) *ToolError {
@@ -48,15 +53,23 @@ var cpuTimeCoversChildren = runtime.GOOS != "windows"
 
 // cpuTime is the user and system CPU time of the process and the children it waited for.
 func (r SubprocessResult) cpuTime() time.Duration {
-	if r.ProcessState == nil {
+	if r.Usage == nil {
 		return 0
 	}
-	return r.ProcessState.UserTime() + r.ProcessState.SystemTime()
+	return r.Usage.CPUTime
 }
+
+// stoppedError reports why a command was stopped, such as the QA timeout, in
+// place of the bare context error. The runtime's error stays in the chain.
+type stoppedError struct{ cause, err error }
+
+func (e stoppedError) Error() string   { return e.cause.Error() }
+func (e stoppedError) Unwrap() []error { return []error{e.cause, e.err} }
 
 // ToolExecution delivers findings synchronously and collects applied changes and failures.
 // Finding callbacks run under the mutex and must not call back into the helper.
 type ToolExecution struct {
+	runner       *executor.Executor
 	mu           sync.Mutex
 	finalized    bool
 	result       ToolResult
@@ -64,8 +77,9 @@ type ToolExecution struct {
 	onSubprocess func(SubprocessResult)
 }
 
-func NewToolExecution(onFindings func([]validation.CheckResult) bool) *ToolExecution {
-	return &ToolExecution{onFindings: onFindings}
+// NewToolExecution returns a helper whose tools run their commands through runner.
+func NewToolExecution(runner *executor.Executor, onFindings func([]validation.CheckResult) bool) *ToolExecution {
+	return &ToolExecution{runner: runner, onFindings: onFindings}
 }
 
 // runDirectories waits for every directory, without cancelling sibling work
@@ -85,24 +99,42 @@ func runDirectories(ctx context.Context, directories []string, run func(string))
 	group.Wait()
 }
 
+// Runner builds the commands that tools pass to Run.
+func (e *ToolExecution) Runner() *executor.Executor {
+	return e.runner
+}
+
 // Run executes cmd and records its output and telemetry. Prefer one of the
 // Operation constants for operation to keep telemetry values consistent.
-func (e *ToolExecution) Run(operation string, cmd *exec.Cmd) SubprocessResult {
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	started := time.Now()
-	err := cmd.Run()
-	duration := time.Since(started)
+func (e *ToolExecution) Run(ctx context.Context, operation string, cmd *executor.Command) SubprocessResult {
+	description := cmd.Description()
 	result := SubprocessResult{
-		Operation:    operation,
-		Command:      slices.Clone(cmd.Args),
-		Dir:          cmd.Dir,
-		Stdout:       stdout.String(),
-		Stderr:       stderr.String(),
-		Err:          err,
-		Duration:     duration,
-		ProcessState: cmd.ProcessState,
+		Operation: operation,
+		Command:   append([]string{description.Name}, description.Args...),
+		Dir:       description.Dir,
+		ExitCode:  -1,
 	}
+	// The environment is left out because it can hold credentials.
+	logging.FromContext(ctx).Debugf("Executing command: %s", strings.Join(result.Command, " "))
+
+	started := time.Now()
+	process, err := cmd.Start(ctx, executor.Options{Capture: executor.CaptureSeparate})
+	if err == nil {
+		var outcome executor.Result
+		outcome, err = process.Wait()
+
+		result.Started = true
+		result.ExitCode = outcome.ExitCode
+		result.Usage = outcome.Usage
+		result.Stdout = string(outcome.Output.Stdout)
+		result.Stderr = string(outcome.Output.Stderr)
+	}
+	if cause := context.Cause(ctx); err != nil && cause != nil {
+		err = stoppedError{cause: cause, err: err}
+	}
+	result.Err = err
+	result.Duration = time.Since(started)
+
 	if e.onSubprocess != nil {
 		e.onSubprocess(result)
 	}

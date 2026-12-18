@@ -166,10 +166,7 @@ printf '{"files":{},"errors":[]}'
 	assert.Contains(t, string(arguments), "--configuration\n"+configFile+"\n")
 	workingDir, err := os.ReadFile(filepath.Join(root, "php-cwd"))
 	require.NoError(t, err)
-	// macOS shells resolve the /var symlink in their working directory.
-	expectedDir, err := filepath.EvalSymlinks(workDir)
-	require.NoError(t, err)
-	assert.Equal(t, expectedDir, string(workingDir))
+	assert.Equal(t, workDir, string(workingDir))
 }
 
 func TestPHPStanNextMajor(t *testing.T) {
@@ -235,9 +232,7 @@ printf '{"files":{},"errors":[]}'
 				invocation, err := os.ReadFile(filepath.Join(root, "php-invocation"))
 				require.NoError(t, err)
 				workingDir, _, _ := strings.Cut(string(invocation), "\n")
-				expectedDir, err := filepath.EvalSymlinks(root)
-				require.NoError(t, err)
-				assert.Equal(t, expectedDir, workingDir)
+				assert.Equal(t, root, workingDir)
 				assert.Contains(t, string(invocation), "--autoload-file\n"+filepath.Join(root, "vendor", "autoload.php")+"\n")
 			} else {
 				assert.FileExists(t, filepath.Join(root, "var/cache/shopware-cli/composer-highest/vendor/autoload.php"))
@@ -283,6 +278,8 @@ func TestPHPCSFixerInvocation(t *testing.T) {
 	binDir := filepath.Join(tools, "php", "vendor", "bin")
 	require.NoError(t, os.MkdirAll(binDir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(binDir, "php-cs-fixer"), []byte(testhelper.ShellScript(t, "case \" $* \" in *' --dry-run '*) actual_dry_run=true ;; *) actual_dry_run=false ;; esac\n[ \"$actual_dry_run\" = \"$TOOL_DRY_RUN\" ] || exit 99\nprintf '%s' \"$TOOL_STDOUT\"\nprintf '%s' \"$TOOL_STDERR\" >&2\nexit \"$TOOL_EXIT\"\n")), 0o755))
+	// PHP-CS-Fixer is started through php, which here hands the script to the shell.
+	fakeTool(t, "php", `exec /bin/sh "$@"`)
 	for _, scenario := range []struct {
 		name, output, stderr, code string
 		failed, dryRun             bool
