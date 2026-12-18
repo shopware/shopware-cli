@@ -551,48 +551,48 @@ type ConfigDeployment struct {
 
 	Hooks struct {
 		// The pre hook will be executed before the deployment
-		Pre ConfigDeploymentHook `yaml:"pre"`
+		Pre ConfigDeploymentHook `yaml:"pre,omitempty"`
 		// The post hook will be executed after the deployment
-		Post ConfigDeploymentHook `yaml:"post"`
+		Post ConfigDeploymentHook `yaml:"post,omitempty"`
 		// The pre-install hook will be executed before the installation
-		PreInstall ConfigDeploymentHook `yaml:"pre-install"`
+		PreInstall ConfigDeploymentHook `yaml:"pre-install,omitempty"`
 		// The post-install hook will be executed after the installation
-		PostInstall ConfigDeploymentHook `yaml:"post-install"`
+		PostInstall ConfigDeploymentHook `yaml:"post-install,omitempty"`
 		// The post-extension-on-project-install hook will be executed after project extensions are installed
-		PostExtensionOnProjectInstall ConfigDeploymentHook `yaml:"post-extension-on-project-install"`
+		PostExtensionOnProjectInstall ConfigDeploymentHook `yaml:"post-extension-on-project-install,omitempty"`
 		// The pre-update hook will be executed before the update
-		PreUpdate ConfigDeploymentHook `yaml:"pre-update"`
+		PreUpdate ConfigDeploymentHook `yaml:"pre-update,omitempty"`
 		// The post-update hook will be executed after the update
-		PostUpdate ConfigDeploymentHook `yaml:"post-update"`
-	} `yaml:"hooks"`
+		PostUpdate ConfigDeploymentHook `yaml:"post-update,omitempty"`
+	} `yaml:"hooks,omitempty"`
 
 	Store struct {
-		LicenseDomain string `yaml:"license-domain"`
-	} `yaml:"store"`
+		LicenseDomain string `yaml:"license-domain,omitempty"`
+	} `yaml:"store,omitempty"`
 
 	Cache struct {
-		AlwaysClear bool `yaml:"always_clear"`
-	} `yaml:"cache"`
+		AlwaysClear bool `yaml:"always_clear,omitempty"`
+	} `yaml:"cache,omitempty"`
 
 	// The extension management of the deployment
 	ExtensionManagement struct {
-		// When enabled, the extensions will be installed, updated, and removed
-		Enabled bool `yaml:"enabled"`
+		// When enabled, the extensions will be installed, updated, and removed. Unset means enabled.
+		Enabled *bool `yaml:"enabled,omitempty"`
 		// Which extensions should not be managed
-		Exclude []string `yaml:"exclude"`
+		Exclude []string `yaml:"exclude,omitempty"`
 
-		Overrides ConfigDeploymentOverrides `yaml:"overrides"`
+		Overrides ConfigDeploymentOverrides `yaml:"overrides,omitempty"`
 
 		// DEPRECATED, On these extensions, it will be always called plugin:update
 		ForceUpdatesDeprecated []string `yaml:"force_updates,omitempty" jsonschema:"deprecated=true"`
 		// On these extensions, it will be always called plugin:update
 		ForceUpdate []string `yaml:"force-update,omitempty"`
-	} `yaml:"extension-management"`
+	} `yaml:"extension-management,omitempty"`
 
 	OneTimeTasks []struct {
 		Id     string `yaml:"id" jsonschema:"required"`
 		Script string `yaml:"script" jsonschema:"required"`
-	} `yaml:"one-time-tasks"`
+	} `yaml:"one-time-tasks,omitempty"`
 
 	// Staging mode configuration for the deployment
 	Staging *ConfigDeploymentStaging `yaml:"staging,omitempty"`

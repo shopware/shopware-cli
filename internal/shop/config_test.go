@@ -152,6 +152,52 @@ func TestConfigDeploymentOpenSearchIndexOnInstallRoundTrip(t *testing.T) {
 	assert.True(t, read.ConfigDeployment.OpenSearch.IndexOnInstall)
 }
 
+func TestWriteConfigLeavesUnsetDeploymentSettingsOut(t *testing.T) {
+	tmpDir := t.TempDir()
+	cfg := NewConfig()
+	cfg.ConfigDeployment = &ConfigDeployment{
+		OpenSearch: &ConfigDeploymentOpenSearch{IndexOnInstall: true},
+	}
+
+	require.NoError(t, WriteConfig(cfg, tmpDir))
+
+	written, err := os.ReadFile(filepath.Join(tmpDir, ".config/shopware-project.yml"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(written), "extension-management")
+	assert.NotContains(t, string(written), "hooks")
+	assert.NotContains(t, string(written), "one-time-tasks")
+}
+
+func TestConfigDeploymentExtensionManagementEnabledRoundTrip(t *testing.T) {
+	tests := []struct {
+		name     string
+		yaml     string
+		expected *bool
+	}{
+		{name: "unset", yaml: "deployment:\n  extension-management:\n    exclude: [Foo]\n", expected: nil},
+		{name: "disabled", yaml: "deployment:\n  extension-management:\n    enabled: false\n", expected: new(false)},
+		{name: "enabled", yaml: "deployment:\n  extension-management:\n    enabled: true\n", expected: new(true)},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			tmpDir := t.TempDir()
+			configPath := filepath.Join(tmpDir, ".config", "shopware-project.yml")
+			require.NoError(t, os.MkdirAll(filepath.Dir(configPath), 0o755))
+			require.NoError(t, os.WriteFile(configPath, []byte(tc.yaml), 0o644))
+
+			read, err := ReadConfig(t.Context(), configPath, false)
+			require.NoError(t, err)
+			require.NoError(t, WriteConfig(read, tmpDir))
+
+			reread, err := ReadConfig(t.Context(), configPath, false)
+			require.NoError(t, err)
+			require.NotNil(t, reread.ConfigDeployment)
+			assert.Equal(t, tc.expected, reread.ConfigDeployment.ExtensionManagement.Enabled)
+		})
+	}
+}
+
 func TestReadConfigCompatibilityDateValidation(t *testing.T) {
 	tmpDir := t.TempDir()
 	configPath := filepath.Join(tmpDir, ".shopware-project.yml")
