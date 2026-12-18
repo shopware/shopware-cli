@@ -2,6 +2,7 @@ package orchestration_test
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -217,7 +218,7 @@ func TestDefaultsMountComposerCredentialsOfTheHostReadOnly(t *testing.T) {
 	require.NoError(t, err)
 
 	options := defaults(t, "")
-	target := options.Env["COMPOSER_HOME"] + "/auth.json"
+	target := path.Join(options.Env["COMPOSER_HOME"], "auth.json")
 
 	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: credentials, Target: target, ReadOnly: true})
 	assert.NotContains(t, options.Env, "COMPOSER_AUTH", "the file is not passed as a variable")
