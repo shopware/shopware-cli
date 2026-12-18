@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/shopware/shopware-cli/internal/cliversion"
@@ -34,12 +33,17 @@ const (
 	containerUserConfig = "/etc/shopware-cli/config.yaml"
 )
 
-// imageEntrypoint lists the scripts that prepare PHP before a command starts.
-// The Dockerfile uses the same two.
-var imageEntrypoint = []string{"/entrypoint", "/usr/local/bin/entrypoint.sh"}
+// CLIImageEntrypoint returns the scripts of the CLI image that prepare PHP
+// before a command starts. The Dockerfile uses the same two. A caller sets
+// them as the entrypoint of its container options when its commands need the
+// preparation.
+func CLIImageEntrypoint() []string {
+	return []string{"/entrypoint", "/usr/local/bin/entrypoint.sh"}
+}
 
 // DefaultContainerOptions describes a container of the CLI image for
-// phpVersion. An empty version selects the default. The container gets the
+// phpVersion. An empty version selects the default. It sets no entrypoint, so
+// commands start directly, see CLIImageEntrypoint. The container gets the
 // CLI's settings, the user config, Composer's credentials and a home that
 // keeps caches between runs. A caller adds its own mounts, such as a project.
 // The home is created in the CLI's cache directory.
@@ -70,10 +74,9 @@ func DefaultContainerOptions(ctx context.Context, phpVersion string) (runtime.Co
 	}
 
 	return runtime.ContainerOptions{
-		Image:      cliImage(cliversion.Version, phpVersion),
-		Entrypoint: slices.Clone(imageEntrypoint),
-		Mounts:     mounts,
-		Env:        env,
+		Image:  cliImage(cliversion.Version, phpVersion),
+		Mounts: mounts,
+		Env:    env,
 	}, nil
 }
 

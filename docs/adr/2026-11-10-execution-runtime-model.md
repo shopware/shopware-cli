@@ -345,10 +345,12 @@ _, err := runner.Node().NPM("run", "build").Run(ctx, streams)
 ```
 
 `orchestration.DefaultContainerOptions` returns the description for the CLI's
-own image. Application wiring
-prepares tools, dependencies and files in the selected environment. The runtime
-owns the disposable container and its cleanup. Persistent service containers
-have a separate lifecycle and survive commands executed inside them.
+own image. It sets no entrypoint. A workflow whose commands need the image's
+preparation, such as the wrapped CLI, sets `orchestration.CLIImageEntrypoint`.
+Application wiring prepares tools, dependencies and files in the selected
+environment. The runtime owns the disposable container and its cleanup.
+Persistent service containers have a separate lifecycle and survive commands
+executed inside them.
 
 A workflow that needs several images derives one runtime per image with
 `WithImage`, `WithUser` or `WithMounts`. The original runtime stays unchanged.

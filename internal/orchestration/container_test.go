@@ -86,7 +86,7 @@ func TestDefaultsPrepareTheImageAndMarkTheContainer(t *testing.T) {
 
 	options := defaults(t, "")
 
-	assert.Equal(t, []string{"/entrypoint", "/usr/local/bin/entrypoint.sh"}, options.Entrypoint)
+	assert.Empty(t, options.Entrypoint, "only a caller that needs the preparation sets the entrypoint")
 	assert.Equal(t, "1", options.Env[orchestration.InCLIImageEnv])
 	assert.Equal(t, "true", options.Env["SHOPWARE_CLI_NO_UPDATE_NOTIFICATION"])
 }
