@@ -6,12 +6,12 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shopware/shopware-cli/internal/orchestration"
-	"github.com/shopware/shopware-cli/internal/verifier"
+	"github.com/shopware/shopware-cli/internal/shop"
 )
 
 // addRuntimeFlag adds --runtime and completes its values.
 func addRuntimeFlag(cmd *cobra.Command) {
-	cmd.Flags().String(orchestration.RuntimeFlag, "", "Runtime for the command (local, docker), overrides the type of the selected environment")
+	cmd.Flags().String(orchestration.RuntimeFlag, "", "Runtime for the command (local, docker, podman), overrides the type of the selected environment")
 	_ = cmd.RegisterFlagCompletionFunc(orchestration.RuntimeFlag, cobra.FixedCompletions(orchestration.Runtimes, cobra.ShellCompDirectiveNoFileComp))
 }
 
@@ -27,7 +27,13 @@ func validateRuntimeFlag(cmd *cobra.Command) error {
 // did. The wrapped CLI applies --timeout itself, so the start of the
 // container does not count.
 func runInContainer(cmd *cobra.Command, source string) (bool, error) {
+	ctx := cmd.Context()
 	explicit, _ := cmd.Flags().GetString(orchestration.RuntimeFlag)
 
-	return verifier.RunProjectInContainer(cmd.Context(), explicit, source, projectConfigPath, environmentName, os.Args[1:])
+	return orchestration.RunInContainer(ctx, orchestration.WrappedCommand{
+		Args:    os.Args[1:],
+		Source:  source,
+		Runtime: explicit,
+		Project: shop.ReadContainerSettings(ctx, source, projectConfigPath, environmentName),
+	})
 }

@@ -103,13 +103,13 @@ func (p *disposableProcess) signal(ctx context.Context, name string) error {
 		status, stateErr := p.rt.run(ctx, runtime.Options{}, "inspect", "--format", "{{.State.Status}}", p.id)
 
 		switch {
-		case p.ended(), stateErr == nil && status == "exited":
+		case p.ended(), stateErr == nil && hasEnded(status):
 			return nil
 		case ctx.Err() != nil:
 			return fmt.Errorf("cannot signal container: %w", ctx.Err())
 		case stateErr == nil && status == "running" && !startedMeanwhile:
 			startedMeanwhile = true
-		case stateErr == nil && status == "created":
+		case stateErr == nil && isStarting(status):
 			select {
 			case <-p.exited:
 				return nil

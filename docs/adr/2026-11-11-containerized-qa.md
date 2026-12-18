@@ -70,35 +70,47 @@ tool.
 | Docker-managed project, CLI on the host | Disposable CLI tooling container, independent of the development stack. |
 | CLI already in the tooling image, including CI | Direct QA execution inside the image. |
 
-The `--runtime` flag of the QA commands selects the mode with `local` or
-`docker`. Without the flag, a project command follows the `type` of its
+The `--runtime` flag of the QA commands selects the mode with `local`, `docker`
+or `podman`. Without the flag, a project command follows the `type` of its
 selected environment and a standalone extension command runs locally. A project
 configuration that cannot be read selects no container unless the flag asks
-for one. Engine availability validates the selection and never silently
-changes it.
+for one.
+
+The engine of an environment of type `docker` is the one pinned
+in `SHOPWARE_CLI_CONTAINER_RUNTIME`, then the one pinned as `container.runtime`
+in the project configuration, then the only installed one. With several
+installed engines and no pin, the CLI asks in a terminal and uses Docker
+otherwise, so existing unattended runs keep their engine. A named engine is
+never replaced by another one.
 
 ### Dispatch through the orchestration API
 
 The QA command uses the orchestration API to launch the containerized CLI. The
-verifier retains tool execution and QA reporting. It decides whether a QA
-command runs in a container and what the exit code of the wrapped CLI means.
-Application wiring in `orchestration` selects the image, describes the
-container and starts the wrapped CLI. The Docker runtime implements the shared
-command execution contract directly. A wrapped command looks as follows:
+verifier retains tool execution and QA reporting. Application wiring in
+`orchestration` decides whether a command runs in a container, selects the
+engine and the image, describes the container, starts the wrapped CLI and
+interprets its exit code. The container runtimes implement the shared command
+execution contract directly. A command calls one entry point and runs itself
+when no container is selected. A later command that runs in the CLI image uses
+the same entry point:
 
 ```go
-options, err := orchestration.WorkspaceContainerOptions(ctx, phpVersion, source, directory)
-if err != nil {
+ran, err := orchestration.RunInContainer(ctx, orchestration.WrappedCommand{
+    Args:    os.Args[1:],
+    Source:  source,
+    Runtime: runtimeFlag,
+    Project: projectSettings, // nil outside a project
+})
+if ran {
     return err
 }
-
-runner := executor.New(orchestration.NewContainerRuntime(options))
-
-exitCode, err := orchestration.RunWrappedCLI(ctx, runner, directory, os.Args[1:], streams)
 ```
 
-`source` is a project or standalone extension directory and `directory` the
-working directory of the host CLI. Both are mounted at their host paths, so
+`RunInContainer` builds on `WorkspaceContainerOptions`, which describes the
+container, and on `RunWrappedCLI`, which starts the CLI in it.
+
+`Source` is a project or standalone extension directory. It and the working
+directory of the host CLI are mounted at their host paths, so
 path arguments and paths in the output stay valid. A working directory outside
 the source is read-only. On Linux the container runs as the calling user.
 
@@ -126,7 +138,7 @@ of its command event, so a wrapped run counts once. Both add the `runtime` tag.
 Deliver this after the local and disposable Docker execution capabilities of the
 shared API. QA can ship independently of stack, proxy and SSH migration.
 Container dispatch is the default for Docker-managed projects. Standalone
-extension commands stay local unless `--runtime docker` is given, until mounts
+extension commands stay local unless `--runtime` names an engine, until mounts
 for paths and symlinks outside the extension directory are settled.
 
 Dispatch tests supply `executor.New(testRuntime)` to `RunWrappedCLI` to inspect

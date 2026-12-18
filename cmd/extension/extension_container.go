@@ -6,12 +6,11 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shopware/shopware-cli/internal/orchestration"
-	"github.com/shopware/shopware-cli/internal/verifier"
 )
 
 // addRuntimeFlag adds --runtime and completes its values.
 func addRuntimeFlag(cmd *cobra.Command) {
-	cmd.Flags().String(orchestration.RuntimeFlag, orchestration.RuntimeLocal, "Runtime for the command (local, docker)")
+	cmd.Flags().String(orchestration.RuntimeFlag, orchestration.RuntimeLocal, "Runtime for the command (local, docker, podman)")
 	_ = cmd.RegisterFlagCompletionFunc(orchestration.RuntimeFlag, cobra.FixedCompletions(orchestration.Runtimes, cobra.ShellCompDirectiveNoFileComp))
 }
 
@@ -28,5 +27,5 @@ func validateRuntimeFlag(cmd *cobra.Command) error {
 func runInContainer(cmd *cobra.Command, source string) (bool, error) {
 	explicit, _ := cmd.Flags().GetString(orchestration.RuntimeFlag)
 
-	return verifier.RunExtensionInContainer(cmd.Context(), explicit, source, os.Args[1:])
+	return orchestration.RunInContainer(cmd.Context(), orchestration.WrappedCommand{Args: os.Args[1:], Source: source, Runtime: explicit})
 }
