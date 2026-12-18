@@ -8,6 +8,7 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/environment"
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -16,7 +17,8 @@ var projectConfigEnvAddCmd = &cobra.Command{
 	Short: "Add an SSH environment to the project config",
 	Long: `Add an environment that points at a Shopware project on a remote host.
 
-Pass the name, --host and --directory to add the environment.`,
+Asks for every value that is not passed. Pass the name, --host and --directory
+to add the environment without prompts.`,
 	Example: `  shopware-cli project config env add preprod --url https://preprod.example.com --host preprod.example.com --directory /var/www/shop/current`,
 	Args:    cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -39,7 +41,11 @@ Pass the name, --host and --directory to add the environment.`,
 		test, _ := cmd.Flags().GetBool("test")
 
 		if input.Name == "" || input.Host == "" || input.Directory == "" {
-			return errors.New("cannot add environment: pass the name, --host and --directory")
+			if !system.IsInteractionEnabled(cmd.Context()) {
+				return errors.New("cannot add environment without interaction: pass the name, --host and --directory")
+			}
+			wizard := newEnvWizard(cmd, project.Path)
+			return wizard.direct(wizard.add(input, cmd.Flags().Changed("test"), test))
 		}
 
 		if err := environment.ValidateHost(input.Host); err != nil {

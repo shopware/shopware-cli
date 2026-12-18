@@ -12,6 +12,7 @@ import (
 	"github.com/shopware/shopware-cli/internal/environment"
 	"github.com/shopware/shopware-cli/internal/executor"
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/tui"
 	"github.com/shopware/shopware-cli/logging"
 )
@@ -45,7 +46,11 @@ NOT READY.`,
 		}
 
 		if len(names) == 0 {
-			return errors.New("cannot test environments: pass environment names or --all")
+			if !system.IsInteractionEnabled(cmd.Context()) {
+				return errors.New("cannot test environments without interaction: pass environment names or --all")
+			}
+			wizard := newEnvWizard(cmd, project.Path)
+			return wizard.direct(wizard.test(""))
 		}
 
 		return testEnvironments(cmd, project.Path, names)

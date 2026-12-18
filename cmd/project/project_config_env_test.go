@@ -1,12 +1,15 @@
 package project
 
 import (
+	"bytes"
 	"os"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/environment"
 	"github.com/shopware/shopware-cli/internal/shop"
 	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/testhelper"
@@ -94,4 +97,36 @@ environments:
 	after, readErr := os.ReadFile(configPath)
 	require.NoError(t, readErr)
 	assert.Equal(t, initial, string(after))
+}
+
+func TestEnvWizardSaveMovesNotReadyMarkerOnRename(t *testing.T) {
+	const initial = `compatibility_date: "2026-01-01"
+environments:
+  staging:
+    type: ssh
+    url: https://staging.example.com
+    ssh:
+      host: staging.example.com
+      directory: /srv/shop/current
+`
+	configPath := setupEnvCmdProject(t, initial)
+	project, err := environment.ReadProject(t.Context(), configPath)
+	require.NoError(t, err)
+	env, err := project.Config.ResolveEnvironment("staging")
+	require.NoError(t, err)
+	require.NoError(t, project.Store.Record(env, environment.Result{Name: "staging", Ready: false, Reason: "unreachable"}))
+
+	cmd := &cobra.Command{}
+	cmd.SetOut(&bytes.Buffer{})
+	cmd.SetContext(t.Context())
+
+	wizard := newEnvWizard(cmd, configPath)
+	wizard.notReady["staging"] = true
+
+	renamed, err := wizard.save(project, "staging", shop.EnvironmentChange{Name: new("preprod")})
+	require.NoError(t, err)
+	assert.Equal(t, "preprod", renamed)
+	assert.False(t, wizard.notReady["staging"])
+	assert.True(t, wizard.notReady["preprod"])
+	assert.ErrorIs(t, wizard.direct(nil), errEnvNotReady)
 }
