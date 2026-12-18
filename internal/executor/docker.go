@@ -262,11 +262,17 @@ func (d *DockerExecutor) resolvePublishedPort(ctx context.Context, conn *Databas
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
-		if strings.Contains(stderr.String(), "no such service") {
+		message := stderr.String()
+		if strings.Contains(message, "no such service") {
 			return nil
 		}
 
-		return fmt.Errorf("could not resolve published port of service %q: %w\n%s", conn.Host, err, stderr.String())
+		// Compose can report the same error for an unknown or stopped service.
+		if strings.Contains(message, fmt.Sprintf("service %q is not running", conn.Host)) && d.composeServiceAbsent(ctx, conn.Host) {
+			return nil
+		}
+
+		return fmt.Errorf("could not resolve published port of service %q: %w\n%s", conn.Host, err, message)
 	}
 
 	published := strings.TrimSpace(stdout.String())
@@ -292,6 +298,25 @@ func (d *DockerExecutor) resolvePublishedPort(ctx context.Context, conn *Databas
 	conn.Port = port
 
 	return nil
+}
+
+// composeServiceAbsent reports whether Compose confirms that service is undefined.
+func (d *DockerExecutor) composeServiceAbsent(ctx context.Context, service string) bool {
+	// Include services from inactive profiles when checking whether one is defined.
+	cmd := exec.CommandContext(ctx, "docker", "compose", "--profile", "*", "config", "--services")
+	cmd.Dir = d.projectRoot
+	logCmd(ctx, cmd)
+
+	output, err := cmd.Output()
+	if err != nil {
+		return false
+	}
+	for name := range strings.Lines(string(output)) {
+		if strings.TrimSpace(name) == service {
+			return false
+		}
+	}
+	return true
 }
 
 func (d *DockerExecutor) containerWorkdir() string {

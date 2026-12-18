@@ -46,6 +46,13 @@ points.
   see `docs/adr/2026-10-22-unified-tool-results.md`
 - **`internal/executor/`** - Runs console, Composer, PHP and npm commands in the
   project's environment (local, Docker or SSH)
+- **`internal/orchestration/`** - Command execution with `runtime` contracts,
+  `runtime/local` for host processes and `executor` for commands with PHP and
+  Node.js builders. Commands get their executor from
+  `orchestration.NewExecutor()`, the single place that selects the runtime (see
+  `docs/adr/2026-11-10-execution-runtime-model.md`). Tests of code that runs
+  commands use the fake runtime in `runtime/runtimetest` and pass it explicitly
+  through `executor.New`. Only tests of process behaviour start real processes
 - **`internal/docker/`** - Generates the Docker Compose setup for local project
   environments
 - **`internal/proxy/`** - Local proxy to run many shops at once, see
@@ -59,7 +66,8 @@ points.
 The experimental `project deploy` commands require the `deployment` build tag
 (for now), see `docs/deployment.md`. Without the tag, build, vet and lint skip
 their files; prefix a task with `GOFLAGS=-tags=deployment` to include them, e.g.
-`GOFLAGS=-tags=deployment mise run lint`.
+`GOFLAGS=-tags=deployment mise run lint`. When removing the tag requirement,
+update the availability check in `skills/shopware-cli-deployment/SKILL.md`.
 
 ### Configuration Files
 
