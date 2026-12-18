@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	cp "github.com/otiai10/copy"
 	"github.com/spf13/cobra"
 
 	"github.com/shopware/shopware-cli/internal/archiver"
@@ -18,6 +17,7 @@ import (
 	"github.com/shopware/shopware-cli/internal/deprecation"
 	"github.com/shopware/shopware-cli/internal/executor"
 	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/validation"
 	"github.com/shopware/shopware-cli/logging"
 )
@@ -100,7 +100,7 @@ var extensionPackageCmd = &cobra.Command{
 		}
 
 		if copyWorkingCopy {
-			err = cp.Copy(extPath, extDir, copyOptions())
+			err = system.CopyFilesWithOptions(cmd.Context(), extPath, extDir, system.CopyOptions{SkipSymlinks: true})
 			if err != nil {
 				return fmt.Errorf("copy files: %w", err)
 			}
@@ -352,12 +352,4 @@ func executeHooks(ctx context.Context, ext extension.Extension, hooks []string, 
 	}
 
 	return nil
-}
-
-func copyOptions() cp.Options {
-	return cp.Options{
-		OnSymlink: func(string) cp.SymlinkAction {
-			return cp.Skip
-		},
-	}
 }

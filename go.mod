@@ -27,7 +27,6 @@ require (
 	github.com/klauspost/compress v1.20.5
 	github.com/mattn/go-isatty v0.0.24
 	github.com/microcosm-cc/bluemonday v1.0.27
-	github.com/otiai10/copy v1.14.1
 	github.com/pb33f/ordered-map/v2 v2.3.2
 	github.com/shyim/go-composer v0.1.5
 	github.com/shyim/go-composer/sbom v0.1.2
@@ -84,7 +83,6 @@ require (
 	github.com/mattn/go-runewidth v0.0.31 // indirect
 	github.com/mitchellh/hashstructure/v2 v2.0.2 // indirect
 	github.com/muesli/cancelreader v0.2.2 // indirect
-	github.com/otiai10/mint v1.6.3 // indirect
 	github.com/pb33f/go-yaml v0.1.0 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/rivo/uniseg v0.4.8-0.20261110175422-3a370411ca06 // indirect

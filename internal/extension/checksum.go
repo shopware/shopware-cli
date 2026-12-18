@@ -14,6 +14,7 @@ import (
 
 	"github.com/zeebo/xxh3"
 
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -82,7 +83,12 @@ func GenerateChecksumJSON(ctx context.Context, baseFolder string, ext Extension)
 			return err
 		}
 
-		// Skip directories and hidden files
+		if path != walkRoot && system.SkipCopyName(info.Name()) {
+			if info.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
 		if info.IsDir() {
 			// Skip vendor, vendor-bin and node_modules directories
 			if info.Name() == "vendor" || info.Name() == "vendor-bin" || info.Name() == "node_modules" {
@@ -114,14 +120,6 @@ func GenerateChecksumJSON(ctx context.Context, baseFolder string, ext Extension)
 		// Skip vendor, vendor-bin and node_modules files
 		if strings.Contains(relPath, "vendor/") || strings.Contains(relPath, "vendor-bin/") || strings.Contains(relPath, "node_modules/") {
 			return nil
-		}
-
-		// Hash symlinked files by their target, skip symlinked directories
-		if info.Mode()&fs.ModeSymlink != 0 {
-			info, err = os.Stat(path)
-			if err != nil {
-				return fmt.Errorf("stat symlink target: %w", err)
-			}
 		}
 
 		if !info.Mode().IsRegular() {
