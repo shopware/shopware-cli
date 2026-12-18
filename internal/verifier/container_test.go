@@ -104,7 +104,7 @@ func TestAContainerThatCannotBeSelectedReportsAsAWrappedRun(t *testing.T) {
 	assert.Equal(t, tracking.EventCommandWrapper, tracking.CommandEvent())
 }
 
-func TestAWrappedCLIStartsThroughTheEntrypointOfItsImage(t *testing.T) {
+func TestAWrappedCLIStartsThroughTheProgramEntrypointOfItsImage(t *testing.T) {
 	// Keep the options away from the developer's home and caches.
 	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "SHOPWARE_CLI_CACHE_DIR", "COMPOSER_HOME"} {
 		t.Setenv(name, t.TempDir())
