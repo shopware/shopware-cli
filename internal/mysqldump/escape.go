@@ -14,35 +14,28 @@ var unescapeMap = map[byte]byte{
 	'Z':  '\032',
 }
 
-func escape(str string) string {
-	var esc string
-	var buf bytes.Buffer
-	last := 0
-	for i, c := range str {
+func appendEscaped(dst, value []byte) []byte {
+	start := 0
+	for i, c := range value {
 		switch c {
 		case 0:
-			esc = `\0`
+			c = '0'
 		case '\n':
-			esc = `\n`
+			c = 'n'
 		case '\r':
-			esc = `\r`
-		case '\\':
-			esc = `\\`
-		case '\'':
-			esc = `\'`
-		case '"':
-			esc = `\"`
+			c = 'r'
 		case '\032':
-			esc = `\Z`
+			c = 'Z'
+		case '\\', '\'', '"':
+			// Prefix the original byte with a backslash.
 		default:
 			continue
 		}
-		_, _ = buf.WriteString(str[last:i])
-		_, _ = buf.WriteString(esc)
-		last = i + 1
+		dst = append(dst, value[start:i]...)
+		dst = append(dst, '\\', c)
+		start = i + 1
 	}
-	_, _ = buf.WriteString(str[last:])
-	return buf.String()
+	return append(dst, value[start:]...)
 }
 
 func unescape(str string) string {

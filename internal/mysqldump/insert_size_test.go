@@ -27,6 +27,7 @@ func TestDumpTableDataInsertSize(t *testing.T) {
 	}{
 		{name: "exact boundary", values: []string{"a", "b", "c"}, rows: []string{"( 'a' )", "( 'b' )", "( 'c' )"}, maxBytes: twoRowsSize, groups: []int{2, 1}},
 		{name: "one byte over boundary", values: []string{"a", "b"}, rows: []string{"( 'a' )", "( 'b' )"}, maxBytes: twoRowsSize - 1, groups: []int{1, 1}},
+		{name: "overflow row starts next batch", values: []string{"a", "b", "cc", "d"}, rows: []string{"( 'a' )", "( 'b' )", "( 'cc' )", "( 'd' )"}, maxBytes: twoRowsSize + 1, groups: []int{2, 2}},
 		{name: "row limit still applies", values: []string{"a", "b", "c"}, rows: []string{"( 'a' )", "( 'b' )", "( 'c' )"}, maxBytes: 1024, rowLimit: 2, groups: []int{2, 1}},
 		{name: "oversized row stays intact", values: []string{"a", strings.Repeat("b", 100), "c"}, rows: []string{"( 'a' )", "( '" + strings.Repeat("b", 100) + "' )", "( 'c' )"}, maxBytes: twoRowsSize, groups: []int{1, 1, 1}},
 		{name: "escaped bytes count", values: []string{"'", "'"}, rows: []string{`( '\'' )`, `( '\'' )`}, maxBytes: twoRowsSize, groups: []int{1, 1}},
