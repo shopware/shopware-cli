@@ -1,0 +1,152 @@
+// Package docker runs commands in containers of Docker or a compatible
+// container engine, which it reaches through the engine's client.
+package docker
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
+	"github.com/shopware/shopware-cli/logging"
+)
+
+const defaultBinary = "docker"
+
+// Options configures a Runtime. Image, Mounts and User describe the
+// containers of its commands.
+type Options struct {
+	// Binary is the engine client. Empty means docker.
+	Binary string
+	// Image is the image every command's container is created from.
+	Image string
+	// Mounts are made available in every command's container.
+	Mounts []runtime.ContainerMount
+	// User runs the command as this user, as "uid:gid" or a name. Empty keeps
+	// the image's user.
+	User string
+}
+
+// Runtime runs each command in a container of its own and removes it
+// afterwards.
+type Runtime struct {
+	host    runtime.Runtime
+	options Options
+}
+
+var _ runtime.Runtime = (*Runtime)(nil)
+
+// New constructs a runtime that reaches the engine client through host.
+// Construction performs no external operations.
+func New(host runtime.Runtime, options Options) *Runtime {
+	options.Binary = cmp.Or(options.Binary, defaultBinary)
+	options.Mounts = slices.Clone(options.Mounts)
+
+	return &Runtime{host: host, options: options}
+}
+
+// WithImage returns a runtime whose commands run in containers of image. It
+// shares everything else with r, which stays unchanged.
+func (r *Runtime) WithImage(image string) *Runtime {
+	derived := *r
+	derived.options.Image = image
+
+	return &derived
+}
+
+// WithUser returns a runtime whose commands run as user, see WithImage.
+func (r *Runtime) WithUser(user string) *Runtime {
+	derived := *r
+	derived.options.User = user
+
+	return &derived
+}
+
+// WithMounts returns a runtime whose commands also get these mounts, see
+// WithImage. A mount replaces one of r that has the same target.
+func (r *Runtime) WithMounts(mounts ...runtime.ContainerMount) *Runtime {
+	derived := *r
+	derived.options.Mounts = slices.Clone(r.options.Mounts)
+
+	for _, mount := range mounts {
+		at := slices.IndexFunc(derived.options.Mounts, func(existing runtime.ContainerMount) bool {
+			return existing.Target == mount.Target
+		})
+		if at < 0 {
+			derived.options.Mounts = append(derived.options.Mounts, mount)
+		} else {
+			derived.options.Mounts[at] = mount
+		}
+	}
+
+	return &derived
+}
+
+// WithoutMounts returns a runtime whose commands get no mounts, see WithImage.
+// Followed by WithMounts it replaces the mounts of r.
+func (r *Runtime) WithoutMounts() *Runtime {
+	derived := *r
+	derived.options.Mounts = nil
+
+	return &derived
+}
+
+// Start creates a container for the command and starts it with the caller's
+// streams attached. A missing image is pulled first, with progress on Stderr.
+// The command's name replaces the image's entrypoint, and an executable that
+// is missing in the image ends with exit code 127. The container is removed
+// after completion and after cancellation, also when nobody calls Wait.
+func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams runtime.Options) (runtime.Process, error) {
+	if streams.TTY {
+		return nil, fmt.Errorf("cannot start container command with a terminal: %w", runtime.ErrUnsupported)
+	}
+
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("cannot start container command: %w", err)
+	}
+
+	interactive := streams.Stdin != nil
+
+	id, err := r.createContainer(ctx, runtime.CreateContainerOptions{
+		Image:      r.options.Image,
+		Entrypoint: command.Name,
+		Args:       command.Args,
+		Dir:        command.Dir,
+		User:       r.options.User,
+		Env:        command.Env,
+		Mounts:     r.options.Mounts,
+		Labels:     map[string]string{runtime.ContainerLabelRole: runtime.ContainerRoleCommand},
+	}, streams.Stderr, interactive)
+	if err != nil {
+		return nil, err
+	}
+
+	attach := []string{"start", "--attach"}
+	if interactive {
+		attach = append(attach, "--interactive")
+	}
+
+	client, err := r.host.Start(ctx, runtime.Command{Name: r.options.Binary, Args: append(attach, id)}, streams)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("cannot start container: %w", err), r.removeDetached(ctx, id))
+	}
+
+	process := &disposableProcess{
+		rt:      r,
+		id:      id,
+		client:  client,
+		logger:  logging.FromContext(ctx).With("runtime", "docker", "container", shortID(id)),
+		started: time.Now(),
+		exited:  make(chan struct{}),
+		done:    make(chan struct{}),
+	}
+	process.logger.Debugw("Started container command", "event", "container_started", "image", r.options.Image,
+		"executable", command.Name, "directory", command.Dir, "argument_count", len(command.Args))
+
+	go process.reap(ctx)
+
+	return process, nil
+}

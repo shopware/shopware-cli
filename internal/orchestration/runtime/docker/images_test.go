@@ -1,0 +1,49 @@
+package docker_test
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/docker"
+)
+
+func TestMissingImageIsPulledWithProgress(t *testing.T) {
+	host := &fakeHost{replies: map[string]reply{
+		"image": {exitCode: 1, stderr: "No such image"},
+		"pull":  {stdout: "Pulling layers\n"},
+	}}
+	var progress bytes.Buffer
+
+	_, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "true"}, runtime.Options{Stderr: &progress})
+
+	require.NoError(t, err)
+	pulled := host.called("pull")
+	require.Len(t, pulled, 1)
+	assert.Equal(t, []string{"pull", "tools:1"}, pulled[0].args)
+	assert.Contains(t, progress.String(), "Pulling layers")
+}
+
+func TestPresentImageIsNotPulled(t *testing.T) {
+	host := &fakeHost{}
+
+	_, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "true"}, runtime.Options{})
+
+	require.NoError(t, err)
+	assert.Empty(t, host.called("pull"))
+}
+
+func TestFailedPullCreatesNoContainer(t *testing.T) {
+	host := &fakeHost{replies: map[string]reply{
+		"image": {exitCode: 1, stderr: "No such image"},
+		"pull":  {exitCode: 1, stderr: "manifest unknown"},
+	}}
+
+	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+
+	require.ErrorContains(t, err, "manifest unknown")
+	assert.Empty(t, host.called("create"))
+}

@@ -1,0 +1,76 @@
+package docker_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/docker"
+)
+
+func TestMinimalCommandAddsNoOptionalSettings(t *testing.T) {
+	host := &fakeHost{}
+
+	process, err := docker.New(host, docker.Options{Binary: "podman", Image: "tools:1"}).
+		Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+	require.NoError(t, err)
+
+	_, err = process.Wait()
+
+	require.NoError(t, err)
+	created := host.called("create")
+	require.Len(t, created, 1)
+	assert.Equal(t, "podman", created[0].name)
+	assert.Equal(t, []string{"create", "--pull", "never", "--init", "--label", "com.shopware-cli.role=command", "--entrypoint", "true", "tools:1"}, withoutName(t, created[0].args))
+	assert.Empty(t, created[0].input)
+}
+
+func TestMountPathWithCommaStaysOneField(t *testing.T) {
+	host := &fakeHost{}
+	options := docker.Options{Image: "tools:1", Mounts: []runtime.ContainerMount{{Source: "/home/a,b", Target: "/workspace"}}}
+
+	_, err := run(t, host, options, runtime.Command{Name: "true"}, runtime.Options{})
+
+	require.NoError(t, err)
+	assert.Contains(t, host.called("create")[0].args, `type=bind,"source=/home/a,b",target=/workspace`)
+}
+
+func TestNamedVolumeIsMountedByName(t *testing.T) {
+	host := &fakeHost{}
+	options := docker.Options{Image: "tools:1", Mounts: []runtime.ContainerMount{
+		{Type: runtime.MountVolume, Source: "tool-cache", Target: "/tools", ReadOnly: true},
+	}}
+
+	_, err := run(t, host, options, runtime.Command{Name: "true"}, runtime.Options{})
+
+	require.NoError(t, err)
+	assert.Contains(t, host.called("create")[0].args, "type=volume,source=tool-cache,target=/tools,readonly")
+}
+
+func TestEnvironmentThatTheEnvFileCannotHoldIsRejected(t *testing.T) {
+	for name, env := range map[string]map[string]string{
+		"line break in value": {"TOKEN": "first\nsecond"},
+		"equals in name":      {"A=B": "second"},
+		"empty name":          {"": "second"},
+		"space around name":   {" TOKEN": "second"},
+		"space in name":       {"TO KEN": "second"},
+		"null byte in value":  {"TOKEN": "second\x00"},
+		"invalid text":        {"TOKEN": "second\xff"},
+		"comment as name":     {"#TOKEN": "second"},
+		"byte order mark":     {"\ufeff": "second"},
+		"value beyond limit":  {"TOKEN": strings.Repeat("second", 64*1024/len("second"))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			host := &fakeHost{}
+
+			_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true", Env: env}, runtime.Options{})
+
+			require.Error(t, err)
+			assert.NotContains(t, err.Error(), "second", "values can be credentials")
+			assert.Empty(t, host.calls)
+		})
+	}
+}
