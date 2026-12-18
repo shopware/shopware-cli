@@ -158,12 +158,14 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 	needsAdvanced := needsDeployment || needsCI || needsPHPVersion ||
 		!cmd.PersistentFlags().Changed("git") ||
 		!cmd.PersistentFlags().Changed("with-amqp") ||
-		!opts.elasticsearchExplicit
+		!opts.elasticsearchExplicit ||
+		!opts.agenticCommerceExplicit
 
 	selectDocker := tui.Yes
 	selectGit := tui.Yes
 	selectElasticsearch := tui.No
 	selectAMQP := tui.Yes
+	selectAgenticCommerce := tui.Yes
 
 	// When Docker is unavailable, default to local PHP so the Docker choice is
 	// opt-in (and rejected with guidance) instead of the pre-selected path
@@ -493,6 +495,17 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 			).WithHideFunc(func() bool { return selectAdvanced != tui.Yes }))
 		}
 
+		if !opts.agenticCommerceExplicit {
+			formGroups = append(formGroups, huh.NewGroup(
+				tui.NewYesNo().
+					Title("AI discoverability").
+					Description("Install the Agentic Commerce plugin and publish llms.txt and AGENTS.md for AI agents").
+					Value(&selectAgenticCommerce),
+			).WithHideFunc(func() bool {
+				return selectAdvanced != tui.Yes || !agenticCommerceSupportedFor(effectiveVersion(), filteredVersions)
+			}))
+		}
+
 		if len(formGroups) > 0 {
 			form := huh.NewForm(formGroups...).WithTheme(theme)
 			if err := form.Run(); err != nil {
@@ -545,6 +558,9 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 		}
 		if !cmd.PersistentFlags().Changed("with-amqp") {
 			opts.withAMQP = selectAMQP == tui.Yes
+		}
+		if !opts.agenticCommerceExplicit {
+			opts.withAgenticCommerce = selectAgenticCommerce == tui.Yes
 		}
 		if needsPHPVersion {
 			// Reset on every round so switching to Docker (or restarting the
@@ -605,6 +621,7 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 		fmt.Printf("  %s %s\n", labelStyle.Render("Git Repository:"), onOff(opts.initGit))
 		fmt.Printf("  %s %s\n", labelStyle.Render("OpenSearch:"), onOff(opts.withElasticsearch))
 		fmt.Printf("  %s %s\n", labelStyle.Render("AMQP:"), onOff(opts.withAMQP))
+		fmt.Printf("  %s %s\n", labelStyle.Render("AI discoverability:"), onOff(opts.withAgenticCommerce && agenticCommerceSupportedFor(opts.selectedVersion, filteredVersions)))
 		fmt.Println()
 
 		selectConfirm := "proceed"
@@ -631,6 +648,17 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 			return errCreateCancelled
 		}
 	}
+}
+
+// agenticCommerceSupportedFor reports whether the version selected in the form
+// passes the version gate of ShopwareProjectScaffold.AgenticCommerceEnabled.
+func agenticCommerceSupportedFor(selectedVersion string, filteredVersions []*version.Version) bool {
+	chosenVersion, err := shop.ResolveInstallVersion(selectedVersion, filteredVersions)
+	if err != nil {
+		return false
+	}
+
+	return shop.SupportsAgenticCommerce(chosenVersion)
 }
 
 // resolveFormVersion maps the form's version selection to the version to
