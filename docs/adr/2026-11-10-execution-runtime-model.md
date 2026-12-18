@@ -345,8 +345,10 @@ _, err := runner.Node().NPM("run", "build").Run(ctx, streams)
 ```
 
 `orchestration.DefaultContainerOptions` returns the description for the CLI's
-own image. It sets no entrypoint. A workflow whose commands need the image's
-preparation, such as the wrapped CLI, sets `orchestration.CLIImageEntrypoint`.
+own image. It sets no entrypoint, and the image's own one starts the CLI. A
+workflow that starts another program in the image, or the CLI by its name as
+the wrapped CLI does, sets `orchestration.CLIImageEntrypoint`, the scripts of
+the image that prepare PHP.
 Application wiring prepares tools, dependencies and files in the selected
 environment. The runtime owns the disposable container and its cleanup.
 Persistent service containers have a separate lifecycle and survive commands
@@ -358,16 +360,16 @@ A workflow that needs several images derives one runtime per image with
 one. `WithoutMounts` removes all mounts. `Executor.WithRuntime` moves an
 executor to a derived runtime and keeps its directory and environment.
 
-The Docker runtime talks to the engine through its client, `docker` by
-default. Each command runs in a container of its own, which the runtime
-creates, attaches to the caller's streams and removes afterwards. A missing
-image is pulled first, after a check that the engine can be reached. The
-image's own entrypoint never runs. The command starts directly, or through the
-entrypoint of the runtime's options when one is set. The exit code is the one
-the engine recorded. Environment values reach the engine through an env file on
-the client's input, so they never appear in its arguments. The environment of
-the options applies to every command, and a command's own value wins. A command
-cannot gain privileges through setuid programs of the image.
+The Docker runtime talks to the engine through its client, `docker` by default.
+Each command runs in a container of its own, which the runtime creates, attaches
+to the caller's streams and removes afterwards. A missing image is pulled first,
+after a check that the engine can be reached. The command is passed to the
+image's own entrypoint. An entrypoint in the runtime's options replaces it and
+gets the command as its arguments. The exit code is the one the engine recorded.
+Environment values reach the engine through an env file on the client's input,
+so they never appear in its arguments. The environment of the options applies to
+every command, and a command's own value wins. A command cannot gain privileges
+through setuid programs of the image.
 
 Creation and removal do not inherit cancellation, so a cancelled command leaves
 no container behind. `Stop` and `Kill` send `SIGTERM` and `SIGKILL` to the

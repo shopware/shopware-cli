@@ -34,16 +34,18 @@ const (
 )
 
 // CLIImageEntrypoint returns the scripts of the CLI image that prepare PHP
-// before a command starts. The Dockerfile uses the same two. A caller sets
-// them as the entrypoint of its container options when its commands need the
-// preparation.
+// before a command starts. The Dockerfile uses the same two and adds the CLI.
+// A caller sets them as the entrypoint of its container options to start a
+// program by its name, because the image's own entrypoint always starts the
+// CLI.
 func CLIImageEntrypoint() []string {
 	return []string{"/entrypoint", "/usr/local/bin/entrypoint.sh"}
 }
 
 // DefaultContainerOptions describes a container of the CLI image for
 // phpVersion. An empty version selects the default. It sets no entrypoint, so
-// commands start directly, see CLIImageEntrypoint. The container gets the
+// the image's own one starts the CLI, see CLIImageEntrypoint. The container
+// gets the
 // CLI's settings, the user config, Composer's credentials and a home that
 // keeps caches between runs. A caller adds its own mounts, such as a project.
 // The home is created in the CLI's cache directory.

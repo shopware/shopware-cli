@@ -93,7 +93,8 @@ func runInContainer(ctx context.Context, phpVersion, source string, args []strin
 }
 
 // wrappedContainerOptions describes the container of a wrapped CLI. The CLI
-// starts through the entrypoint scripts of its image, which prepare PHP.
+// is started by its name, so the scripts that prepare PHP replace the image's
+// entrypoint, which would start the CLI itself.
 func wrappedContainerOptions(ctx context.Context, phpVersion, source, directory string) (runtime.ContainerOptions, error) {
 	options, err := orchestration.WorkspaceContainerOptions(ctx, phpVersion, source, directory)
 	if err != nil {
