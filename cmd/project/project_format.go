@@ -29,6 +29,10 @@ without modifying files. If the command is interrupted, it does not undo
 changes already made.`,
 	Args: cobra.MaximumNArgs(1),
 	PreRunE: func(cmd *cobra.Command, args []string) error {
+		if err := validateRuntimeFlag(cmd); err != nil {
+			return err
+		}
+
 		if _, err := projectValidationFormat(cmd); err != nil {
 			return err
 		}
@@ -57,13 +61,6 @@ changes already made.`,
 
 		// Tool selection was validated in PreRunE.
 		tools, statuses, _ := selectProjectFormattingTools(only, exclude)
-		finishSetup := progress.Start("preparing tools")
-		setupErr := verifier.SetupTools(ctx, runner, cmd.Root().Version)
-		setupErr = verifier.QAPhaseError(ctx, verifier.QAPhaseToolSetup, setupErr)
-		finishSetup(setupErr)
-		if setupErr != nil {
-			return setupErr
-		}
 		dryRun, _ := cmd.Flags().GetBool("dry-run")
 
 		projectPath := ""
@@ -81,6 +78,18 @@ changes already made.`,
 		projectPath, err = filepath.Abs(projectPath)
 		if err != nil {
 			return fmt.Errorf("cannot find path: %w", err)
+		}
+
+		if done, err := runInContainer(cmd, projectPath); done {
+			return err
+		}
+
+		finishSetup := progress.Start("preparing tools")
+		setupErr := verifier.SetupTools(ctx, runner, cmd.Root().Version)
+		setupErr = verifier.QAPhaseError(ctx, verifier.QAPhaseToolSetup, setupErr)
+		finishSetup(setupErr)
+		if setupErr != nil {
+			return setupErr
 		}
 
 		finishConfig := progress.Start("discovering project configuration")
@@ -110,6 +119,7 @@ func init() {
 	projectFormatCmd.PersistentFlags().Bool("dry-run", false, "Report files that would change, without changing them")
 	projectFormatCmd.PersistentFlags().String("exclude", "", "Exclude specified formatters from running (comma-separated, e.g. prettier,php-cs-fixer). When combined with --only, exclude formatters from the selected set")
 	projectFormatCmd.Flags().String("timeout", verifier.DefaultQATimeout.String(), "Interrupt formatting after e.g. 30s, 5m or 1h30m (no timeout by default, 0 disables, "+verifier.QATimeoutEnv+" sets the default)")
+	addRuntimeFlag(projectFormatCmd)
 
 	_ = projectFormatCmd.RegisterFlagCompletionFunc("only", completeToolNames[verifier.FormatTool])
 	_ = projectFormatCmd.RegisterFlagCompletionFunc("exclude", completeToolNames[verifier.FormatTool])

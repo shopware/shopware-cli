@@ -22,7 +22,8 @@ RUN <<EOF
         rsync \
         patch \
         jq \
-        bash
+        bash \
+        tzdata
 
     ln -s /usr/local/bin/bun /usr/local/bin/bunx
 

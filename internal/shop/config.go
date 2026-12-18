@@ -24,6 +24,7 @@ import (
 )
 
 type EnvironmentConfig struct {
+	// Where commands for this environment run. With "docker", QA commands run in a container of the Shopware CLI image. Defaults to "local".
 	Type string `yaml:"type" jsonschema:"enum=local,enum=docker,enum=ssh"`
 	// Shop URL for this named environment
 	URL string `yaml:"url,omitempty"`
@@ -88,7 +89,7 @@ type Config struct {
 	URL string `yaml:"url,omitempty" jsonschema:"deprecated=true"`
 	// Controls date-based compatibility behavior, formatted as YYYY-MM-DD.
 	CompatibilityDate string `yaml:"compatibility_date,omitempty" jsonschema:"format=date"`
-	// PHP version (e.g. "8.3") used for local PHP and Composer commands of this project. Written by "project create" for non-Docker projects. The matching PHP is looked up on the machine running the command, so the value stays portable across machines; it takes precedence over the php found in PATH, while the PHP_BINARY environment variable overrides it.
+	// PHP version (e.g. "8.3") used for local PHP and Composer commands of this project. Written by "project create" for non-Docker projects. The matching PHP is looked up on the machine running the command, so the value stays portable across machines; it takes precedence over the php found in PATH, while the PHP_BINARY environment variable overrides it. Also selects the Shopware CLI image for QA commands in a container.
 	PHPVersion string       `yaml:"php_version,omitempty"`
 	Build      *ConfigBuild `yaml:"build,omitempty"`
 	// Admin API credentials. Prefer environments.local.admin_api or another named environment; the top-level admin_api key is used only when environments.local is absent.
