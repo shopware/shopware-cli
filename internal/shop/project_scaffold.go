@@ -65,6 +65,7 @@ type ShopwareProjectScaffold struct {
 	UseDocker           bool
 	UseElasticsearch    bool
 	UseAMQP             bool
+	UseAgenticCommerce  bool
 	NoAudit             bool
 	SymfonyCLIInstalled bool
 	// ComposeProjectName, when set, is written to .env as COMPOSE_PROJECT_NAME
@@ -83,6 +84,7 @@ func (s *ShopwareProjectScaffold) Normalize() {
 	if s.DeploymentMethod == DeploymentShopwarePaaS {
 		s.UseElasticsearch = true
 	}
+	s.UseAgenticCommerce = s.UseAgenticCommerce && SupportsAgenticCommerce(s.Version)
 	if s.DeploymentMethod == DeploymentContainer && s.PHPVersion == "" {
 		s.PHPVersion = SupportedPHPVersions[len(SupportedPHPVersions)-1]
 	}
@@ -213,12 +215,13 @@ func (s *ShopwareProjectScaffold) scaffold(ctx context.Context) error {
 // initial scaffold has been written.
 func (s *ShopwareProjectScaffold) WriteComposerJson(ctx context.Context) error {
 	composerJSON, err := GenerateComposerJson(ctx, ComposerJsonOptions{
-		Version:          s.Version,
-		RC:               strings.Contains(s.Version, "rc"),
-		UseElasticsearch: s.UseElasticsearch,
-		UseAMQP:          s.UseAMQP,
-		NoAudit:          s.NoAudit,
-		DeploymentMethod: s.DeploymentMethod,
+		Version:            s.Version,
+		RC:                 strings.Contains(s.Version, "rc"),
+		UseElasticsearch:   s.UseElasticsearch,
+		UseAMQP:            s.UseAMQP,
+		UseAgenticCommerce: s.UseAgenticCommerce,
+		NoAudit:            s.NoAudit,
+		DeploymentMethod:   s.DeploymentMethod,
 	})
 	if err != nil {
 		return err

@@ -111,6 +111,10 @@ func newProjectConfig(opts *createOptions, composerInstallPHP string) *shop.Conf
 		}
 	}
 
+	if opts.withAgenticCommerce {
+		shopCfg.EnableAgenticCommerceOnInstall()
+	}
+
 	return shopCfg
 }
 
@@ -150,11 +154,7 @@ func printCreateSummary(ctx context.Context, opts *createOptions) {
 		fmt.Println()
 		fmt.Println(tui.SectionHeadingStyle.Render("Next steps"))
 		fmt.Println()
-		if opts.projectFolder == "." {
-			fmt.Printf("  %s  %s\n", tui.GreenText.Render("Start developing:"), tui.BoldText.Render("shopware-cli project dev"))
-		} else {
-			fmt.Printf("  %s  %s\n", tui.GreenText.Render("Start developing:"), tui.BoldText.Render(fmt.Sprintf("cd %s && shopware-cli project dev", opts.projectFolder)))
-		}
+		fmt.Printf("  %s  %s\n", tui.GreenText.Render("Start developing:"), tui.BoldText.Render(inProjectFolder(opts.projectFolder, "shopware-cli project dev")))
 		if opts.useLocalDomain && !proxy.CheckResolverConfigured(proxy.BaseDomain()).Configured {
 			fmt.Println()
 			fmt.Println(tui.DimText.Render("  First time on this machine? Run ") + tui.BoldText.Render("shopware-cli project proxy setup") + tui.DimText.Render(" once (needs sudo)"))
@@ -173,6 +173,14 @@ func printCreateSummary(ctx context.Context, opts *createOptions) {
 		}
 	}
 
+	if !opts.useDocker && hasDeploymentHelper(opts.projectFolder) {
+		fmt.Println()
+		fmt.Println(tui.SectionHeadingStyle.Render("Next steps"))
+		fmt.Println()
+		fmt.Printf("  %s  %s\n", tui.GreenText.Render("Configure:"), "set "+tui.BoldText.Render("DATABASE_URL")+" and "+tui.BoldText.Render("APP_URL")+" in "+tui.BoldText.Render(".env.local"))
+		fmt.Printf("  %s  %s\n", tui.GreenText.Render("Install Shopware:"), tui.BoldText.Render(inProjectFolder(opts.projectFolder, deploymentHelperBinary+" run")))
+	}
+
 	fmt.Print(tui.ProjectWorkflowGuideposts(ciTemplate, opts.useDocker, true))
 
 	if opts.selectedDeployment == shop.DeploymentContainer {
@@ -184,6 +192,22 @@ func printCreateSummary(ctx context.Context, opts *createOptions) {
 	}
 
 	fmt.Println()
+}
+
+const deploymentHelperBinary = "vendor/bin/shopware-deployment-helper"
+
+// hasDeploymentHelper reports whether composer installed the Deployment Helper,
+// which Shopware releases before 6.5.8 do not get.
+func hasDeploymentHelper(projectFolder string) bool {
+	_, err := os.Stat(filepath.Join(projectFolder, deploymentHelperBinary))
+	return err == nil
+}
+
+func inProjectFolder(projectFolder, command string) string {
+	if projectFolder == "." {
+		return command
+	}
+	return fmt.Sprintf("cd %s && %s", projectFolder, command)
 }
 
 // isComposerSecurityBlocked reports whether composer output indicates that

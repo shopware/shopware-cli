@@ -42,8 +42,11 @@ type ComposerJsonOptions struct {
 	RC               bool
 	UseElasticsearch bool
 	UseAMQP          bool
-	NoAudit          bool
-	DeploymentMethod string
+	// UseAgenticCommerce is trusted as is; ShopwareProjectScaffold.Normalize
+	// applies the version gate so composer.json and the install hook agree.
+	UseAgenticCommerce bool
+	NoAudit            bool
+	DeploymentMethod   string
 }
 
 func (o ComposerJsonOptions) IsShopwarePaaS() bool {
@@ -99,6 +102,9 @@ func GenerateComposerJson(ctx context.Context, opts ComposerJsonOptions) (string
 	require.set("composer-runtime-api", "^2.0")
 	if withDeploymentHelper {
 		require.set("shopware/deployment-helper", "*")
+	}
+	if opts.UseAgenticCommerce {
+		require.set(AgenticCommercePackage, agenticCommercePackageConstraint)
 	}
 	require.set("shopware/administration", opts.DependingVersion)
 	require.set("shopware/core", opts.Version)

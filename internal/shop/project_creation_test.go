@@ -177,6 +177,40 @@ func TestShopwareProjectScaffoldNormalize(t *testing.T) {
 		assert.False(t, scaffold.UseElasticsearch)
 	})
 
+	t.Run("keeps Agentic Commerce only on supported versions", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			version string
+			want    bool
+		}{
+			{version: "6.7.16.2", want: false},
+			{version: "6.7.17.0", want: true},
+			{version: "6.8.0.0", want: false},
+			{version: "dev-trunk", want: false},
+		}
+
+		for _, test := range tests {
+			t.Run(test.version, func(t *testing.T) {
+				t.Parallel()
+				scaffold := ShopwareProjectScaffold{Version: test.version, UseAgenticCommerce: true}
+
+				scaffold.Normalize()
+
+				assert.Equal(t, test.want, scaffold.UseAgenticCommerce)
+			})
+		}
+	})
+
+	t.Run("does not enable Agentic Commerce on its own", func(t *testing.T) {
+		t.Parallel()
+		scaffold := ShopwareProjectScaffold{Version: "6.7.17.0"}
+
+		scaffold.Normalize()
+
+		assert.False(t, scaffold.UseAgenticCommerce)
+	})
+
 	t.Run("enables Elasticsearch for Shopware PaaS", func(t *testing.T) {
 		t.Parallel()
 		scaffold := ShopwareProjectScaffold{DeploymentMethod: DeploymentShopwarePaaS}

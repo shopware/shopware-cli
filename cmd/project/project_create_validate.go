@@ -34,6 +34,7 @@ func validateAndPreflight(ctx context.Context, opts *createOptions, releases []r
 	opts.selectedDeployment = scaffold.DeploymentMethod
 	opts.selectedCI = scaffold.CISystem
 	opts.withElasticsearch = scaffold.UseElasticsearch
+	opts.withAgenticCommerce = scaffold.UseAgenticCommerce
 
 	if opts.useDocker {
 		// Docker takes its PHP from the image, so there is no local executable to

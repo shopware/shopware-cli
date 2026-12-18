@@ -120,6 +120,17 @@ func phpConstraintFor(releases []repository.Version, selectedVersion string, fil
 	return shop.PHPConstraintForShopwareVersion(releases, chosenVersion)
 }
 
+// agenticCommerceSupportedFor reports whether the version selected in the form
+// passes the version gate that ShopwareProjectScaffold.Normalize applies later.
+func agenticCommerceSupportedFor(selectedVersion string, filteredVersions []*version.Version) bool {
+	chosenVersion, err := shop.ResolveInstallVersion(selectedVersion, filteredVersions)
+	if err != nil {
+		return false
+	}
+
+	return shop.SupportsAgenticCommerce(chosenVersion)
+}
+
 // shouldPromptPHPSelection reports whether the form asks which PHP to use: only
 // when there is an actual choice. Must be decidable without the select field's
 // async OptionsFunc, since huh evaluates hide funcs during navigation.

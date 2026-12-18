@@ -11,13 +11,14 @@ import (
 
 func scaffoldProject(ctx context.Context, opts *createOptions, chosenVersion string) (*shop.ProjectFolder, error) {
 	go tracking.Track(ctx, tracking.EventProjectCreate, map[string]string{
-		tracking.TagVersion:           opts.selectedVersion,
-		tracking.TagDeployment:        opts.selectedDeployment,
-		tracking.TagCI:                opts.selectedCI,
-		tracking.TagDocker:            strconv.FormatBool(opts.useDocker),
-		tracking.TagWithElasticsearch: strconv.FormatBool(opts.withElasticsearch),
-		tracking.TagWithAMQP:          strconv.FormatBool(opts.withAMQP),
-		tracking.TagInteractive:       strconv.FormatBool(opts.interactive),
+		tracking.TagVersion:             opts.selectedVersion,
+		tracking.TagDeployment:          opts.selectedDeployment,
+		tracking.TagCI:                  opts.selectedCI,
+		tracking.TagDocker:              strconv.FormatBool(opts.useDocker),
+		tracking.TagWithElasticsearch:   strconv.FormatBool(opts.withElasticsearch),
+		tracking.TagWithAMQP:            strconv.FormatBool(opts.withAMQP),
+		tracking.TagWithAgenticCommerce: strconv.FormatBool(opts.withAgenticCommerce),
+		tracking.TagInteractive:         strconv.FormatBool(opts.interactive),
 	})
 
 	scaffold := newShopwareProjectScaffold(opts, chosenVersion)
@@ -36,6 +37,7 @@ func newShopwareProjectScaffold(opts *createOptions, chosenVersion string) shop.
 		UseDocker:          opts.useDocker,
 		UseElasticsearch:   opts.withElasticsearch,
 		UseAMQP:            opts.withAMQP,
+		UseAgenticCommerce: opts.withAgenticCommerce,
 		NoAudit:            opts.noAudit,
 		ComposeProjectName: opts.composeProjectName,
 	}
