@@ -1,6 +1,7 @@
 package shop
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -1410,13 +1411,40 @@ func loadConfigDoc(path string) (*yaml.Node, *yaml.Node, error) {
 	return &doc, doc.Content[0], nil
 }
 
+// writeConfigDoc writes the document back with the indentation the file
+// already uses, so a small edit does not reindent a committed file.
 func writeConfigDoc(path string, doc *yaml.Node) error {
-	out, err := yaml.Marshal(doc)
-	if err != nil {
+	indent := detectYAMLIndent(doc.Content[0])
+
+	var out bytes.Buffer
+	encoder := yaml.NewEncoder(&out)
+	encoder.SetIndent(indent)
+	if err := encoder.Encode(doc); err != nil {
+		return err
+	}
+	if err := encoder.Close(); err != nil {
 		return err
 	}
 
-	return os.WriteFile(path, out, 0o644)
+	return os.WriteFile(path, out.Bytes(), 0o644)
+}
+
+// Read positions from the parsed keys. Text in a block scalar may have
+// arbitrary indentation and newly inserted nodes have no source position.
+func detectYAMLIndent(root *yaml.Node) int {
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		key, value := root.Content[i], root.Content[i+1]
+		if key.Column == 0 || value.Kind != yaml.MappingNode || value.Style&yaml.FlowStyle != 0 {
+			continue
+		}
+		for j := 0; j < len(value.Content); j += 2 {
+			child := value.Content[j]
+			if child.Column > key.Column && child.Line > key.Line {
+				return child.Column - key.Column
+			}
+		}
+	}
+	return 4
 }
 
 // configMapValue returns the value node for key in a mapping node, or nil.

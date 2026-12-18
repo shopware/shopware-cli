@@ -98,14 +98,21 @@ func (c *Config) validateSSHCachetool() error {
 		if env == nil || env.SSH == nil {
 			continue
 		}
-		if err := env.SSH.Cachetool.Validate(); err != nil {
+		if err := env.SSH.validateCachetool(); err != nil {
 			return fmt.Errorf("environment %q: %w", name, err)
 		}
-		for hostName, host := range env.SSH.Hosts {
-			if host != nil {
-				if err := host.Cachetool.Validate(); err != nil {
-					return fmt.Errorf("environment %q host %q: %w", name, hostName, err)
-				}
+	}
+	return nil
+}
+
+func (c *EnvironmentSSHConfig) validateCachetool() error {
+	if err := c.Cachetool.Validate(); err != nil {
+		return err
+	}
+	for name, host := range c.Hosts {
+		if host != nil {
+			if err := host.Cachetool.Validate(); err != nil {
+				return fmt.Errorf("host %q: %w", name, err)
 			}
 		}
 	}
