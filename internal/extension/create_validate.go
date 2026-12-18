@@ -25,7 +25,7 @@ func ValidateName(name string) error {
 
 func ValidateVendor(vendor string) error {
 	if vendor == "" {
-		return errors.New("vendor name must not be empty")
+		return errors.New("vendor prefix is required if publishing to the Community Store")
 	}
 
 	if !vendorNameRegexp.MatchString(vendor) {
