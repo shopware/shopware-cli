@@ -7,7 +7,6 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/orchestration"
 	"github.com/shopware/shopware-cli/internal/orchestration/executor"
-	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/internal/shop"
 	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/logging"
@@ -76,7 +75,7 @@ func runInContainer(ctx context.Context, phpVersion, source string, args []strin
 		return fmt.Errorf("cannot find working directory: %w", err)
 	}
 
-	options, err := wrappedContainerOptions(ctx, phpVersion, source, directory)
+	options, err := orchestration.WorkspaceContainerOptions(ctx, phpVersion, source, directory)
 	if err != nil {
 		return err
 	}
@@ -90,23 +89,6 @@ func runInContainer(ctx context.Context, phpVersion, source string, args []strin
 	}
 
 	return wrappedQAResult(exitCode)
-}
-
-// wrappedContainerOptions describes the container of a wrapped CLI. The CLI
-// is started by its name, so the scripts that prepare PHP replace the image's
-// entrypoint, which would start the CLI itself.
-func wrappedContainerOptions(
-	ctx context.Context,
-	phpVersion, source, directory string,
-) (runtime.ContainerOptions, error) {
-	options, err := orchestration.WorkspaceContainerOptions(ctx, phpVersion, source, directory)
-	if err != nil {
-		return runtime.ContainerOptions{}, err
-	}
-
-	options.Entrypoint = orchestration.CLIImageProgramEntrypoint()
-
-	return options, nil
 }
 
 // wrappedQAResult turns the exit code of the CLI in the container into the

@@ -36,17 +36,19 @@ const (
 // CLIImageProgramEntrypoint returns the entrypoint that starts any program of
 // the CLI image by its name. It consists of the scripts that prepare PHP. The
 // image's own entrypoint uses the same two and then always starts the CLI,
-// see the Dockerfile.
+// see the Dockerfile. DefaultContainerOptions sets it.
 func CLIImageProgramEntrypoint() []string {
 	return []string{"/entrypoint", "/usr/local/bin/entrypoint.sh"}
 }
 
 // DefaultContainerOptions describes a container of the CLI image for
-// phpVersion. An empty version selects the default. It sets no entrypoint, so
-// the image's own one starts the CLI, see CLIImageProgramEntrypoint. The
-// container gets the CLI's settings, the user config, Composer's credentials
-// and a home that keeps caches between runs. A caller adds its own mounts,
-// such as a project. The home is created in the CLI's cache directory.
+// phpVersion. An empty version selects the default. Its entrypoint is
+// CLIImageProgramEntrypoint, so commands such as php, composer, node and the
+// CLI start by their name. A caller that clears the entrypoint gets the
+// image's own one, which always starts the CLI. The container gets the CLI's
+// settings, the user config, Composer's credentials and a home that keeps
+// caches between runs. A caller adds its own mounts, such as a project. The
+// home is created in the CLI's cache directory.
 func DefaultContainerOptions(ctx context.Context, phpVersion string) (runtime.ContainerOptions, error) {
 	home, err := containerHomeDir()
 	if err != nil {
@@ -74,9 +76,10 @@ func DefaultContainerOptions(ctx context.Context, phpVersion string) (runtime.Co
 	}
 
 	return runtime.ContainerOptions{
-		Image:  cliImage(cliversion.Version, phpVersion),
-		Mounts: mounts,
-		Env:    env,
+		Image:      cliImage(cliversion.Version, phpVersion),
+		Entrypoint: CLIImageProgramEntrypoint(),
+		Mounts:     mounts,
+		Env:        env,
 	}, nil
 }
 

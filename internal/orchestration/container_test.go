@@ -86,7 +86,7 @@ func TestDefaultsPrepareTheImageAndMarkTheContainer(t *testing.T) {
 
 	options := defaults(t, "")
 
-	assert.Empty(t, options.Entrypoint, "the image keeps its own entrypoint unless a caller replaces it")
+	assert.Equal(t, orchestration.CLIImageProgramEntrypoint(), options.Entrypoint, "programs of the image start by their name")
 	assert.Equal(t, "1", options.Env[orchestration.InCLIImageEnv])
 	assert.Equal(t, "true", options.Env["SHOPWARE_CLI_NO_UPDATE_NOTIFICATION"])
 }

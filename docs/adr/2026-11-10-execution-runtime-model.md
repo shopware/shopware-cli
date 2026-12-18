@@ -345,13 +345,14 @@ _, err := runner.Node().NPM("run", "build").Run(ctx, streams)
 ```
 
 `orchestration.DefaultContainerOptions` returns the description for the CLI's
-own image. It sets no entrypoint, and the image's own one starts the CLI.
-`orchestration.CLIImageProgramEntrypoint` returns the image's scripts that
-prepare PHP without starting the CLI. A workflow sets them as the entrypoint to
-start a program by its name, as the wrapped CLI does. Application wiring
-prepares tools, dependencies and files in the selected environment. The runtime
-owns the disposable container and its cleanup. Persistent service containers
-have a separate lifecycle and survive commands executed inside them.
+own image. Its entrypoint is `orchestration.CLIImageProgramEntrypoint`, the
+image's scripts that prepare PHP without starting the CLI. PHP, Composer,
+Node.js and the CLI therefore start by their name. The image's own entrypoint
+always starts the CLI, and a workflow that wants it clears the entrypoint of
+the options. Application wiring prepares tools, dependencies and files in the
+selected environment. The runtime owns the disposable container and its
+cleanup. Persistent service containers have a separate lifecycle and survive
+commands executed inside them.
 
 A workflow that needs several images derives one runtime per image with
 `WithImage`, `WithUser` or `WithMounts`. The original runtime stays unchanged.

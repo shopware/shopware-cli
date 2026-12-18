@@ -103,17 +103,3 @@ func TestAContainerThatCannotBeSelectedReportsAsAWrappedRun(t *testing.T) {
 	assert.True(t, done)
 	assert.Equal(t, tracking.EventCommandWrapper, tracking.CommandEvent())
 }
-
-func TestAWrappedCLIStartsThroughTheProgramEntrypointOfItsImage(t *testing.T) {
-	// Keep the options away from the developer's home and caches.
-	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "SHOPWARE_CLI_CACHE_DIR", "COMPOSER_HOME"} {
-		t.Setenv(name, t.TempDir())
-	}
-
-	source := t.TempDir()
-
-	options, err := wrappedContainerOptions(t.Context(), "", source, source)
-	require.NoError(t, err)
-
-	assert.Equal(t, orchestration.CLIImageProgramEntrypoint(), options.Entrypoint)
-}
