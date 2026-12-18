@@ -84,10 +84,15 @@ func (s *ShopwareProjectScaffold) Normalize() {
 	if s.DeploymentMethod == DeploymentShopwarePaaS {
 		s.UseElasticsearch = true
 	}
-	s.UseAgenticCommerce = s.UseAgenticCommerce && SupportsAgenticCommerce(s.Version)
 	if s.DeploymentMethod == DeploymentContainer && s.PHPVersion == "" {
 		s.PHPVersion = SupportedPHPVersions[len(SupportedPHPVersions)-1]
 	}
+}
+
+// AgenticCommerceEnabled reports whether the project gets the Agentic Commerce
+// package and its install hook: requested and supported by the version.
+func (s ShopwareProjectScaffold) AgenticCommerceEnabled() bool {
+	return s.UseAgenticCommerce && SupportsAgenticCommerce(s.Version)
 }
 
 // Validate ensures the scaffold options and target folder are safe to use.
@@ -219,7 +224,7 @@ func (s *ShopwareProjectScaffold) WriteComposerJson(ctx context.Context) error {
 		RC:                 strings.Contains(s.Version, "rc"),
 		UseElasticsearch:   s.UseElasticsearch,
 		UseAMQP:            s.UseAMQP,
-		UseAgenticCommerce: s.UseAgenticCommerce,
+		UseAgenticCommerce: s.AgenticCommerceEnabled(),
 		NoAudit:            s.NoAudit,
 		DeploymentMethod:   s.DeploymentMethod,
 	})

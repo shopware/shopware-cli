@@ -89,14 +89,15 @@ const (
 	TagCPUCount = "cpu_count"
 
 	// EventProjectCreate
-	TagVersion             = "version"
-	TagDeployment          = "deployment"
-	TagCI                  = "ci"
-	TagDocker              = "docker"
-	TagWithElasticsearch   = "with_elasticsearch"
-	TagWithAMQP            = "with_amqp"
-	TagWithAgenticCommerce = "with_agentic_commerce"
-	TagInteractive         = "interactive"
+	TagVersion                  = "version"
+	TagDeployment               = "deployment"
+	TagCI                       = "ci"
+	TagDocker                   = "docker"
+	TagWithElasticsearch        = "with_elasticsearch"
+	TagWithAMQP                 = "with_amqp"
+	TagWithAgenticCommerce      = "with_agentic_commerce"
+	TagAgenticCommerceSupported = "agentic_commerce_supported"
+	TagInteractive              = "interactive"
 
 	// EventProjectUpgrade (reuses TagFailedStep)
 	TagFromVersion    = "from_version"

@@ -74,7 +74,7 @@ func installAndFinalize(cmd *cobra.Command, opts *createOptions, phpConstraint *
 		return tracking.FailedAt(createStepAppSecret, err)
 	}
 
-	shopCfg := newProjectConfig(opts, composerInstallPHP)
+	shopCfg := newProjectConfig(opts, composerInstallPHP, chosenVersion)
 
 	// Serve the shop at a stable hostname through the shared proxy instead of a
 	// port.
@@ -92,7 +92,7 @@ func installAndFinalize(cmd *cobra.Command, opts *createOptions, phpConstraint *
 	return ctx.Err()
 }
 
-func newProjectConfig(opts *createOptions, composerInstallPHP string) *shop.Config {
+func newProjectConfig(opts *createOptions, composerInstallPHP, chosenVersion string) *shop.Config {
 	shopCfg := shop.NewConfig()
 	if opts.useDocker {
 		shopCfg.Environments["local"].Type = "docker"
@@ -111,7 +111,7 @@ func newProjectConfig(opts *createOptions, composerInstallPHP string) *shop.Conf
 		}
 	}
 
-	if opts.withAgenticCommerce {
+	if newShopwareProjectScaffold(opts, chosenVersion).AgenticCommerceEnabled() {
 		shopCfg.EnableAgenticCommerceOnInstall()
 	}
 

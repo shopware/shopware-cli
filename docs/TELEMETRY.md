@@ -245,16 +245,17 @@ Notes:
 Sent when a user creates a new Shopware project. Helps us understand which
 starting configurations are popular.
 
-| Tag                     | Meaning                                                                          | Example         |
-| ----------------------- | -------------------------------------------------------------------------------- | --------------- |
-| `version`               | Selected Shopware version                                                        | `6.6`           |
-| `deployment`            | Selected deployment target                                                       | `shopware-paas` |
-| `ci`                    | Selected CI provider                                                             | `github`        |
-| `docker`                | Whether Docker setup was chosen                                                  | `true`          |
-| `with_elasticsearch`    | Whether Elasticsearch was enabled                                                | `false`         |
-| `with_amqp`             | Whether AMQP was enabled                                                         | `false`         |
-| `with_agentic_commerce` | Whether Agentic Commerce was added; `false` when the version does not support it | `true`          |
-| `interactive`           | Whether the wizard ran interactively                                             | `true`          |
+| Tag                          | Meaning                                                                                                        | Example         |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------- |
+| `version`                    | Selected Shopware version                                                                                      | `6.6`           |
+| `deployment`                 | Selected deployment target                                                                                     | `shopware-paas` |
+| `ci`                         | Selected CI provider                                                                                           | `github`        |
+| `docker`                     | Whether Docker setup was chosen                                                                                | `true`          |
+| `with_elasticsearch`         | Whether Elasticsearch was enabled                                                                              | `false`         |
+| `with_amqp`                  | Whether AMQP was enabled                                                                                       | `false`         |
+| `with_agentic_commerce`      | Whether Agentic Commerce was requested                                                                         | `true`          |
+| `agentic_commerce_supported` | Whether the resolved Shopware version supports Agentic Commerce; the project gets it only when both are `true` | `true`          |
+| `interactive`                | Whether the wizard ran interactively                                                                           | `true`          |
 
 ### `shopware_cli.project.upgrade` — project upgrade run
 

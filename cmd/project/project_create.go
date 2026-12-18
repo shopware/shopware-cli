@@ -70,8 +70,8 @@ type createOptions struct {
 	initGit           bool
 	withElasticsearch bool
 	withAMQP          bool
-	// withAgenticCommerce holds the user's choice until the preflight, and the
-	// effective value after the version gate in ShopwareProjectScaffold.Normalize.
+	// withAgenticCommerce is the user's choice; ShopwareProjectScaffold.AgenticCommerceEnabled
+	// adds the version gate.
 	withAgenticCommerce bool
 	noAudit             bool
 	// useLocalDomain serves the shop at a stable hostname

@@ -20,7 +20,7 @@ func TestNewProjectConfig(t *testing.T) {
 	t.Run("enables OpenSearch indexing on install for Shopware PaaS", func(t *testing.T) {
 		cfg := newProjectConfig(&createOptions{
 			selectedDeployment: shop.DeploymentShopwarePaaS,
-		}, "")
+		}, "", "6.7.17.0")
 
 		require.NotNil(t, cfg.ConfigDeployment)
 		require.NotNil(t, cfg.ConfigDeployment.OpenSearch)
@@ -31,7 +31,7 @@ func TestNewProjectConfig(t *testing.T) {
 		cfg := newProjectConfig(&createOptions{
 			selectedDeployment: shop.DeploymentContainer,
 			useDocker:          true,
-		}, "8.4")
+		}, "8.4", "6.7.17.0")
 
 		assert.Nil(t, cfg.ConfigDeployment)
 		require.NotNil(t, cfg.Docker)
@@ -39,7 +39,7 @@ func TestNewProjectConfig(t *testing.T) {
 	})
 
 	t.Run("adds the Agentic Commerce install hook", func(t *testing.T) {
-		cfg := newProjectConfig(&createOptions{withAgenticCommerce: true}, "")
+		cfg := newProjectConfig(&createOptions{withAgenticCommerce: true}, "", "6.7.17.0")
 
 		require.NotNil(t, cfg.ConfigDeployment)
 		assert.Equal(t, []shop.ConfigDeploymentHookStep{{Script: "bin/console sales-channel:file:enable --all"}}, cfg.ConfigDeployment.Hooks.PostExtensionOnProjectInstall.Steps)
@@ -49,7 +49,7 @@ func TestNewProjectConfig(t *testing.T) {
 		cfg := newProjectConfig(&createOptions{
 			selectedDeployment:  shop.DeploymentShopwarePaaS,
 			withAgenticCommerce: true,
-		}, "")
+		}, "", "6.7.17.0")
 
 		require.NotNil(t, cfg.ConfigDeployment)
 		require.NotNil(t, cfg.ConfigDeployment.OpenSearch)
@@ -65,8 +65,6 @@ func TestAgenticCommercePackageAndInstallHookAgree(t *testing.T) {
 				opts := &createOptions{projectFolder: t.TempDir(), withAgenticCommerce: requested}
 
 				scaffold := newShopwareProjectScaffold(opts, version)
-				scaffold.Normalize()
-				opts.withAgenticCommerce = scaffold.UseAgenticCommerce
 				require.NoError(t, scaffold.WriteComposerJson(t.Context()))
 
 				composerJSON, err := os.ReadFile(filepath.Join(opts.projectFolder, "composer.json"))
@@ -77,7 +75,7 @@ func TestAgenticCommercePackageAndInstallHookAgree(t *testing.T) {
 				require.NoError(t, json.Unmarshal(composerJSON, &composer))
 				_, hasPackage := composer.Require[shop.AgenticCommercePackage]
 
-				cfg := newProjectConfig(opts, "")
+				cfg := newProjectConfig(opts, "", version)
 				hasHook := cfg.ConfigDeployment != nil && len(cfg.ConfigDeployment.Hooks.PostExtensionOnProjectInstall.Steps) > 0
 
 				assert.Equal(t, hasPackage, hasHook)

@@ -42,7 +42,7 @@ type ComposerJsonOptions struct {
 	RC               bool
 	UseElasticsearch bool
 	UseAMQP          bool
-	// UseAgenticCommerce is trusted as is; ShopwareProjectScaffold.Normalize
+	// UseAgenticCommerce is trusted as is; ShopwareProjectScaffold.AgenticCommerceEnabled
 	// applies the version gate so composer.json and the install hook agree.
 	UseAgenticCommerce bool
 	NoAudit            bool

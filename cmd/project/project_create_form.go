@@ -650,6 +650,17 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 	}
 }
 
+// agenticCommerceSupportedFor reports whether the version selected in the form
+// passes the version gate of ShopwareProjectScaffold.AgenticCommerceEnabled.
+func agenticCommerceSupportedFor(selectedVersion string, filteredVersions []*version.Version) bool {
+	chosenVersion, err := shop.ResolveInstallVersion(selectedVersion, filteredVersions)
+	if err != nil {
+		return false
+	}
+
+	return shop.SupportsAgenticCommerce(chosenVersion)
+}
+
 // resolveFormVersion maps the form's version selection to the version to
 // install. The patch select stays hidden for "latest" and trunk, so their
 // minor selection is authoritative and any stale patch value from a previous
