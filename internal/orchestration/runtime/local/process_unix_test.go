@@ -228,7 +228,107 @@ func TestCancellationStopsWorkerGroup(t *testing.T) {
 	assert.ErrorIs(t, err, context.Canceled)
 	assert.NotErrorIs(t, err, runtime.ErrOutputDiscarded, "workers must release inherited stdout after group termination")
 	assert.Equal(t, -1, result.ExitCode)
+	assert.Equal(t, "SIGTERM", result.Signal)
+}
+
+// Scripts that print "ready" and then run until they are terminated.
+const (
+	cleansUpOnTerm = "trap 'printf cleaned; exit 0' TERM; printf ready; while :; do sleep 0.1; done"
+	ignoresTerm    = "trap '' TERM; printf ready; while :; do sleep 0.1; done"
+)
+
+// startCancellable starts a shell script with a grace period and returns once
+// it printed "ready".
+func startCancellable(
+	t *testing.T,
+	script string,
+	grace time.Duration,
+) (runtime.Process, *markerWriter, context.CancelFunc) {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+
+	output := newMarkerWriter("ready")
+	command := runtime.Command{Name: "sh", Args: []string{"-c", script}}
+	process, err := local.New().Start(ctx, command, runtime.Options{Stdout: output, GracePeriod: grace})
+	require.NoError(t, err)
+
+	awaitMarker(t, output)
+
+	return process, output, cancel
+}
+
+func TestCancellationLetsTheCommandCleanUp(t *testing.T) {
+	process, output, cancel := startCancellable(t, cleansUpOnTerm, 0)
+	cancel()
+
+	result, err := process.Wait()
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Equal(t, 0, result.ExitCode)
+	assert.Empty(t, result.Signal)
+	assert.Contains(t, output.text(), "cleaned")
+}
+
+func TestCancellationKillsWhatIsLeftAfterTheGracePeriod(t *testing.T) {
+	process, _, cancel := startCancellable(t, ignoresTerm, 300*time.Millisecond)
+	cancelled := time.Now()
+	cancel()
+
+	result, err := process.Wait()
+	require.ErrorIs(t, err, context.Canceled)
 	assert.Equal(t, "SIGKILL", result.Signal)
+	waited := time.Since(cancelled)
+	assert.GreaterOrEqual(t, waited, 300*time.Millisecond, "the command must get its grace period")
+}
+
+func TestCancellationWithoutAGracePeriodKillsAtOnce(t *testing.T) {
+	process, output, cancel := startCancellable(t, cleansUpOnTerm, -1)
+	cancel()
+
+	result, err := process.Wait()
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Equal(t, "SIGKILL", result.Signal)
+	assert.NotContains(t, output.text(), "cleaned")
+}
+
+// TestCancellationKillsAWorkerThatOnlyHoldsTheOutput cancels a command whose
+// worker ignores the request and keeps the output open after the command
+// exited. The output is given up before the grace period ends, and the worker
+// must not survive that.
+func TestCancellationKillsAWorkerThatOnlyHoldsTheOutput(t *testing.T) {
+	local.SetWaitDelay(t, 200*time.Millisecond)
+
+	script := `(trap '' TERM; sh -c 'printf "%s ready" $PPID'; while :; do sleep 0.1; done) & wait`
+	process, output, cancel := startCancellable(t, script, time.Minute)
+	cancel()
+
+	_, err := process.Wait()
+	require.ErrorIs(t, err, context.Canceled)
+
+	worker, err := strconv.Atoi(strings.Fields(output.text())[0])
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		return errors.Is(syscall.Kill(worker, 0), syscall.ESRCH)
+	}, 5*time.Second, 10*time.Millisecond, "the worker must not outlive the cancellation")
+}
+
+// TestCancellationKillsAWorkerThatHoldsNoOutput cancels a command whose worker
+// ignores the request and has given up its output. Nothing delays completion
+// then, and the worker must still not survive.
+func TestCancellationKillsAWorkerThatHoldsNoOutput(t *testing.T) {
+	script := `(trap '' TERM; sh -c 'printf "%s ready" $PPID'; exec >/dev/null; while :; do sleep 0.1; done) & wait`
+	process, output, cancel := startCancellable(t, script, time.Minute)
+	cancel()
+
+	_, err := process.Wait()
+	require.ErrorIs(t, err, context.Canceled)
+
+	worker, err := strconv.Atoi(strings.Fields(output.text())[0])
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		return errors.Is(syscall.Kill(worker, 0), syscall.ESRCH)
+	}, 5*time.Second, 10*time.Millisecond, "the worker must not outlive the cancellation")
 }
 
 // TestBlockedInputAfterSuccessfulExitIsReported keeps a Read blocked past the
@@ -491,8 +591,9 @@ func TestTerminationReachesWorkersAfterLeaderExit(t *testing.T) {
 }
 
 // TestCancellationStopsForkingGroup cancels a command while it starts workers.
-// A worker that escapes the kill keeps the output open for longer than the
-// wait delay, so forwarding fails.
+// A worker that escapes the request to terminate is killed after the grace
+// period. One that also escapes the kill keeps the output open for longer
+// than the wait delay, so forwarding fails.
 func TestCancellationStopsForkingGroup(t *testing.T) {
 	local.SetWaitDelay(t, time.Second)
 
@@ -503,7 +604,8 @@ func TestCancellationStopsForkingGroup(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		command := runtime.Command{Name: "sh", Args: []string{"-c", script}}
 
-		process, err := local.New().Start(ctx, command, runtime.Options{Stdout: ready})
+		options := runtime.Options{Stdout: ready, GracePeriod: 100 * time.Millisecond}
+		process, err := local.New().Start(ctx, command, options)
 		require.NoError(t, err)
 
 		awaitMarker(t, ready)
@@ -512,6 +614,7 @@ func TestCancellationStopsForkingGroup(t *testing.T) {
 
 		_, err = process.Wait()
 		require.ErrorIs(t, err, context.Canceled)
-		require.NotErrorIs(t, err, runtime.ErrOutputDiscarded, "round %d: a worker escaped the kill", round)
+		require.NotErrorIs(t, err, runtime.ErrOutputDiscarded,
+			"round %d: a worker escaped the termination", round)
 	}
 }

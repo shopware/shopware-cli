@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"go.uber.org/zap"
@@ -27,6 +28,10 @@ type disposableProcess struct {
 	client  runtime.Process // The attached engine client.
 	logger  *zap.SugaredLogger
 	started time.Time
+	grace   time.Duration // The time a cancelled command gets before it is killed.
+
+	// forced is set before a cancelled command is killed.
+	forced atomic.Bool
 
 	// exited is closed when the attached client returned. The container can no
 	// longer be signalled then.
@@ -125,24 +130,60 @@ func (p *disposableProcess) signal(ctx context.Context, name string) error {
 	return fmt.Errorf("cannot signal container: %w", refusal)
 }
 
+// terminateOnCancel ends a command whose context was cancelled. The command
+// is asked to terminate. When it has not ended after the grace period, it is
+// killed together with the client, which may not return when the engine
+// cannot be reached. Without a grace period it is killed at once.
+func (p *disposableProcess) terminateOnCancel(ctx context.Context) {
+	if p.ended() {
+		return
+	}
+
+	detached := context.WithoutCancel(ctx)
+
+	if p.grace > 0 {
+		grace, release := context.WithTimeout(detached, p.grace)
+		defer release()
+
+		_ = p.Stop(grace)
+
+		select {
+		case <-p.exited:
+			return
+		case <-grace.Done():
+		}
+	}
+
+	p.forced.Store(true)
+
+	kill, release := context.WithTimeout(detached, engineTimeout)
+	defer release()
+
+	_ = p.Kill(kill)
+	_ = p.client.Kill(detached)
+}
+
 // reap waits for the attached client, reads the recorded exit code and removes
-// the container. A cancelled context ends the client, and the removal then ends
-// the container. Inspection and removal each get their own time limit.
-func (p *disposableProcess) reap(ctx context.Context) {
+// the container. A context that ended before the client returned is reported
+// as cancellation. Inspection and removal each get their own time limit.
+// stopWatching drops the watch on the context.
+func (p *disposableProcess) reap(ctx context.Context, stopWatching func() bool) {
 	_, clientErr := p.client.Wait()
+	cancellation := ctx.Err()
+
 	close(p.exited)
+	stopWatching()
 
 	result := runtime.Result{ExitCode: -1}
 
-	// A client that cancellation ended leaves no exit code to read. A client
-	// that returned by itself does, also when the context ended just after.
+	// A command that was killed leaves no exit code to read.
 	var stateErr error
-	if clientErr == nil || ctx.Err() == nil {
+	if cancellation == nil || !p.forced.Load() {
 		result.ExitCode, stateErr = p.rt.exitCode(ctx, p.id)
 	}
 
 	p.result = result
-	p.err = errors.Join(clientErr, stateErr, p.rt.removeDetached(ctx, p.id))
+	p.err = errors.Join(cancellation, clientErr, stateErr, p.rt.removeDetached(ctx, p.id))
 
 	// Error texts can contain tool output, so only the outcome is logged.
 	p.logger.Debugw("Completed container command", "event", "container_completed",

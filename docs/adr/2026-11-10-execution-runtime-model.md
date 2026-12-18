@@ -150,6 +150,9 @@ type Options struct {
     Stdout io.Writer // Streams stdout. Nil discards streamed output.
     Stderr io.Writer // Streams stderr. Nil discards streamed output.
     TTY    bool      // Requests a terminal when supported.
+    // Time a cancelled command gets to end by itself. Zero means
+    // DefaultGracePeriod, a negative value ends it at once.
+    GracePeriod time.Duration
 }
 
 type Process interface {
@@ -177,12 +180,18 @@ type ResourceUsage struct {
 ```
 
 `Start` starts the command and returns a process handle. Its context controls
-execution lifetime, so cancellation requests forceful termination. `Wait`
+execution lifetime, so cancellation terminates the command. `Wait`
 returns after the command exits, output forwarding finishes and cleanup
 completes. Repeated or concurrent calls observe the same result. The runtime
 collects the process result and cleans up even if nobody calls `Wait`. If the
 context ends before the command completes, `Wait` returns the context's error,
 even if the command then exits successfully.
+
+A command is terminated gracefully by cancelling its context, which the CLI
+also does on a signal such as `SIGINT` or `SIGTERM`. It is terminated forcefully
+when it has not ended after `Options.GracePeriod`, which is five seconds by
+default. A negative value ends it at once. A cancelled command that was ended
+forcefully reports the exit code -1.
 
 `Stop` sends a graceful shutdown request and `Kill` a forceful one. On Unix the
 local runtime uses `SIGTERM` and `SIGKILL`. Other runtimes use the corresponding
@@ -251,12 +260,13 @@ result extend the runtime's types.
 package executor
 
 type Options struct {
-    Stdin        io.Reader   // As in runtime.Options.
-    Stdout       io.Writer   // As in runtime.Options.
-    Stderr       io.Writer   // As in runtime.Options.
-    TTY          bool        // As in runtime.Options.
-    Capture      CaptureMode // Selects the output retained in Result.Output.
-    CaptureLimit int         // Retained bytes across both streams combined. Zero means DefaultCaptureLimit.
+    Stdin        io.Reader     // As in runtime.Options.
+    Stdout       io.Writer     // As in runtime.Options.
+    Stderr       io.Writer     // As in runtime.Options.
+    TTY          bool          // As in runtime.Options.
+    GracePeriod  time.Duration // As in runtime.Options.
+    Capture      CaptureMode   // Selects the output retained in Result.Output.
+    CaptureLimit int           // Retained bytes across both streams combined. Zero means DefaultCaptureLimit.
 }
 
 type CaptureMode uint8
