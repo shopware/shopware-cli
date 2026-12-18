@@ -70,7 +70,7 @@ responsibility of each package or domain component.
 | --- | --- |
 | `orchestration/executor` | Command construction, execution conveniences and capture. |
 | `orchestration/runtime` | Commands, streams, processes, results, workspace mapping, container descriptions, container and image capabilities and the service-stack contracts. |
-| `orchestration/runtime/local`, `orchestration/runtime/docker`, later `orchestration/runtime/ssh` | Implement supported execution and resource capabilities. Local and SSH provide command execution. Docker also provides container and network management. |
+| `orchestration/runtime/local`, `orchestration/runtime/docker`, `orchestration/runtime/podman`, later `orchestration/runtime/ssh` | Implement supported execution and resource capabilities. Local and SSH provide command execution. Docker also provides container and network management. Podman is the Docker runtime on the Podman client. |
 | Shop-domain services | Configuration, logs, Admin API, database connections and target connectivity. |
 
 The same command consumer works with a local, disposable-container, remote or
@@ -329,11 +329,12 @@ while it is captured (see [Command execution](#command-execution)).
 A container runtime binds the image, entrypoint, mounts, environment and user
 for disposable commands. A consumer describes them with
 `runtime.ContainerOptions`, and `orchestration.NewContainerRuntime` creates the
-runtime of the selected engine from that description. Consumers therefore never
-import an implementation such as `orchestration/runtime/docker`:
+runtime of the selected engine from that description. The engine is named by
+the runtime selection. Consumers therefore never import an implementation such
+as `orchestration/runtime/docker`:
 
 ```go
-engine := orchestration.NewContainerRuntime(runtime.ContainerOptions{
+engine := orchestration.NewContainerRuntime(selectedEngine, runtime.ContainerOptions{
     Image: toolingImage,
     Mounts: []runtime.ContainerMount{
         {Source: workspaceRoot, Target: "/workspace"},

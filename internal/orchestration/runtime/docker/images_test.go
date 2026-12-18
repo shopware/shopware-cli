@@ -27,6 +27,31 @@ func TestMissingImageIsPulledWithProgress(t *testing.T) {
 	assert.Contains(t, progress.String(), "Pulling layers")
 }
 
+func TestImageThatCannotBePulledIsUnavailable(t *testing.T) {
+	host := &fakeHost{replies: map[string]reply{
+		"image": {exitCode: 1, stderr: "No such image"},
+		"pull":  {exitCode: 1, stderr: "pull access denied"},
+	}}
+
+	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+
+	require.ErrorIs(t, err, docker.ErrImageUnavailable)
+	assert.ErrorContains(t, err, "pull access denied")
+}
+
+func TestUnreachableEngineIsNotAnUnavailableImage(t *testing.T) {
+	host := &fakeHost{replies: map[string]reply{
+		"image": {exitCode: 1, stderr: "Cannot connect"},
+		"info":  {exitCode: 1, stderr: "Cannot connect"},
+	}}
+
+	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, docker.ErrImageUnavailable)
+	assert.Empty(t, host.called("pull"))
+}
+
 func TestOptionLikeImageNeverReachesTheEngine(t *testing.T) {
 	for _, image := range []string{"", "--privileged", "-v=/:/host"} {
 		host := &fakeHost{}
@@ -49,8 +74,8 @@ func TestPresentImageIsNotPulled(t *testing.T) {
 
 func TestUnreachableEngineIsNotAMissingImage(t *testing.T) {
 	host := &fakeHost{replies: map[string]reply{
-		"image":   {exitCode: 1, stderr: "cannot connect"},
-		"version": {exitCode: 1, stderr: "cannot connect"},
+		"image": {exitCode: 1, stderr: "cannot connect"},
+		"info":  {exitCode: 1, stderr: "cannot connect"},
 	}}
 
 	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})

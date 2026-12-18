@@ -244,21 +244,21 @@ Notes:
 
 ### `shopware_cli.command.wrapper` — command repeated in a container
 
-`validate`, `fix` and `format` can run in a container (`--runtime docker` or a
-project environment of type `docker`). The CLI on your machine then starts the
-CLI again in its image. This event is sent by the CLI on your machine in place
-of `shopware_cli.command`. The CLI in the container sends
+`validate`, `fix` and `format` can run in a container (`--runtime docker`,
+`--runtime podman` or a project environment of type `docker`). The CLI on your
+machine then starts the CLI again in its image. This event is sent by the CLI on
+your machine in place of `shopware_cli.command`. The CLI in the container sends
 `shopware_cli.command` and the tool events as for any other run, with your
 `user_id` and your telemetry settings. It gets the ID in
-`SHOPWARE_CLI_TRACKING_USER_ID`, which takes precedence over the ways
-described in [How we identify users](#how-we-identify-users).
+`SHOPWARE_CLI_TRACKING_USER_ID`, which takes precedence over the ways described
+in [How we identify users](#how-we-identify-users).
 
 The tags are those of `shopware_cli.command` as seen on your machine, so
 `duration_ms` includes the start of the container. Tags that describe failed
 tools are only on the event from the container.
 
 Both CLIs add `runtime` to all of their events. It names the runtime that
-starts the container, currently `docker`. The CLI in the container reads it
+starts the container, `docker` or `podman`. The CLI in the container reads it
 from `SHOPWARE_CLI_TRACKING_RUNTIME`.
 
 ### `shopware_cli.project.create` — project scaffolding

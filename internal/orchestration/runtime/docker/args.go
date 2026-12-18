@@ -12,7 +12,7 @@ import (
 
 // createArgs returns the client arguments that create the container under
 // name. With withEnv the client reads an env file from its input.
-func createArgs(name string, options runtime.CreateContainerOptions, withEnv, interactive bool) []string {
+func (r *Runtime) createArgs(name string, options runtime.CreateContainerOptions, withEnv, interactive bool) []string {
 	// --init forwards signals, so a command without its own handlers ends on
 	// Stop. no-new-privileges keeps a command from gaining privileges through
 	// setuid programs of the image.
@@ -44,6 +44,14 @@ func createArgs(name string, options runtime.CreateContainerOptions, withEnv, in
 
 	if options.User != "" {
 		args = append(args, "--user", options.User)
+
+		if r.options.UserNamespace != "" && !isRoot(options.User) {
+			args = append(args, "--userns", r.options.UserNamespace)
+		}
+	}
+
+	for _, option := range r.options.SecurityOptions {
+		args = append(args, "--security-opt", option)
 	}
 
 	for _, mount := range options.Mounts {
@@ -58,6 +66,13 @@ func createArgs(name string, options runtime.CreateContainerOptions, withEnv, in
 	args = append(args, options.Args...)
 
 	return args
+}
+
+// isRoot reports whether user, as "uid:gid" or a name, is root.
+func isRoot(user string) bool {
+	name, _, _ := strings.Cut(user, ":")
+
+	return name == "0" || name == "root"
 }
 
 // envFile renders env in the engine's env-file format, which has no quoting.

@@ -55,7 +55,7 @@ func (r *Runtime) createContainer(ctx context.Context, options runtime.CreateCon
 	}
 
 	// Creation ignores cancellation, so the container is always known.
-	id, err := r.runDetached(ctx, runtime.Options{Stdin: input}, createArgs(name, options, env != "", interactive)...)
+	id, err := r.runDetached(ctx, runtime.Options{Stdin: input}, r.createArgs(name, options, env != "", interactive)...)
 
 	if cancelled := ctx.Err(); cancelled != nil {
 		if err == nil {
@@ -98,7 +98,7 @@ func (r *Runtime) exitCode(ctx context.Context, id string) (int, error) {
 		return -1, fmt.Errorf("cannot inspect container: unexpected state %q", state)
 	}
 
-	if status, failure := fields[0], fields[2]; status != "exited" {
+	if status, failure := fields[0], fields[2]; !hasEnded(status) {
 		return -1, fmt.Errorf("cannot run command in container: %s", cmp.Or(failure, "container is "+status))
 	}
 
@@ -108,6 +108,18 @@ func (r *Runtime) exitCode(ctx context.Context, id string) (int, error) {
 	}
 
 	return code, nil
+}
+
+// hasEnded reports whether a container with this status has run to its end.
+// Podman reports one as stopped until it cleaned up after it.
+func hasEnded(status string) bool {
+	return status == "exited" || status == "stopped"
+}
+
+// isStarting reports whether a container with this status does not run yet.
+// Podman reports one as initialized on its way from created to running.
+func isStarting(status string) bool {
+	return status == "created" || status == "initialized"
 }
 
 const commandLabel = runtime.ContainerLabelRole + "=" + runtime.ContainerRoleCommand
@@ -146,5 +158,5 @@ func (r *Runtime) removeOrphansOnce(ctx context.Context) {
 	}
 
 	logging.FromContext(ctx).Debugw("Could not remove leftover containers",
-		"event", "container_sweep_failed", "runtime", "docker", "error", err)
+		"event", "container_sweep_failed", "runtime", r.options.Binary, "error", err)
 }

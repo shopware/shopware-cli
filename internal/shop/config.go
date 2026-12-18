@@ -100,6 +100,8 @@ type Config struct {
 	ImageProxy       *ConfigImageProxy `yaml:"image_proxy,omitempty"`
 	// Docker dev environment configuration
 	Docker *ConfigDocker `yaml:"docker,omitempty"`
+	// Container settings for commands that run in a container
+	Container *ConfigContainer `yaml:"container,omitempty"`
 	// Named shop targets. Empty -e selects environments.local. Store url and admin_api here rather than at the top level.
 	Environments map[string]*EnvironmentConfig `yaml:"environments,omitempty"`
 	// When enabled, composer scripts will be disabled during CI builds
@@ -771,6 +773,12 @@ type ConfigValidationIgnoreItem struct {
 type ConfigValidationIgnoreExtension struct {
 	// The name of the extension to ignore.
 	Name string `yaml:"name"`
+}
+
+// ConfigContainer holds the settings of commands that run in a container.
+type ConfigContainer struct {
+	// Container engine for commands that run in a container, for a machine with several engines. The SHOPWARE_CLI_CONTAINER_RUNTIME variable and the --runtime flag win over it.
+	Runtime string `yaml:"runtime,omitempty" jsonschema:"enum=docker,enum=podman"`
 }
 
 type ConfigDocker struct {
