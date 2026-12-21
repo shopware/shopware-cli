@@ -24,19 +24,19 @@ func (c *Config) ToolPHPVersion() string {
 }
 
 // ReadContainerSettings reads the container settings of the project for the
-// environment. It logs nothing and reports no problem of the config, because
-// the command that runs afterwards reads the config again. With an unreadable
-// config the settings are empty. An environment that does not exist leaves
-// the environment type empty.
+// environment. It logs nothing, because the command that runs afterwards
+// reads the config again. With an unreadable config it returns empty settings
+// and the error. An environment that does not exist leaves the environment
+// type empty.
 func ReadContainerSettings(
 	ctx context.Context,
 	projectPath, configPath, environment string,
-) orchestration.ProjectSettings {
+) (orchestration.ProjectSettings, error) {
 	quiet := logging.DisableLogger(ctx)
 
 	cfg, err := ReadConfig(quiet, SearchConfigPath(quiet, projectPath, configPath), true)
 	if err != nil {
-		return orchestration.ProjectSettings{}
+		return orchestration.ProjectSettings{}, err
 	}
 
 	settings := orchestration.ProjectSettings{PHPVersion: cfg.ToolPHPVersion()}
@@ -49,5 +49,5 @@ func ReadContainerSettings(
 		settings.EnvironmentType = resolved.Type
 	}
 
-	return settings
+	return settings, nil
 }

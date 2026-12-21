@@ -1,6 +1,7 @@
 package project
 
 import (
+	"context"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -30,10 +31,29 @@ func runInContainer(cmd *cobra.Command, source string) (bool, error) {
 	ctx := cmd.Context()
 	explicit, _ := cmd.Flags().GetString(orchestration.RuntimeFlag)
 
+	settings, err := containerSettings(ctx, source, explicit)
+	if err != nil {
+		return true, err
+	}
+
 	return orchestration.RunInContainer(ctx, orchestration.WrappedCommand{
 		Args:    os.Args[1:],
 		Source:  source,
 		Runtime: explicit,
-		Project: shop.ReadContainerSettings(ctx, source, projectConfigPath, environmentName),
+		Project: settings,
 	})
+}
+
+// containerSettings reads the container settings of the project in source.
+// An unreadable project config configures no container, so the command runs
+// locally and reports the config itself. It is an error only when the
+// explicit runtime asks for a container, because the config selects the
+// image.
+func containerSettings(ctx context.Context, source, explicit string) (orchestration.ProjectSettings, error) {
+	settings, err := shop.ReadContainerSettings(ctx, source, projectConfigPath, environmentName)
+	if err != nil && explicit != "" && explicit != orchestration.RuntimeLocal {
+		return settings, err
+	}
+
+	return settings, nil
 }

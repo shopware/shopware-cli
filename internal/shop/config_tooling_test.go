@@ -39,6 +39,7 @@ func TestReadContainerSettings(t *testing.T) {
 	for name, tc := range map[string]struct {
 		config, environment string
 		expected            orchestration.ProjectSettings
+		unreadable          bool
 	}{
 		"no config":             {expected: orchestration.ProjectSettings{EnvironmentType: "local"}},
 		"docker environment":    {config: dockerEnvironment, expected: orchestration.ProjectSettings{EnvironmentType: "docker"}},
@@ -46,11 +47,14 @@ func TestReadContainerSettings(t *testing.T) {
 		"unknown environment":   {config: dockerEnvironment, environment: "nope"},
 		"pinned engine":         {config: "container:\n  runtime: podman\n" + dockerEnvironment, expected: orchestration.ProjectSettings{EnvironmentType: "docker", PinnedRuntime: "podman"}},
 		"PHP version":           {config: "php_version: '8.4'\n" + dockerEnvironment, expected: orchestration.ProjectSettings{EnvironmentType: "docker", PHPVersion: "8.4"}},
-		"unreadable config":     {config: "environments: ["},
+		"unreadable config":     {config: "environments: [", unreadable: true},
 		"PHP version of Docker": {config: "docker:\n  php:\n    version: '8.3'\n", expected: orchestration.ProjectSettings{EnvironmentType: "local", PHPVersion: "8.3"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			assert.Equal(t, tc.expected, ReadContainerSettings(t.Context(), projectWithConfig(t, tc.config), "", tc.environment))
+			settings, err := ReadContainerSettings(t.Context(), projectWithConfig(t, tc.config), "", tc.environment)
+
+			assert.Equal(t, tc.expected, settings)
+			assert.Equal(t, tc.unreadable, err != nil, "error: %v", err)
 		})
 	}
 }
