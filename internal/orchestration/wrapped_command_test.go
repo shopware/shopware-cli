@@ -80,6 +80,7 @@ func TestUnknownRuntimeIsRejected(t *testing.T) {
 func TestMissingDevelopmentImageNamesItsBuildTask(t *testing.T) {
 	missing := fmt.Errorf("cannot pull image: %w", docker.ErrImageUnavailable)
 
+	t.Setenv(orchestration.CLIImageEnv, "")
 	setCLIVersion(t, "dev")
 	assert.Contains(t, orchestration.WithImageHint(missing, "docker").Error(), "mise run docker-image")
 	assert.Contains(t, orchestration.WithImageHint(missing, "podman").Error(), "CONTAINER_ENGINE=podman mise run docker-image")

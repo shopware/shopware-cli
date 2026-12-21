@@ -19,13 +19,15 @@ import (
 )
 
 // isolateHost points the home, the cache and Composer's home at empty
-// directories.
+// directories and clears the image a developer may have set.
 func isolateHost(t *testing.T) {
 	t.Helper()
 
 	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "SHOPWARE_CLI_CACHE_DIR", "COMPOSER_HOME"} {
 		t.Setenv(name, t.TempDir())
 	}
+
+	t.Setenv(orchestration.CLIImageEnv, "")
 }
 
 // defaults returns the default container options.
