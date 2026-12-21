@@ -778,7 +778,7 @@ type ConfigValidationIgnoreExtension struct {
 
 // ConfigContainer holds the settings of commands that run in a container.
 type ConfigContainer struct {
-	// Container engine for commands that run in a container, for a machine with several engines. The SHOPWARE_CLI_CONTAINER_RUNTIME variable and the --runtime flag win over it.
+	// Container engine for commands that run in a container. Without it the first installed engine is used, Docker before Podman. The SHOPWARE_CLI_CONTAINER_RUNTIME variable and the --runtime flag win over it.
 	Runtime string `yaml:"runtime,omitempty" jsonschema:"enum=docker,enum=podman"`
 }
 

@@ -1,11 +1,15 @@
 package orchestration
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"slices"
 	"strings"
+
+	"github.com/shopware/shopware-cli/internal/system"
+	"github.com/shopware/shopware-cli/logging"
 )
 
 const (
@@ -38,70 +42,73 @@ func ValidateRuntime(explicit string) error {
 const ContainerRuntimeEnv = "SHOPWARE_CLI_CONTAINER_RUNTIME"
 
 // ContainerRuntimes lists the container engines, in the order they are
-// offered and preferred.
+// preferred when none is pinned.
 var ContainerRuntimes = []string{RuntimeDocker, RuntimePodman}
 
-// UndecidedRuntimeError reports that several container engines are installed
-// and none is pinned. RunInContainer asks the user when it has a terminal
-// and takes the first one otherwise.
-type UndecidedRuntimeError struct {
-	// Installed are the engines to choose from.
-	Installed []string
-}
-
-func (e *UndecidedRuntimeError) Error() string {
-	return fmt.Sprintf("several container engines are installed (%s)", strings.Join(e.Installed, ", "))
-}
-
-// SelectRuntime decides where commands run. The explicit runtime is the value
-// of --runtime and wins over the configured environment type. Any other
-// explicit value and any other environment type run on the host.
+// SelectRuntime decides where commands run and logs the decision for
+// --verbose. The explicit runtime is the value of --runtime and wins over the
+// configured environment type. Any other explicit value and any other
+// environment type run on the host.
 //
 // The engine of a configured Docker environment is the one pinned in
 // ContainerRuntimeEnv, then the one pinned in the project config, then the
-// only one that is installed. With several installed engines and no pin the
-// result is an UndecidedRuntimeError. Without any installed engine it is
-// Docker, whose start fails with a hint.
-func SelectRuntime(explicit, configured, pinned string) (string, error) {
+// first installed one of ContainerRuntimes. Without any installed engine it
+// is Docker, whose start fails with a hint.
+//
+// In a CI environment a configured Docker environment runs on the host,
+// because pipelines ran the commands there before containers existed. The
+// explicit runtime and ContainerRuntimeEnv select a container there as well.
+func SelectRuntime(ctx context.Context, explicit, configured, pinned string) (string, error) {
+	selected, reason, err := selectRuntime(explicit, configured, pinned)
+	if err != nil {
+		return "", err
+	}
+
+	logging.FromContext(ctx).Debugf("Selected the %s runtime (%s)", selected, reason)
+
+	return selected, nil
+}
+
+// selectRuntime returns the runtime together with the reason for it.
+func selectRuntime(explicit, configured, pinned string) (selected, reason string, err error) {
 	switch {
-	case slices.Contains(ContainerRuntimes, explicit):
-		return explicit, nil
-	case explicit != "" || configured != RuntimeDocker:
-		return RuntimeLocal, nil
+	case explicit != "":
+		if !slices.Contains(ContainerRuntimes, explicit) {
+			explicit = RuntimeLocal
+		}
+
+		return explicit, "--" + RuntimeFlag, nil
+	case configured != RuntimeDocker:
+		return RuntimeLocal, "the environment is not of type " + RuntimeDocker, nil
 	}
 
 	if fromEnv := os.Getenv(ContainerRuntimeEnv); fromEnv != "" {
 		return pinnedRuntime(fromEnv, ContainerRuntimeEnv)
 	}
 
+	if system.IsCIEnvironment(os.Getenv) {
+		return RuntimeLocal, "CI environment, select a container with --" + RuntimeFlag + " or " + ContainerRuntimeEnv, nil
+	}
+
 	if pinned != "" {
 		return pinnedRuntime(pinned, "\"container.runtime\" in the project config")
 	}
 
-	var installed []string
-
 	for _, engine := range ContainerRuntimes {
 		if _, err := exec.LookPath(engine); err == nil {
-			installed = append(installed, engine)
+			return engine, "first installed engine of " + strings.Join(ContainerRuntimes, ", "), nil
 		}
 	}
 
-	switch len(installed) {
-	case 0:
-		return RuntimeDocker, nil
-	case 1:
-		return installed[0], nil
-	default:
-		return "", &UndecidedRuntimeError{Installed: installed}
-	}
+	return RuntimeDocker, "no container engine is installed", nil
 }
 
 // pinnedRuntime returns the pinned engine when it is a container engine. The
-// source names where it is pinned for the error.
-func pinnedRuntime(pinned, source string) (string, error) {
+// source names where it is pinned.
+func pinnedRuntime(pinned, source string) (selected, reason string, err error) {
 	if !slices.Contains(ContainerRuntimes, pinned) {
-		return "", fmt.Errorf("cannot use %q from %s, allowed values are %s", pinned, source, strings.Join(ContainerRuntimes, ", "))
+		return "", "", fmt.Errorf("cannot use %q from %s, allowed values are %s", pinned, source, strings.Join(ContainerRuntimes, ", "))
 	}
 
-	return pinned, nil
+	return pinned, source, nil
 }

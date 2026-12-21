@@ -174,8 +174,9 @@ func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams ru
 		exited:  make(chan struct{}),
 		done:    make(chan struct{}),
 	}
+	// The environment is left out because it can hold credentials.
 	process.logger.Debugw("Started container command", "event", "container_started", "image", r.options.Image,
-		"executable", command.Name, "directory", command.Dir, "argument_count", len(command.Args))
+		"executable", command.Name, "directory", command.Dir, "arguments", command.Args)
 
 	go process.reap(ctx, context.AfterFunc(ctx, func() { process.terminateOnCancel(ctx) }))
 

@@ -12,7 +12,6 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/orchestration"
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime/docker"
-	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/logging"
 )
@@ -45,20 +44,8 @@ func TestCLIInItsImageStartsNoContainer(t *testing.T) {
 	assert.False(t, ran)
 }
 
-func TestSeveralEnginesWithoutATerminalRunInDocker(t *testing.T) {
-	installClients(t, "docker", "podman")
-	t.Setenv(orchestration.InCLIImageEnv, "")
-	t.Setenv(orchestration.ContainerRuntimeEnv, "")
-
-	ctx := system.WithInteraction(t.Context(), false)
-
-	selected, err := orchestration.SelectWrapped(ctx, orchestration.WrappedCommand{Project: orchestration.ProjectSettings{EnvironmentType: "docker"}})
-
-	require.NoError(t, err)
-	assert.Equal(t, orchestration.RuntimeDocker, selected)
-}
-
 func TestInvalidPinIsReportedAsAWrappedRun(t *testing.T) {
+	outsideCI(t)
 	t.Setenv(orchestration.InCLIImageEnv, "")
 	t.Setenv(orchestration.ContainerRuntimeEnv, "")
 

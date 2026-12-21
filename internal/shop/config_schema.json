@@ -285,7 +285,7 @@
             "docker",
             "podman"
           ],
-          "description": "Container engine for commands that run in a container, for a machine with several engines. The SHOPWARE_CLI_CONTAINER_RUNTIME variable and the --runtime flag win over it."
+          "description": "Container engine for commands that run in a container. Without it the first installed engine is used, Docker before Podman. The SHOPWARE_CLI_CONTAINER_RUNTIME variable and the --runtime flag win over it."
         }
       },
       "additionalProperties": false,

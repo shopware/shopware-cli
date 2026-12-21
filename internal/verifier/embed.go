@@ -80,7 +80,6 @@ func SetupTools(ctx context.Context, runner *executor.Executor, currentVersion s
 
 	captured := executor.Options{Capture: executor.CaptureCombined}
 
-	logging.FromContext(ctx).Debug("Executing command: composer install --no-dev")
 	composerInstall := runner.PHP().Composer("install", "--no-dev").
 		WithDir(path.Join(installDir, "php"))
 
@@ -89,7 +88,6 @@ func SetupTools(ctx context.Context, runner *executor.Executor, currentVersion s
 		return fmt.Errorf("failed to install composer dependencies: %w", err)
 	}
 
-	logging.FromContext(ctx).Debug("Executing command: npm install")
 	jsInstall := runner.Node().NPM("install").
 		WithDir(path.Join(installDir, "js"))
 
