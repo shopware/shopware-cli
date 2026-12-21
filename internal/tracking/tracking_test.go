@@ -73,10 +73,10 @@ func TestTrackSendsUDPPayload(t *testing.T) {
 
 func TestTrackInAContainerUsesTheHostUserAndNamesTheRuntime(t *testing.T) {
 	enableTracking(t)
-	t.Setenv(UserIDEnv, "host-user")
-	t.Setenv(RuntimeEnv, "docker")
 	resetInit(t)
 	clearCIEnvVars(t)
+	t.Setenv(UserIDEnv, "host-user")
+	t.Setenv(RuntimeEnv, "docker")
 
 	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	require.NoError(t, err)
@@ -164,12 +164,16 @@ func TestTrackRespectsUserConfig(t *testing.T) {
 }
 
 // clearCIEnvVars unsets all CI environment variables that resolveID checks,
-// so tests run correctly even when executed on CI (e.g. GitHub Actions).
+// so tests run correctly even when executed on CI (e.g. GitHub Actions). It
+// also unsets the variables a wrapped CLI gets, so tests run correctly in a
+// container of the CLI image.
 func clearCIEnvVars(t *testing.T) {
 	t.Helper()
 	t.Setenv("GITHUB_REPOSITORY", "")
 	t.Setenv("CI_PROJECT_URL", "")
 	t.Setenv("BITBUCKET_REPO_FULL_NAME", "")
+	t.Setenv(UserIDEnv, "")
+	t.Setenv(RuntimeEnv, "")
 }
 
 func TestResolveIDFromGitHub(t *testing.T) {
