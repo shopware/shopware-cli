@@ -49,9 +49,13 @@ points.
 - **`internal/orchestration/`** - Command execution with `runtime` contracts,
   `runtime/local` for host processes, `runtime/docker` for disposable
   containers, and `executor` for commands with PHP and Node.js builders.
-  Commands get their executor from `orchestration.NewExecutor()`, the single
-  place that selects the runtime (see
-  `docs/adr/2026-11-10-execution-runtime-model.md`). Tests of code that runs
+  Commands get their executor from `orchestration.NewExecutor()` (see
+  `docs/adr/2026-11-10-execution-runtime-model.md`). A command that runs in
+  containers describes them with `runtime.ContainerOptions`, usually from
+  `orchestration.DefaultContainerOptions`, and uses
+  `executor.New(orchestration.NewContainerRuntime(options))`. Outside of tests,
+  only `orchestration` imports the runtime implementations, and `runtime/docker`
+  and `runtime/local` never import the `executor`. Tests of code that runs
   commands use the fake runtime in `runtime/runtimetest` and pass it explicitly
   through `executor.New`. Only tests of process behaviour start real processes
 - **`internal/docker/`** - Generates the Docker Compose setup for local project
@@ -70,6 +74,21 @@ their files; prefix a task with `GOFLAGS=-tags=deployment` to include them, e.g.
 `GOFLAGS=-tags=deployment mise run lint`. When removing the tag requirement,
 update the availability check in `skills/shopware-cli-deployment/SKILL.md`.
 
+### Containerized QA
+
+`validate`, `fix` and `format` of both command groups accept `--runtime`
+(`local`, `docker`). With `docker` the host CLI starts itself again in its own
+image with the same arguments, without `--runtime` (see
+`docs/adr/2026-11-11-containerized-qa.md`).
+`internal/verifier/container.go` decides whether a command is wrapped.
+`orchestration.RunWrappedCLI` starts the wrapped CLI, and
+`orchestration.WorkspaceContainerOptions` describes its container. The image
+sets `SHOPWARE_CLI_TOOLING_CONTEXT`, so a CLI in the image never starts another
+container. `SHOPWARE_CLI_TOOLING_IMAGE` replaces the image. A development build
+uses the local image of the project's PHP version, built with
+`PHP_VERSION=8.4 mise run docker-image`. Without `PHP_VERSION` the task builds
+the image for PHP 8.3.
+
 ### Configuration Files
 
 - **User config** (`internal/userconfig`) - Optional preferences, loaded
@@ -83,7 +102,8 @@ update the availability check in `skills/shopware-cli-deployment/SKILL.md`.
   `.shopware-project.yaml` is loaded. The file is deep-merged with its sibling
   `.local` override (e.g. `.config/shopware-project.local.yml`). Shop URL and
   Admin API credentials belong under `environments`; empty `-e` defaults to
-  `environments.local`
+  `environments.local`. An environment of type `docker` makes
+  `project validate`, `fix` and `format` run in a container of the CLI image
 - For both, the `.config/` file wins and is used for new projects; the
   root-level names are legacy and still supported, see
   `docs/adr/2026-08-18-project-config.md`

@@ -1,24 +1,31 @@
 package system
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
+
+// ciMarkerEnvVars are set by CI systems. Any value counts.
+var ciMarkerEnvVars = []string{
+	"GITHUB_ACTIONS",
+	"GITLAB_CI",
+	"JENKINS_URL",
+	"BUILDKITE",
+	"CIRCLECI",
+	"DRONE",
+	"TEAMCITY_VERSION",
+	"TF_BUILD",
+}
+
+// CIEnvVars lists the variables that IsCIEnvironment and CIProvider read.
+var CIEnvVars = slices.Concat([]string{"CI", "BITBUCKET_BUILD_NUMBER"}, ciMarkerEnvVars)
 
 func IsCIEnvironment(getenv func(string) string) bool {
 	if strings.EqualFold(getenv("CI"), "true") {
 		return true
 	}
 
-	ciEnvVars := []string{
-		"GITHUB_ACTIONS",
-		"GITLAB_CI",
-		"JENKINS_URL",
-		"BUILDKITE",
-		"CIRCLECI",
-		"DRONE",
-		"TEAMCITY_VERSION",
-		"TF_BUILD",
-	}
-
-	for _, envVar := range ciEnvVars {
+	for _, envVar := range ciMarkerEnvVars {
 		if getenv(envVar) != "" {
 			return true
 		}
