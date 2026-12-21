@@ -45,7 +45,9 @@ func New() *Runtime {
 
 // Start launches a command in its own process group and reaps it in the
 // background. Cancellation, Stop and Kill reach the whole group until the
-// command has exited and its output is forwarded.
+// command has exited and its output is forwarded. Cancellation asks the group
+// to terminate. It kills what is left of the group once the command has ended,
+// and the whole group after the grace period of options.
 //
 // The group runs in the background of the terminal, so a terminal as input is
 // rejected with ErrUnsupported. A tool that opens the terminal itself is
@@ -66,10 +68,10 @@ func (*Runtime) Start(ctx context.Context, command runtime.Command, options runt
 	}
 
 	// The context is not passed to exec. The runtime watches it itself and
-	// kills the whole process group on cancellation. It keeps watching until
-	// the output is forwarded, because a child process can hold the output
-	// open after the command has exited. exec would kill only the command
-	// and ignore the context after its exit.
+	// terminates the whole process group on cancellation. It keeps watching
+	// until the output is forwarded, because a child process can hold the
+	// output open after the command has exited. exec would kill only the
+	// command and ignore the context after its exit.
 	//
 	// Bare names are looked up in the CLI's PATH, not in Env.
 	cmd := exec.Command(command.Name, command.Args...) //nolint:noctx
@@ -86,7 +88,7 @@ func (*Runtime) Start(ctx context.Context, command runtime.Command, options runt
 	cmd.WaitDelay = waitDelay
 	configureProcess(cmd)
 
-	p := &process{cmd: cmd, done: make(chan struct{})}
+	p := &process{cmd: cmd, grace: options.EffectiveGracePeriod(), done: make(chan struct{})}
 
 	var err error
 	if cmd.Stdout, err = p.output.add("stdout", options.Stdout); err != nil {
@@ -112,8 +114,7 @@ func (*Runtime) Start(ctx context.Context, command runtime.Command, options runt
 		"executable", command.Name, "directory", command.Dir, "argument_count", len(command.Args))
 
 	p.output.start()
-	stopCancellation := p.watchCancellation(ctx)
-	go p.reap(stopCancellation)
+	go p.reap(ctx, context.AfterFunc(ctx, func() { p.terminateOnCancel(ctx) }))
 
 	return p, nil
 }

@@ -2,6 +2,7 @@ package executor
 
 import (
 	"io"
+	"time"
 
 	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 )
@@ -17,6 +18,9 @@ type Options struct {
 	Stderr io.Writer
 	// TTY requests terminal allocation, as runtime.Options.TTY does.
 	TTY bool
+	// GracePeriod bounds graceful termination after cancellation, as
+	// runtime.Options.GracePeriod does.
+	GracePeriod time.Duration
 	// Capture selects the output retained in Result.Output.
 	Capture CaptureMode
 	// CaptureLimit bounds the bytes retained across both streams combined. Zero
@@ -25,9 +29,15 @@ type Options struct {
 	CaptureLimit int
 }
 
-// runtimeOptions returns the stream and terminal settings the runtime receives.
+// runtimeOptions returns the options the runtime receives.
 func (o Options) runtimeOptions() runtime.Options {
-	return runtime.Options{Stdin: o.Stdin, Stdout: o.Stdout, Stderr: o.Stderr, TTY: o.TTY}
+	return runtime.Options{
+		Stdin:       o.Stdin,
+		Stdout:      o.Stdout,
+		Stderr:      o.Stderr,
+		TTY:         o.TTY,
+		GracePeriod: o.GracePeriod,
+	}
 }
 
 // CaptureMode selects which process output the executor retains.

@@ -23,14 +23,20 @@ type Command struct {
 // concurrent starts and must not modify the supplied command or options.
 type Runtime interface {
 	// Start returns a process once started, or a nil process and an error.
-	// Its context controls execution lifetime. Cancellation requests forceful
-	// termination. The runtime reaps the process even if Wait is never called.
+	// Its context controls execution lifetime. Cancellation requests graceful
+	// termination, and forceful termination when the process has not ended
+	// after the grace period of its options. The runtime reaps the process
+	// even if Wait is never called.
 	// Runtimes only forward streams. Retaining output belongs to the caller,
 	// such as the executor.
 	Start(context.Context, Command, Options) (Process, error)
 }
 
-// Options configures process input, output and terminal handling.
+// DefaultGracePeriod is how long a cancelled process gets to end by itself
+// before a runtime terminates it forcefully, unless its options say otherwise.
+const DefaultGracePeriod = 5 * time.Second
+
+// Options configures process input, output, terminal handling and termination.
 type Options struct {
 	// Stdin supplies input. Nil means no input. The caller must unblock a reader
 	// that remains blocked after the process exits.
@@ -41,6 +47,23 @@ type Options struct {
 	Stderr io.Writer
 	// TTY requests terminal allocation. Unsupported settings return ErrUnsupported.
 	TTY bool
+	// GracePeriod is how long a cancelled process gets to end by itself
+	// before it is terminated forcefully. Zero means DefaultGracePeriod. A
+	// negative value terminates the process forcefully at once.
+	GracePeriod time.Duration
+}
+
+// EffectiveGracePeriod returns the grace period a runtime applies. It is zero
+// when the process is terminated forcefully at once.
+func (o Options) EffectiveGracePeriod() time.Duration {
+	switch {
+	case o.GracePeriod < 0:
+		return 0
+	case o.GracePeriod == 0:
+		return DefaultGracePeriod
+	default:
+		return o.GracePeriod
+	}
 }
 
 // SameWriter reports whether stdout and stderr use one writer, so a runtime can

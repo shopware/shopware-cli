@@ -89,12 +89,13 @@ func TestStartPreservesInputContextAndProcessControls(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "input", string(data))
 		assert.True(t, opts.TTY)
+		assert.Equal(t, time.Minute, opts.GracePeriod)
 
 		return underlying, nil
 	})
 
 	process, err := executor.New(target).Command("tool").Start(ctx, executor.Options{
-		Stdin: input, TTY: true, Capture: executor.CaptureCombined,
+		Stdin: input, TTY: true, GracePeriod: time.Minute, Capture: executor.CaptureCombined,
 	})
 
 	require.NoError(t, err)

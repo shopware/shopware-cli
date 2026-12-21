@@ -16,6 +16,10 @@ import (
 
 const containerID = "0123456789abcdef"
 
+// killAtOnce are the options of a command that a test cancels only to clean
+// up. The fake command never ends by itself, so it gets no grace period.
+var killAtOnce = runtime.Options{GracePeriod: -1}
+
 // clientCall is one invocation of the engine client.
 type clientCall struct {
 	name      string
@@ -45,6 +49,11 @@ type fakeHost struct {
 	sequences map[string][]reply
 	// onCall runs when the client is called with a subcommand.
 	onCall map[string]func()
+	// onStateRead runs when a signal reads the state of the container.
+	onStateRead func()
+	// commandEnded ends a blocking client when it is closed, as a command
+	// that ends by itself does.
+	commandEnded chan struct{}
 }
 
 func (h *fakeHost) Start(ctx context.Context, cmd runtime.Command, options runtime.Options) (runtime.Process, error) {
@@ -71,6 +80,10 @@ func (h *fakeHost) Start(ctx context.Context, cmd runtime.Command, options runti
 
 	if hook := h.onCall[cmd.Args[0]]; hook != nil {
 		hook()
+	}
+
+	if h.onStateRead != nil && slices.Contains(cmd.Args, "{{.State.Status}}") {
+		h.onStateRead()
 	}
 
 	h.mu.Lock()
@@ -101,7 +114,7 @@ func (h *fakeHost) Start(ctx context.Context, cmd runtime.Command, options runti
 		_, _ = io.WriteString(options.Stderr, answer.stderr)
 	}
 
-	return &clientProcess{ctx: ctx, answer: answer}, nil
+	return &clientProcess{ctx: ctx, answer: answer, ended: h.commandEnded, killed: make(chan struct{})}, nil
 }
 
 func (h *fakeHost) called(subcommand string) []clientCall {
@@ -121,19 +134,38 @@ func (h *fakeHost) called(subcommand string) []clientCall {
 type clientProcess struct {
 	ctx    context.Context //nolint:containedctx // The fake client ends with its start context.
 	answer reply
+	ended  <-chan struct{}
+	killed chan struct{}
+	once   sync.Once
 }
 
 func (p *clientProcess) Wait() (runtime.Result, error) {
 	if p.answer.block {
-		<-p.ctx.Done()
-		return runtime.Result{ExitCode: -1}, p.ctx.Err()
+		select {
+		case <-p.ctx.Done():
+			return runtime.Result{ExitCode: -1}, p.ctx.Err()
+		case <-p.ended:
+			return runtime.Result{}, nil
+		case <-p.killed:
+			return runtime.Result{ExitCode: -1, Signal: "SIGKILL"}, nil
+		}
 	}
 
 	return runtime.Result{ExitCode: p.answer.exitCode}, nil
 }
 
 func (*clientProcess) Stop(context.Context) error { return nil }
-func (*clientProcess) Kill(context.Context) error { return nil }
+
+// Kill sends nothing when its context is done, as the contract demands.
+func (p *clientProcess) Kill(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	p.once.Do(func() { close(p.killed) })
+
+	return nil
+}
 
 var generatedName = regexp.MustCompile(`^shopware-cli-run-[0-9a-f]{16}$`)
 
