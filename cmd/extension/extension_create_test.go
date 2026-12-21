@@ -3,9 +3,92 @@ package extension
 import (
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/extension"
+	"github.com/shopware/shopware-cli/internal/extension/scaffolding"
 )
+
+func TestExtensionSummary(t *testing.T) {
+	opts := &extension.CreateOptions{
+		Name: "Example", Vendor: "Acme", Type: extension.Plugin, Store: true,
+		Generators: []string{"Custom Command", "Plugin Config"},
+	}
+	assert.Equal(t, "Name: Example\nType: plugin\nStore: Yes\nVendor: Acme\nExtra options: \n  - Custom Command\n  - Plugin Config", extensionSummary(opts))
+
+	opts = &extension.CreateOptions{Name: "Example", Type: extension.Theme}
+	assert.Equal(t, "Name: Example\nType: theme\nStore: No\nVendor: (none)\nExtra options: (none)", extensionSummary(opts))
+}
+
+func TestRenderGeneratorDescription(t *testing.T) {
+	t.Run("empty title returns empty string", func(t *testing.T) {
+		assert.Empty(t, renderGeneratorDescription("", "Some description"))
+	})
+
+	t.Run("renders title and description", func(t *testing.T) {
+		rendered := renderGeneratorDescription("Custom Command", "Creates a console command.")
+		assert.Contains(t, rendered, "Custom Command")
+		assert.Contains(t, rendered, "Creates a console command.")
+	})
+
+	t.Run("renders title without description", func(t *testing.T) {
+		rendered := renderGeneratorDescription("Custom Command", "")
+		assert.Contains(t, rendered, "Custom Command")
+	})
+}
+
+func TestHoverTrackingMultiSelect(t *testing.T) {
+	t.Run("tracks hovered option on navigation", func(t *testing.T) {
+		multiSelect := huh.NewMultiSelect[string]().
+			Options(huh.NewOptions("First", "Second")...)
+		multiSelect.WithKeyMap(huh.NewDefaultKeyMap())
+		multiSelect.Focus()
+
+		hovered, ok := multiSelect.Hovered()
+		require.True(t, ok)
+		require.Equal(t, "First", hovered)
+
+		selector := &hoverTrackingMultiSelect{
+			MultiSelect:  multiSelect,
+			hoveredValue: &hovered,
+		}
+
+		selector.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+		assert.Equal(t, "Second", hovered)
+
+		selector.Update(tea.KeyPressMsg{Code: tea.KeyUp})
+		assert.Equal(t, "First", hovered)
+	})
+
+	t.Run("does not panic when hoveredValue is nil", func(t *testing.T) {
+		selector := &hoverTrackingMultiSelect{
+			MultiSelect: huh.NewMultiSelect[string]().Options(huh.NewOptions("First")...),
+		}
+
+		assert.NotPanics(t, func() {
+			selector.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+		})
+	})
+}
+
+func TestNewGeneratorFields(t *testing.T) {
+	var selected []string
+	selectorField, descriptionField := newGeneratorFields(&selected)
+
+	selector, ok := selectorField.(*hoverTrackingMultiSelect)
+	require.True(t, ok)
+	require.NotNil(t, descriptionField)
+
+	generators := scaffolding.Generators()
+	require.NotEmpty(t, generators)
+
+	hovered, ok := selector.Hovered()
+	require.True(t, ok)
+	assert.Equal(t, generators[0].Title, hovered)
+}
 
 func TestValidateFlagRelations(t *testing.T) {
 	t.Run("non-interactive mode with missing flag", func(t *testing.T) {
