@@ -33,7 +33,14 @@ const composerAuthEnv = "COMPOSER_AUTH"
 func composerCredentialsMount(home string) (runtime.ContainerMount, bool, error) {
 	credentials := composerCredentialsFile()
 	if credentials != "" {
-		credentials, _ = filepath.EvalSymlinks(credentials)
+		// A relative COMPOSER_HOME gives a relative path, and the engine only
+		// mounts an absolute one.
+		absolute, err := filepath.Abs(credentials)
+		if err != nil {
+			return runtime.ContainerMount{}, false, fmt.Errorf("cannot resolve Composer credentials: %w", err)
+		}
+
+		credentials, _ = filepath.EvalSymlinks(absolute)
 	}
 
 	if err := prepareCredentialsMountPoint(home, credentials != ""); err != nil {

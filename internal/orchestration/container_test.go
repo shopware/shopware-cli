@@ -234,6 +234,28 @@ func TestDefaultsMountComposerCredentialsOfTheHostReadOnly(t *testing.T) {
 	assert.NoFileExists(t, mountPoint, "a mount point without credentials would read as an empty auth.json")
 }
 
+func TestDefaultsMountComposerCredentialsOfARelativeComposerHome(t *testing.T) {
+	isolateHost(t)
+
+	directory := t.TempDir()
+	t.Chdir(directory)
+	t.Setenv("COMPOSER_HOME", "credentials")
+	t.Setenv("COMPOSER_AUTH", "")
+	require.NoError(t, os.Unsetenv("COMPOSER_AUTH"))
+
+	credentials := filepath.Join(directory, "credentials", "auth.json")
+	require.NoError(t, os.Mkdir(filepath.Dir(credentials), 0o700))
+	require.NoError(t, os.WriteFile(credentials, []byte("{}"), 0o600))
+	credentials, err := filepath.EvalSymlinks(credentials)
+	require.NoError(t, err)
+
+	options := defaults(t, "")
+
+	assert.Contains(t, options.Mounts, runtime.ContainerMount{
+		Source: credentials, Target: path.Join(options.Env["COMPOSER_HOME"], "auth.json"), ReadOnly: true,
+	})
+}
+
 func TestDefaultsReplaceWhatAContainerLeftInPlaceOfTheMountPoint(t *testing.T) {
 	isolateHost(t)
 
