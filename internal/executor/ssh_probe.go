@@ -27,8 +27,8 @@ type SSHProbe struct {
 	// DeploymentPHP is true when PHP runs through sudo as ssh.become_user.
 	// It is checked even before the first rollout.
 	DeploymentPHP bool
-	// PHP is true when the configured PHP binary runs as the SSH login.
-	// It is checked even before the first rollout.
+	// PHP reports whether the SSH login can run PHP in the project directory,
+	// or in the login directory before the first rollout.
 	PHP bool
 
 	// ParentDirectory is true when the parent of ssh.directory exists. A
@@ -101,15 +101,16 @@ func (s *SSHExecutor) probeScript(becomeUser string) string {
 	if becomeUser != "" {
 		commands = append(commands, s.deploymentPHP(becomeUser, "-r", "exit(0);")+" >/dev/null 2>&1 && echo deployment-php")
 	}
+	checkPHP := s.quotedPHP() + " -r 'exit(0);' >/dev/null 2>&1 && echo php"
 	commands = append(commands,
-		s.quotedPHP()+" -r 'exit(0);' >/dev/null 2>&1 && echo php",
+		checkPHP,
 		"test -d "+shellQuoteArg(path.Dir(s.directory))+" && echo parent-directory",
 		"cd "+shellQuoteArg(s.directory)+" 2>/dev/null || exit 0",
 		"echo directory",
 	)
-	// A relative binary resolves differently for console commands after cd.
+	// For relative paths the project check supersedes the login result.
 	if strings.Contains(s.php(), "/") && !path.IsAbs(s.php()) {
-		commands = append(commands, s.quotedPHP()+" -r 'exit(0);' >/dev/null 2>&1 || echo project-php-missing")
+		commands = append(commands, checkPHP+" || echo project-php-missing")
 	}
 	commands = append(commands,
 		"test -f bin/console && echo console",

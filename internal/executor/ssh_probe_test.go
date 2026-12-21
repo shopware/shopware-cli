@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
 func TestParseSSHProbe(t *testing.T) {
@@ -147,8 +148,47 @@ func TestProbeSSHStopsChildOnTimeout(t *testing.T) {
 }
 
 func TestProbeChecksRelativePHPInProjectDirectory(t *testing.T) {
-	e := &SSHExecutor{directory: "/srv/shop", phpBinary: "bin/php"}
-	script := e.probeScript("")
-	require.Contains(t, script, "echo directory; bin/php -r 'exit(0);' >/dev/null 2>&1 || echo project-php-missing")
-	assert.False(t, parseSSHProbe("connected\nphp\ndirectory\nproject-php-missing\n").PHP)
+	// Run the actual probe script (the last SSH argument) from the login directory.
+	fakeSSH(t, `while [ "$#" -gt 1 ]; do shift; done
+exec sh -c "$1"`)
+
+	for name, tc := range map[string]struct {
+		directory, loginPHP, projectPHP, wantPHP bool
+	}{
+		"project only":                     {directory: true, projectPHP: true, wantPHP: true},
+		"login only":                       {directory: true, loginPHP: true},
+		"both":                             {directory: true, loginPHP: true, projectPHP: true, wantPHP: true},
+		"neither":                          {directory: true},
+		"before first rollout":             {loginPHP: true, wantPHP: true},
+		"before first rollout without PHP": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Chdir(home)
+			project := filepath.Join(home, "shop")
+			if tc.directory {
+				require.NoError(t, os.Mkdir(project, 0o755))
+			}
+			installPHP := func(dir string) {
+				t.Helper()
+				require.NoError(t, os.Mkdir(filepath.Join(dir, "bin"), 0o755))
+				require.NoError(t, os.WriteFile(filepath.Join(dir, "bin/php"), []byte(testhelper.ShellScript(t, "exit 0\n")), 0o755))
+			}
+			if tc.loginPHP {
+				installPHP(home)
+			}
+			if tc.projectPHP {
+				installPHP(project)
+			}
+
+			probe := ProbeSSH(t.Context(), &shop.EnvironmentSSHConfig{
+				Host:      "shop.example.com",
+				Directory: project,
+				PHPBinary: "bin/php",
+			})
+			require.True(t, probe.Connected, probe.Error)
+			assert.Equal(t, tc.directory, probe.Directory)
+			assert.Equal(t, tc.wantPHP, probe.PHP)
+		})
+	}
 }
