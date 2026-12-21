@@ -255,7 +255,8 @@ described in [How we identify users](#how-we-identify-users).
 
 The tags are those of `shopware_cli.command` as seen on your machine, so
 `duration_ms` includes the start of the container. Tags that describe failed
-tools are only on the event from the container.
+tools, the counts of extensions and folders and `cpu_count` are only on the
+event from the container.
 
 Both CLIs add `runtime` to all of their events. It names the runtime that
 starts the container, currently `docker`. The CLI in the container reads it
