@@ -145,13 +145,41 @@ func (u *ProjectUpgrader) RunHeadless(ctx context.Context, opts HeadlessOptions)
 		return fmt.Errorf("composer cannot resolve the upgrade to %s", target.Version)
 	}
 
+	if blocked := blockingExtensions(results); len(blocked) > 0 {
+		_, _ = fmt.Fprintln(out)
+		_, _ = fmt.Fprintln(out, tui.FailLine("Composer resolution would downgrade or remove installed extensions:"))
+		for _, ext := range blocked {
+			transition := ext.Extension.Version
+			if ext.Available != "" {
+				transition += " -> " + ext.Available
+			} else {
+				transition += " -> removed"
+			}
+			_, _ = fmt.Fprintf(out, "  • %s (%s): %s\n", ext.Extension.Name, transition, ext.Status.Label())
+			if ext.Detail != "" {
+				_, _ = fmt.Fprintln(out, "    "+tui.DimText.Render(ext.Detail))
+			}
+		}
+		if path, err := u.WriteReport(report); err == nil {
+			_, _ = fmt.Fprintln(out, tui.DimText.Render("Report: "+path))
+		}
+		outcome.failedStep = failedStepComposerResolve
+		return fmt.Errorf("cannot upgrade to %s: composer resolution requires downgrading or removing extensions", target.Version)
+	}
+
 	_, _ = fmt.Fprintln(out, tui.SuccessLine("Composer can resolve this upgrade."))
 
 	if opts.DryRun {
 		_, _ = fmt.Fprintln(out)
 		_, _ = fmt.Fprintln(out, tui.SectionHeadingStyle.Render("Planned changes (dry run — nothing modified)"))
+		composerChanges := u.PreviewComposerChanges(target.Version.String(), resolve.VersionMap())
 		for _, change := range u.PlannedChanges() {
 			_, _ = fmt.Fprintln(out, "  • "+change)
+			if change == "update composer.json" {
+				for _, cc := range composerChanges {
+					_, _ = fmt.Fprintln(out, "      "+tui.DimText.Render(cc))
+				}
+			}
 		}
 		if path, err := u.WriteReport(report); err == nil {
 			_, _ = fmt.Fprintln(out, tui.DimText.Render("Report: "+path))
@@ -271,6 +299,11 @@ func (u *ProjectUpgrader) headlessReportData(ctx context.Context, readiness Read
 		composerReport = resolve.Report
 	}
 
+	var composerChanges []string
+	if resolve.OK {
+		composerChanges = u.PreviewComposerChanges(target.Version.String(), resolve.VersionMap())
+	}
+
 	return ReportData{
 		ProjectName:     filepath.Base(u.projectRoot),
 		Current:         catalog.Current.String(),
@@ -279,12 +312,23 @@ func (u *ProjectUpgrader) headlessReportData(ctx context.Context, readiness Read
 		Checks:          readiness.Checks,
 		Extensions:      results,
 		PlannedChanges:  u.PlannedChanges(),
+		ComposerChanges: composerChanges,
 		PHPRequirement:  u.TargetPHPRequirement(ctx, target.Version),
 		PHPInstalled:    u.InstalledPHPVersion(ctx),
 		ComposerReport:  composerReport,
 		ResolvedChanges: resolve.Changes,
 		Changelogs:      u.LoadExtensionChangelogs(ctx, target.Version.String(), results),
 	}
+}
+
+func blockingExtensions(results []ExtensionResult) []ExtensionResult {
+	var blocked []ExtensionResult
+	for _, r := range results {
+		if r.Status.BlocksUpgrade() {
+			blocked = append(blocked, r)
+		}
+	}
+	return blocked
 }
 
 // consumeRunEvents streams runner progress and returns the first failing step and the final error.

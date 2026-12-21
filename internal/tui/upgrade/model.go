@@ -8,6 +8,7 @@ package upgrade
 
 import (
 	"context"
+	"sync/atomic"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -63,6 +64,9 @@ type Model struct {
 
 	// prepareGen counts preparation runs; see prepareState.gen.
 	prepareGen int
+	// activePrepareGen mirrors prepareGen atomically so background report
+	// exports from a superseded preparation run skip publishing to report.md.
+	activePrepareGen *atomic.Int64
 }
 
 // commandContext returns the context tea.Cmd closures should derive from.
@@ -78,13 +82,14 @@ func (m *Model) commandContext() context.Context {
 // New creates the wizard model starting at the intro panel.
 func New(ctx context.Context, opts Options) *Model {
 	return &Model{
-		ctx:      ctx,
-		opts:     opts,
-		upgrader: backend.NewProjectUpgrader(opts.ProjectRoot, opts.Executor),
-		header:   tui.NewHeader(),
-		panel:    panelIntro,
-		intro:    newIntroState(),
-		check:    newCheckState(),
+		ctx:              ctx,
+		opts:             opts,
+		upgrader:         backend.NewProjectUpgrader(opts.ProjectRoot, opts.Executor),
+		header:           tui.NewHeader(),
+		panel:            panelIntro,
+		intro:            newIntroState(),
+		check:            newCheckState(),
+		activePrepareGen: &atomic.Int64{},
 	}
 }
 

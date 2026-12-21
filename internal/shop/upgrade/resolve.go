@@ -175,14 +175,15 @@ func (r ResolveResult) VersionMap() map[string]string {
 	return versions
 }
 
-// ApplyResolvedVersions overwrites each extension's Available version with
-// the exact release the resolution picked, where one was found.
+// ApplyResolvedVersions reconciles every extension's target version and status
+// with the exact lock-file changes Composer resolved.
 //
-// A successful resolution also overrides metadata-derived blockers: the
-// solver found an installable set that contains every root-required
-// extension, so an extension it updated — or silently kept at the installed
-// release — is proven compatible no matter what the repository metadata
-// claimed.
+// A successful resolution is the source of truth:
+//   - upgrades flip "ok"/"review"/blocked findings to ExtNeedsUpdate with the resolved release,
+//   - downgrades become ExtDowngrade (which blocks the upgrade),
+//   - removals become ExtBlocked (dropping a package is not compatibility),
+//   - unchanged packages disprove stale metadata blockers and clear stale
+//     "needs update" guesses while preserving non-blocking flags (review/replace).
 func ApplyResolvedVersions(results []ExtensionResult, resolve ResolveResult) {
 	for i := range results {
 		res := &results[i]
@@ -191,29 +192,56 @@ func ApplyResolvedVersions(results []ExtensionResult, resolve ResolveResult) {
 		}
 
 		change, inDiff := resolve.packageChange(res.Extension.Package)
-		if inDiff && change.To != "" {
-			res.Available = change.To
-		}
-
-		if !resolve.OK || !res.Status.BlocksUpgrade() {
+		if !resolve.OK {
+			if inDiff && change.To != "" {
+				res.Available = change.To
+			}
 			continue
 		}
+
 		switch {
 		case inDiff && change.Op == "remove":
 			// Transitively installed extensions can be dropped by the solver;
 			// that is not compatibility — the extension simply disappears.
+			res.Status = ExtBlocked
 			res.Available = ""
 			res.Detail = "The Composer resolution removes this package — it would no longer be installed after the upgrade."
-		case !inDiff || sameRelease(change.To, res.Extension.Version):
-			// Absent from the lock diff means the solver kept the installed
-			// release.
-			res.Status = ExtOK
-			res.Available = res.Extension.Version
-			res.Detail = "Composer resolution determined the final compatibility result; the installed release stays."
+		case inDiff && change.Op == "downgrade":
+			res.Status = ExtDowngrade
+			res.Available = change.To
+			res.Detail = fmt.Sprintf("Composer resolved this upgrade only by downgrading from %s to %s. Downgrading extensions can break database schema and features.", res.Extension.Version, change.To)
+		case inDiff && change.To != "" && !sameRelease(change.To, res.Extension.Version):
+			res.Available = change.To
+			if res.Status == ExtDeprecated {
+				continue
+			}
+			if res.Status.BlocksUpgrade() {
+				res.Status = ExtNeedsUpdate
+				res.Detail = "Composer resolution determined the final compatibility result."
+			} else {
+				res.Status = ExtNeedsUpdate
+				res.Detail = fmt.Sprintf("Composer resolution updates this extension from %s to %s.", res.Extension.Version, change.To)
+			}
 		default:
-			res.Status = ExtNeedsUpdate
-			res.Detail = "Composer resolution determined the final compatibility result."
+			// Absent from the lock diff (or resolved to the same version)
+			// means the solver kept the installed release.
+			switch {
+			case res.Status.BlocksUpgrade():
+				res.Status = ExtOK
+				res.Available = res.Extension.Version
+				res.Detail = "Composer resolution determined the final compatibility result; the installed release stays."
+			case res.Status == ExtNeedsUpdate:
+				res.Status = ExtOK
+				res.Available = res.Extension.Version
+				res.Detail = "Composer resolution kept the installed release."
+			case res.Status == ExtOK:
+				res.Available = res.Extension.Version
+			}
 		}
+	}
+
+	if resolve.OK {
+		sortExtensionResults(results)
 	}
 }
 

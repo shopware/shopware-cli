@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/shyim/go-composer"
+	"github.com/shyim/go-version"
 
 	"github.com/shopware/shopware-cli/internal/deploymenthelper"
 	"github.com/shopware/shopware-cli/internal/extension"
@@ -24,13 +25,21 @@ var shopwarePlatformPackages = []string{
 	"shopware/elasticsearch",
 }
 
+// lockedExtension describes a Composer-managed Shopware extension from
+// composer.lock.
+type lockedExtension struct {
+	name          string
+	version       string
+	pathInstalled bool
+}
+
 // applyTargetConstraints pins the required Shopware platform packages to the
-// target version, rewrites every Composer-managed extension to the version it
-// resolved to (falling back to "*" so the solver picks the release matching
-// the new platform — the web-installer approach), and makes sure the
-// Deployment Helper is required. It returns a human-readable list of the
-// changes it made.
-func applyTargetConstraints(c *composer.Json, target string, extensionPackages []string, resolved map[string]string, pathInstalled map[string]bool) []string {
+// target version, updates Composer-managed extensions to their resolved
+// versions (leaving unchanged extensions untouched when resolved is non-nil,
+// or relaxing only the upper bound to ">=installed" when resolved is nil so
+// Composer can upgrade without downgrading), and makes sure the Deployment
+// Helper is required. It returns a human-readable list of the changes it made.
+func applyTargetConstraints(c *composer.Json, target string, extensions []lockedExtension, resolved map[string]string) []string {
 	var changes []string
 
 	for _, pkg := range shopwarePlatformPackages {
@@ -45,28 +54,62 @@ func applyTargetConstraints(c *composer.Json, target string, extensionPackages [
 		c.Require[pkg] = target
 	}
 
-	for _, pkg := range extensionPackages {
+	var resolvedLower map[string]string
+	if resolved != nil {
+		resolvedLower = make(map[string]string, len(resolved))
+		for k, v := range resolved {
+			resolvedLower[strings.ToLower(k)] = v
+		}
+	}
+
+	requireKeys := make(map[string]string, len(c.Require))
+	for k := range c.Require {
+		requireKeys[strings.ToLower(k)] = k
+	}
+
+	for _, ext := range extensions {
 		if c.Require == nil {
 			break
 		}
-		current, ok := c.Require[pkg]
+		reqKey, ok := requireKeys[strings.ToLower(ext.name)]
 		if !ok {
 			continue
 		}
+		current := c.Require[reqKey]
 		// Path-repository packages stay at their local files; opening the
-		// constraint to "*" cannot discover a newer published release.
-		if pathInstalled[pkg] {
+		// constraint cannot discover a newer published release.
+		if ext.pathInstalled {
 			continue
 		}
-		constraint := "*"
-		if to := resolved[pkg]; to != "" {
-			constraint = to
+
+		var constraint string
+		if resolved != nil {
+			// When a resolution result is available, only update extensions
+			// whose version actually changed; leave unchanged constraints
+			// untouched when they already admit the locked version, otherwise
+			// pin the approved locked version so the real composer update
+			// cannot conflict with or downgrade an out-of-sync root constraint.
+			to := resolvedLower[strings.ToLower(ext.name)]
+			if to == "" {
+				if ext.version == "" || constraintSatisfies(current, ext.version) {
+					continue
+				}
+				constraint = ext.version
+			} else {
+				constraint = to
+			}
+		} else {
+			constraint = minVersionConstraint(ext.version)
+			if constraint == "" {
+				continue
+			}
 		}
+
 		if current == constraint {
 			continue
 		}
-		changes = append(changes, fmt.Sprintf("%s: %s -> %s", pkg, current, constraint))
-		c.Require[pkg] = constraint
+		changes = append(changes, fmt.Sprintf("%s: %s -> %s", reqKey, current, constraint))
+		c.Require[reqKey] = constraint
 	}
 
 	if deploymenthelper.EnsureRequired(c) {
@@ -76,42 +119,82 @@ func applyTargetConstraints(c *composer.Json, target string, extensionPackages [
 	return changes
 }
 
-// extensionPackages lists the Composer-managed Shopware extensions
-// (plugins, apps, bundles) recorded in composer.lock.
-func extensionPackages(projectRoot string) ([]string, error) {
+// constraintSatisfies reports whether rawConstraint admits installed. It
+// returns true for unparseable/dev constraints or versions so non-semver
+// requirements are left untouched.
+func constraintSatisfies(rawConstraint, installed string) bool {
+	c, err := version.NewConstraint(strings.TrimSpace(rawConstraint))
+	if err != nil {
+		return true
+	}
+	v, err := version.NewVersion(strings.TrimPrefix(strings.TrimSpace(installed), "v"))
+	if err != nil {
+		return true
+	}
+	return c.Check(v)
+}
+
+// minVersionConstraint builds a lower-bounded constraint (">=<version>") from
+// an installed lock version so Composer may keep or upgrade the extension
+// without silently downgrading it. Returns "" for dev/non-semver versions (the
+// caller keeps the existing constraint untouched) and "*" only when no
+// installed version is known.
+func minVersionConstraint(installed string) string {
+	v := strings.TrimPrefix(strings.TrimSpace(installed), "v")
+	if v == "" {
+		return "*"
+	}
+	lower := strings.ToLower(v)
+	if strings.HasPrefix(lower, "dev-") || strings.HasSuffix(lower, "-dev") {
+		return ""
+	}
+	if _, err := version.NewVersion(v); err != nil {
+		return ""
+	}
+	return ">=" + v
+}
+
+// lockedExtensions lists the Composer-managed Shopware extensions
+// (plugins, apps, bundles) recorded in composer.lock along with their
+// installed version and whether they come from a path repository.
+func lockedExtensions(projectRoot string) ([]lockedExtension, error) {
 	lock, err := composer.ReadLock(filepath.Join(projectRoot, "composer.lock"))
 	if err != nil {
 		return nil, fmt.Errorf("read composer.lock: %w", err)
 	}
 
-	var packages []string
+	var packages []lockedExtension
 	for _, pkg := range lock.Packages {
 		switch pkg.Type {
 		case extension.ComposerTypePlugin, extension.ComposerTypeApp, extension.ComposerTypeBundle:
-			packages = append(packages, pkg.Name)
+			packages = append(packages, lockedExtension{
+				name:          pkg.Name,
+				version:       strings.TrimPrefix(pkg.Version, "v"),
+				pathInstalled: pkg.Dist.Type == "path",
+			})
 		}
 	}
 	return packages, nil
 }
 
-// pathInstalledPackageNames lists Composer packages installed from a path
-// repository (composer.lock dist.type == "path").
-func pathInstalledPackageNames(projectRoot string) map[string]bool {
-	info := lockExtensionInfo(projectRoot)
-	if len(info) == 0 {
+// PreviewComposerChanges returns the exact composer.json constraint changes
+// RewriteComposerJSON would make, without modifying any file.
+func (u *ProjectUpgrader) PreviewComposerChanges(target string, resolved map[string]string) []string {
+	c, err := composer.ReadJson(filepath.Join(u.projectRoot, "composer.json"))
+	if err != nil {
 		return nil
 	}
-	names := make(map[string]bool, len(info))
-	for name, ext := range info {
-		if ext.pathInstalled {
-			names[name] = true
-		}
+
+	extensions, err := lockedExtensions(u.projectRoot)
+	if err != nil {
+		return nil
 	}
-	return names
+
+	return applyTargetConstraints(c, target, extensions, resolved)
 }
 
 // RewriteComposerJSON applies the target constraints to the project's real
-// composer.json and saves it, pinning extensions to the versions the
+// composer.json and saves it, pinning changed extensions to the versions the
 // preflight resolution picked. Used by the runner after the user confirmed
 // the plan.
 func (u *ProjectUpgrader) RewriteComposerJSON(target string, resolved map[string]string) ([]string, error) {
@@ -120,12 +203,12 @@ func (u *ProjectUpgrader) RewriteComposerJSON(target string, resolved map[string
 		return nil, err
 	}
 
-	extensions, err := extensionPackages(u.projectRoot)
+	extensions, err := lockedExtensions(u.projectRoot)
 	if err != nil {
 		return nil, err
 	}
 
-	changes := applyTargetConstraints(c, target, extensions, resolved, pathInstalledPackageNames(u.projectRoot))
+	changes := applyTargetConstraints(c, target, extensions, resolved)
 	if err := c.Save(); err != nil {
 		return nil, err
 	}
@@ -211,19 +294,19 @@ func (u *ProjectUpgrader) SetComposerName(name string) error {
 
 // renderUpgradeManifest returns the project's composer.json with the target
 // constraints applied, without touching any project file. Used for the
-// resolution check — extensions stay at "*" here so the solver is free to
-// discover the matching releases.
+// resolution check — extensions get ">=installed" so the solver can discover
+// matching newer releases without silently downgrading installed extensions.
 func (u *ProjectUpgrader) renderUpgradeManifest(target string) ([]byte, error) {
 	c, err := composer.ReadJson(filepath.Join(u.projectRoot, "composer.json"))
 	if err != nil {
 		return nil, err
 	}
 
-	extensions, err := extensionPackages(u.projectRoot)
+	extensions, err := lockedExtensions(u.projectRoot)
 	if err != nil {
 		return nil, err
 	}
-	applyTargetConstraints(c, target, extensions, nil, pathInstalledPackageNames(u.projectRoot))
+	applyTargetConstraints(c, target, extensions, nil)
 
 	out, err := json.MarshalIndent(c, "", "    ")
 	if err != nil {

@@ -45,6 +45,11 @@ func (m *Model) reportData() backend.ReportData {
 		}
 	}
 
+	var composerChanges []string
+	if m.prepare.resolve != nil && m.prepare.resolve.OK && target != "" {
+		composerChanges = m.upgrader.PreviewComposerChanges(target, m.prepare.resolve.VersionMap())
+	}
+
 	return backend.ReportData{
 		ProjectName:     projectName(m.opts.ProjectRoot),
 		Current:         current,
@@ -53,6 +58,7 @@ func (m *Model) reportData() backend.ReportData {
 		Checks:          m.check.readiness.Checks,
 		Extensions:      m.prepare.results,
 		PlannedChanges:  m.plannedChanges(),
+		ComposerChanges: composerChanges,
 		PHPRequirement:  m.prepare.phpReq,
 		PHPInstalled:    m.prepare.phpInstalled,
 		ComposerReport:  composerReport,
@@ -120,11 +126,13 @@ func (m *Model) viewReview() (title, status, body string) {
 
 	left.WriteString(tui.BoldStyle.Render("Composer-managed extensions"))
 	left.WriteString("\n\n")
-	okCount, reviewCount, blockedCount := 0, 0, 0
+	okCount, updateCount, reviewCount, blockedCount := 0, 0, 0, 0
 	for _, r := range m.prepare.results {
 		switch {
 		case r.Status == backend.ExtOK:
 			okCount++
+		case r.Status == backend.ExtNeedsUpdate:
+			updateCount++
 		case r.Status.BlocksUpgrade():
 			blockedCount++
 		default:
@@ -134,6 +142,11 @@ func (m *Model) viewReview() (title, status, body string) {
 	fmt.Fprintf(&left, "  %-28s", fmt.Sprintf("%d compatible extensions", okCount))
 	left.WriteString(okStyle.Render("ok"))
 	left.WriteString("\n")
+	if updateCount > 0 {
+		fmt.Fprintf(&left, "  %-28s", fmt.Sprintf("%d extensions to update", updateCount))
+		left.WriteString(warnStyle.Render("automatic"))
+		left.WriteString("\n")
+	}
 	fmt.Fprintf(&left, "  %-28s", fmt.Sprintf("%d extensions to review", reviewCount))
 	left.WriteString(okStyle.Render("reports ready"))
 	left.WriteString("\n")
