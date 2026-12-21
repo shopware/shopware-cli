@@ -282,11 +282,11 @@ func runComposerDeps(ctx context.Context, dir string, authFile string, checkAgai
 		return &ToolError{Err: fmt.Errorf("cannot encode Composer auth: %w", err)}
 	}
 
-	env := append(os.Environ(), fmt.Sprintf("COMPOSER_AUTH=%s", encoded))
+	env := map[string]string{"COMPOSER_AUTH": string(encoded)}
 	if checkAgainst == CheckAgainstLowest {
 		// Historical compatibility analysis must include releases with advisories.
 		// Keep audit reporting and other dependency policies enabled.
-		env = append(env, "COMPOSER_POLICY_ADVISORIES_BLOCK=0")
+		env["COMPOSER_POLICY_ADVISORIES_BLOCK"] = "0"
 	}
 
 	additionalParams := []string{"update", "--prefer-dist", "--no-interaction", "--no-progress", "--no-plugins", "--no-scripts", "--ignore-platform-reqs"}
@@ -295,13 +295,12 @@ func runComposerDeps(ctx context.Context, dir string, authFile string, checkAgai
 		additionalParams = append(additionalParams, "--prefer-lowest")
 	}
 
-	composerInstall := CommandContext(ctx, "composer", additionalParams...)
-	composerInstall.Env = env
-	composerInstall.Dir = dir
-
 	beforeStart := time.Now()
 
-	subprocess := execution.Run(OperationComposerUpdate, composerInstall)
+	cmd := execution.Runner().PHP().Composer(additionalParams...).
+		WithEnv(env).
+		WithDir(dir)
+	subprocess := execution.Run(ctx, OperationComposerUpdate, cmd)
 	if subprocess.Err != nil {
 		return subprocess.ToolError(fmt.Errorf("cannot install Composer dependencies: %w", subprocess.Err))
 	}

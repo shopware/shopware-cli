@@ -213,10 +213,11 @@ all three findings.
 ## Execution helper
 
 `ToolExecution` provides four operations for tools, all safe for concurrent
-use:
+use. Tools build their commands through `Runner()`, the
+[executor](2026-11-10-execution-runtime-model.md) the commands run on:
 
 ```go
-func (e *ToolExecution) Run(operation string, cmd *exec.Cmd) SubprocessResult
+func (e *ToolExecution) Run(ctx context.Context, operation string, cmd *executor.Command) SubprocessResult
 func (e *ToolExecution) AddFindings(findings ...validation.CheckResult)
 func (e *ToolExecution) AddChangedFiles(paths ...string)
 func (e *ToolExecution) Fail(err *ToolError)
@@ -272,7 +273,7 @@ identity. The callback returns whether any findings in the batch were retained
 after filtering:
 
 ```go
-execution := NewToolExecution(func(findings []validation.CheckResult) bool {
+execution := NewToolExecution(executor, func(findings []validation.CheckResult) bool {
     return runner.collectFindings(tool.Name(), findings)
 })
 ```
@@ -317,7 +318,8 @@ cause a nonzero exit.
 For example, inside an ESLint tool's per-directory function:
 
 ```go
-subprocess := execution.Run(OperationCheck, cmd)
+cmd := execution.Runner().Node().Command(args...).WithDir(directory)
+subprocess := execution.Run(ctx, OperationCheck, cmd)
 if !isExpectedESLintExit(subprocess.Err) {
     execution.Fail(subprocess.ToolError(
         fmt.Errorf("cannot run ESLint: %w", subprocess.Err)))
@@ -333,10 +335,9 @@ if err != nil {
 execution.AddFindings(findings...)
 ```
 
-Here, `cmd` is an `*exec.Cmd` configured by the tool. The illustrative
-`isExpectedESLintExit` and `parseESLint` functions belong to the tool; the exit
-check accepts findings-related exit codes. After all per-directory functions
-finish, the tool returns its `ToolSummary`.
+The illustrative `isExpectedESLintExit` and `parseESLint` functions belong to
+the tool. The exit check accepts findings-related exit codes. After all
+per-directory functions finish, the tool returns its `ToolSummary`.
 
 ## Consequences
 

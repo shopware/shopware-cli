@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/shopware/shopware-cli/internal/orchestration/executor"
 	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/internal/validation"
 	"github.com/shopware/shopware-cli/logging"
@@ -26,6 +27,7 @@ type ToolResult = validation.ToolResult
 // returning after cancellation fails with the context cause.
 func RunTools[T Tool](
 	ctx context.Context,
+	runner *executor.Executor,
 	tools ToolList[T],
 	skipped []ToolResult,
 	config ToolConfig,
@@ -46,7 +48,7 @@ func RunTools[T Tool](
 	for i, tool := range tools {
 		group.Go(func() {
 			var collected []validation.CheckResult
-			execution := NewToolExecution(func(findings []validation.CheckResult) bool {
+			execution := NewToolExecution(runner, func(findings []validation.CheckResult) bool {
 				retained := filterFindings(findings, sourceRoot, config.ValidationIgnores)
 				collected = append(collected, retained...)
 				return len(retained) > 0
@@ -124,13 +126,13 @@ func subprocessTelemetryTags(tool string, subprocess SubprocessResult) map[strin
 		tracking.TagStdoutBytes: strconv.Itoa(len(subprocess.Stdout)),
 		tracking.TagStderrBytes: strconv.Itoa(len(subprocess.Stderr)),
 		tracking.TagDurationMS:  strconv.FormatInt(subprocess.Duration.Milliseconds(), 10),
-		tracking.TagStarted:     strconv.FormatBool(subprocess.ProcessState != nil),
+		tracking.TagStarted:     strconv.FormatBool(subprocess.Started),
 	}
-	if subprocess.ProcessState != nil {
+	if subprocess.Started {
 		if cpuTimeCoversChildren {
 			tags[tracking.TagCPUMS] = strconv.FormatInt(subprocess.cpuTime().Milliseconds(), 10)
 		}
-		if code := subprocess.ProcessState.ExitCode(); code >= 0 {
+		if code := subprocess.ExitCode; code >= 0 {
 			tags[tracking.TagExitCode] = strconv.Itoa(code)
 		}
 	}

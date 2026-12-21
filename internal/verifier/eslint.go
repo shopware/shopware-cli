@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path"
 	"strings"
 
@@ -91,10 +90,10 @@ func (e Eslint) runDirectory(
 		args = append(args, "--fix")
 	}
 
-	cmd := CommandContext(ctx, "node", args...)
-	cmd.Dir = directory
-	cmd.Env = append(os.Environ(), "SHOPWARE_VERSION="+config.MinShopwareVersion)
-	subprocess := execution.Run(operation, cmd)
+	cmd := execution.Runner().Node().Command(args...).
+		WithEnv(map[string]string{"SHOPWARE_VERSION": config.MinShopwareVersion}).
+		WithDir(directory)
+	subprocess := execution.Run(ctx, operation, cmd)
 
 	report := parseESLintReport(subprocess, config.RootDir)
 	execution.AddFindings(report.findings...)

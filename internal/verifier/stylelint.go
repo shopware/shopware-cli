@@ -103,9 +103,9 @@ func (s StyleLint) runDirectory(
 		args = append(args, "--fix")
 	}
 
-	cmd := CommandContext(ctx, "node", args...)
-	cmd.Dir = directory
-	subprocess := execution.Run(operation, cmd)
+	cmd := execution.Runner().Node().Command(args...).
+		WithDir(directory)
+	subprocess := execution.Run(ctx, operation, cmd)
 
 	report := parseStylelintReport(subprocess, config.RootDir)
 	execution.AddFindings(report.findings...)
