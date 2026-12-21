@@ -1,6 +1,7 @@
 package shop
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -53,6 +54,10 @@ type EnvironmentSSHConfig struct {
 	Host string `yaml:"host,omitempty"`
 	// SSH user. Defaults to the user configured in ~/.ssh/config or the current user
 	User string `yaml:"user,omitempty"`
+	// Account that runs remote deployment commands via non-interactive sudo. Defaults to the SSH login user (`user`).
+	BecomeUser string `yaml:"become_user,omitempty"`
+	// PHP-FPM or web server account that needs access to SSH deployment runtime files. Uses POSIX ACLs on the target.
+	HTTPUser string `yaml:"http_user,omitempty"`
 	// SSH port. Defaults to 22
 	Port int `yaml:"port,omitempty"`
 	// Absolute path of the Shopware project root on the remote host. For deployments, this is the active release symlink (any name); its parent holds deployment storage and must be dedicated to this deployment. Required on the single target or inherited/overridden by each named host.
@@ -1012,34 +1017,49 @@ func ReadConfig(ctx context.Context, fileName string, allowFallback bool) (*Conf
 
 // readConfig merges partial includes and local overrides before SSH validation.
 func readConfig(ctx context.Context, fileName string, allowFallback bool) (*Config, error) {
+	return readConfigWithContent(ctx, fileName, allowFallback, nil, false)
+}
+
+// readConfigWithContent behaves like readConfig, except when baseContent is
+// non-nil it uses those bytes instead of reading fileName from disk while
+// still composing its local override and includes. When quiet is true,
+// deprecation and missing compatibility_date warnings are skipped.
+func readConfigWithContent(ctx context.Context, fileName string, allowFallback bool, baseContent []byte, quiet bool) (*Config, error) {
 	config := &Config{foundConfig: false}
 
-	_, err := os.Stat(fileName)
+	if baseContent == nil {
+		_, err := os.Stat(fileName)
 
-	if os.IsNotExist(err) {
-		if !allowFallback {
-			return nil, fmt.Errorf("cannot find project configuration file \"%s\", use shopware-cli project config init to create one", fileName)
+		if os.IsNotExist(err) {
+			if !allowFallback {
+				return nil, fmt.Errorf("cannot find project configuration file \"%s\", use shopware-cli project config init to create one", fileName)
+			}
+
+			// Even without a base config, a local override file (e.g. persisted
+			// docker port overrides) must still apply.
+			if _, err := applyLocalOverride(ctx, fileName, false, nil, config); err != nil {
+				return nil, fmt.Errorf("cannot read project config %s: %w", fileName, err)
+			}
+
+			if err := config.DockerServices().validate(); err != nil {
+				return nil, fmt.Errorf("cannot read project config %s: %w", fileName, err)
+			}
+
+			return fillEmptyConfig(config), nil
 		}
 
-		// Even without a base config, a local override file (e.g. persisted
-		// docker port overrides) must still apply.
-		if _, err := applyLocalOverride(ctx, fileName, false, config); err != nil {
+		if err != nil {
+			return nil, err
+		}
+
+		baseContent, err = os.ReadFile(fileName)
+		if err != nil {
 			return nil, fmt.Errorf("cannot read project config %s: %w", fileName, err)
 		}
-
-		if err := config.DockerServices().validate(); err != nil {
-			return nil, fmt.Errorf("cannot read project config %s: %w", fileName, err)
-		}
-
-		return fillEmptyConfig(config), nil
-	}
-
-	if err != nil {
-		return nil, err
 	}
 
 	// Retain the project's source conditions before local overrides and includes.
-	source, err := readConfigAsMap(fileName)
+	source, err := parseConfigAsMap(fileName, baseContent)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read project config %s: %w", fileName, err)
 	}
@@ -1047,18 +1067,13 @@ func readConfig(ctx context.Context, fileName string, allowFallback bool) (*Conf
 	config.sourceWhere, _ = dump["where"].(map[string]any)
 	config.hasSourceWhere = true
 
-	merged, err := applyLocalOverride(ctx, fileName, true, config)
+	merged, err := applyLocalOverride(ctx, fileName, true, baseContent, config)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read project config %s: %w", fileName, err)
 	}
 
 	if !merged {
-		fileHandle, err := os.ReadFile(fileName)
-		if err != nil {
-			return nil, fmt.Errorf("cannot read project config %s: %w", fileName, err)
-		}
-
-		substitutedConfig := system.ExpandEnv(string(fileHandle))
+		substitutedConfig := system.ExpandEnv(string(baseContent))
 		if err := yaml.Unmarshal([]byte(substitutedConfig), config); err != nil {
 			return nil, fmt.Errorf("cannot read project config %s: %w", fileName, err)
 		}
@@ -1070,7 +1085,9 @@ func readConfig(ctx context.Context, fileName string, allowFallback bool) (*Conf
 
 	config.foundConfig = true
 	config.storageLocation = fileName
-	warnDeprecatedTopLevelShop(ctx, fileName, config)
+	if !quiet {
+		warnDeprecatedTopLevelShop(ctx, fileName, config)
+	}
 
 	// Own conditions come after the ones of the includes.
 	var ownWhereAppend []tableCondition
@@ -1081,7 +1098,7 @@ func readConfig(ctx context.Context, fileName string, allowFallback bool) (*Conf
 
 	if len(config.AdditionalConfigs) > 0 {
 		for _, additionalConfigFile := range config.AdditionalConfigs {
-			additionalConfig, err := readConfig(ctx, additionalConfigFile, allowFallback)
+			additionalConfig, err := readConfigWithContent(ctx, additionalConfigFile, allowFallback, nil, quiet)
 			if err != nil {
 				return nil, fmt.Errorf("cannot read included config %s: %w", additionalConfigFile, err)
 			}
@@ -1105,7 +1122,7 @@ func readConfig(ctx context.Context, fileName string, allowFallback bool) (*Conf
 
 	config.pendingWhereAppend = slices.Concat(includedWhereAppend, ownWhereAppend)
 
-	if config.foundConfig && config.CompatibilityDate == "" {
+	if !quiet && config.foundConfig && config.CompatibilityDate == "" {
 		logging.FromContext(ctx).Warnf("Config %s is missing compatibility_date, defaulting to %s", fileName, compatibility.DefaultDate())
 	}
 
@@ -1131,7 +1148,7 @@ func appendMissing(list []string, add []string) []string {
 // file merged on top, when one exists. Without a base file (hasBase false) the
 // override is applied to an empty document. It reports whether an override was
 // found; the caller decodes the base file itself otherwise.
-func applyLocalOverride(ctx context.Context, fileName string, hasBase bool, config *Config) (bool, error) {
+func applyLocalOverride(ctx context.Context, fileName string, hasBase bool, baseContent []byte, config *Config) (bool, error) {
 	localFile := LocalConfigFileName(fileName)
 	if _, err := os.Stat(localFile); err != nil {
 		if !os.IsNotExist(err) {
@@ -1143,7 +1160,12 @@ func applyLocalOverride(ctx context.Context, fileName string, hasBase bool, conf
 	baseMap := map[string]any{}
 	if hasBase {
 		var err error
-		if baseMap, err = readConfigAsMap(fileName); err != nil {
+		if baseContent != nil {
+			baseMap, err = parseConfigAsMap(fileName, baseContent)
+		} else {
+			baseMap, err = readConfigAsMap(fileName)
+		}
+		if err != nil {
 			return false, err
 		}
 	}
@@ -1407,13 +1429,40 @@ func loadConfigDoc(path string) (*yaml.Node, *yaml.Node, error) {
 	return &doc, doc.Content[0], nil
 }
 
+// writeConfigDoc writes the document back with the indentation the file
+// already uses, so a small edit does not reindent a committed file.
 func writeConfigDoc(path string, doc *yaml.Node) error {
-	out, err := yaml.Marshal(doc)
-	if err != nil {
+	indent := detectYAMLIndent(doc.Content[0])
+
+	var out bytes.Buffer
+	encoder := yaml.NewEncoder(&out)
+	encoder.SetIndent(indent)
+	if err := encoder.Encode(doc); err != nil {
+		return err
+	}
+	if err := encoder.Close(); err != nil {
 		return err
 	}
 
-	return os.WriteFile(path, out, 0o644)
+	return os.WriteFile(path, out.Bytes(), 0o644)
+}
+
+// Read positions from the parsed keys. Text in a block scalar may have
+// arbitrary indentation and newly inserted nodes have no source position.
+func detectYAMLIndent(root *yaml.Node) int {
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		key, value := root.Content[i], root.Content[i+1]
+		if key.Column == 0 || value.Kind != yaml.MappingNode || value.Style&yaml.FlowStyle != 0 {
+			continue
+		}
+		for j := 0; j < len(value.Content); j += 2 {
+			child := value.Content[j]
+			if child.Column > key.Column && child.Line > key.Line {
+				return child.Column - key.Column
+			}
+		}
+	}
+	return 4
 }
 
 // configMapValue returns the value node for key in a mapping node, or nil.

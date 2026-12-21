@@ -2,6 +2,7 @@ package runtimetest_test
 
 import (
 	"context"
+	"errors"
 	"os/exec"
 	"testing"
 
@@ -69,4 +70,33 @@ func TestRuntimeStartsNothingOnDoneContext(t *testing.T) {
 
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Empty(t, fake.Started("php"))
+}
+
+type rejectingWriter struct{ err error }
+
+func (w rejectingWriter) Write([]byte) (int, error) { return 0, w.err }
+
+func TestRuntimeReportsRejectedOutput(t *testing.T) {
+	fake := runtimetest.New(func(runtime.Command) runtimetest.Reply {
+		return runtimetest.Reply{Stdout: "out", ExitCode: 3}
+	})
+	rejected := errors.New("stream is closed")
+
+	process, err := fake.Start(t.Context(), runtime.Command{Name: "php"}, runtime.Options{Stdout: rejectingWriter{err: rejected}})
+	require.NoError(t, err)
+
+	result, err := process.Wait()
+	require.ErrorIs(t, err, rejected)
+	assert.Equal(t, 3, result.ExitCode)
+}
+
+func TestRuntimeLeavesStreamsUntouchedWithoutOutput(t *testing.T) {
+	fake := runtimetest.New(func(runtime.Command) runtimetest.Reply { return runtimetest.Reply{} })
+	rejecting := rejectingWriter{err: errors.New("stream is closed")}
+
+	process, err := fake.Start(t.Context(), runtime.Command{Name: "php"}, runtime.Options{Stdout: rejecting, Stderr: rejecting})
+	require.NoError(t, err)
+
+	_, err = process.Wait()
+	require.NoError(t, err)
 }

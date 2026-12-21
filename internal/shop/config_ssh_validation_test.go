@@ -71,13 +71,14 @@ environments:
   production:
     ssh:
       hosts:
-        b: {host: two}
+        b: {host: two, become_user: shop-b}
 `)
 	testhelper.WriteFile(t, "transport.yml", `
 environments:
   production:
     ssh:
       user: deploy
+      become_user: shop
       port: 2222
 `)
 	cfg, err := ReadConfig(t.Context(), "project.yml", false)
@@ -87,7 +88,9 @@ environments:
 	assert.Equal(t, "b", migration)
 	require.Len(t, hosts, 2)
 	assert.Equal(t, "one", hosts[0].Config.Host)
+	assert.Equal(t, "shop", hosts[0].Config.BecomeUser)
 	assert.Equal(t, "two", hosts[1].Config.Host)
+	assert.Equal(t, "shop-b", hosts[1].Config.BecomeUser)
 	for _, host := range hosts {
 		assert.Equal(t, "/srv/shop", host.Config.Directory)
 		assert.Equal(t, "deploy", host.Config.User)

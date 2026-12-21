@@ -71,7 +71,8 @@ points.
 The experimental `project deploy` commands require the `deployment` build tag
 (for now), see `docs/deployment.md`. Without the tag, build, vet and lint skip
 their files; prefix a task with `GOFLAGS=-tags=deployment` to include them, e.g.
-`GOFLAGS=-tags=deployment mise run lint`.
+`GOFLAGS=-tags=deployment mise run lint`. When removing the tag requirement,
+update the availability check in `skills/shopware-cli-deployment/SKILL.md`.
 
 ### Containerized QA
 
@@ -107,6 +108,16 @@ uses the local image from `mise run docker-image`.
 - Both schemas are generated from the config structs and embedded; after
   changing `internal/extension/config.go` or `internal/shop/config.go`,
   regenerate them with `go run ./scripts/schema.go`
+- `project config env` manages `environments`. The guided menu in
+  `cmd/project/project_config_env_wizard.go` uses `huh` forms and prints
+  results one environment at a time. The scriptable `list`, `add`, `edit`,
+  `test` and `remove` commands use the same forms for missing input.
+  `list --refresh` tests all targets before printing the table or JSON.
+  `internal/shop/config_environments.go` edits the file in place through
+  `yaml.Node` to preserve comments, key order and `${VAR}` references.
+  `internal/environment` tests the connection, configuration and capabilities.
+  It stores results only in the machine's CLI cache directory. Editing an
+  environment marks it as untested again.
 
 ## Development Patterns
 

@@ -72,19 +72,32 @@ func (s *SSHExecutor) quotedPHP() string {
 	return strings.Join(quoted, " ")
 }
 
-// RemotePHPCommand runs PHP without a directory change or a TTY.
+// RemotePHPCommand runs the deployment protocol as the configured deployment
+// account, without a directory change or a TTY.
 // Callers own stdin, stdout and stderr independently through Process.Cmd.
 func (s *SSHExecutor) RemotePHPCommand(ctx context.Context, args ...string) *Process {
-	command := []string{"exec", shellQuoteArg(s.php())}
-	for _, arg := range s.phpArgs {
-		command = append(command, shellQuoteArg(arg))
+	var becomeUser string
+	if s.envCfg != nil && s.envCfg.SSH != nil {
+		becomeUser = s.envCfg.SSH.BecomeUser
 	}
+	command := "exec " + s.deploymentPHP(becomeUser, args...)
+	return newProcess(exec.CommandContext(ctx, "ssh", append(s.sshArgs(), "-T", "--", s.target(), command)...))
+}
+
+func (s *SSHExecutor) deploymentPHP(becomeUser string, args ...string) string {
+	var command []string
+	if becomeUser != "" {
+		command = append(command, "sudo", "-n", "-H", "-u", shellQuoteArg(becomeUser), "--")
+	}
+	command = append(command, s.quotedPHP())
 	for _, arg := range args {
 		command = append(command, shellQuoteArg(arg))
 	}
-	return newProcess(exec.CommandContext(ctx, "ssh", append(s.sshArgs(), "-T", s.target(), strings.Join(command, " "))...))
+	return strings.Join(command, " ")
 }
 
+// target is the ssh destination. Callers pass "--" before it, so a host or
+// user from the project config is never read as an ssh option.
 func (s *SSHExecutor) target() string {
 	if s.user == "" {
 		return s.host
@@ -183,7 +196,7 @@ func (s *SSHExecutor) command(ctx context.Context, name string, args ...string) 
 		sshArgs = append(sshArgs, "-T")
 	}
 
-	sshArgs = append(sshArgs, s.target(), s.remoteShell(append([]string{name}, args...)...))
+	sshArgs = append(sshArgs, "--", s.target(), s.remoteShell(append([]string{name}, args...)...))
 
 	cmd := exec.CommandContext(ctx, "ssh", sshArgs...)
 	logCmd(ctx, cmd)
@@ -381,7 +394,7 @@ func (s *SSHExecutor) remoteEnv(ctx context.Context) (map[string]string, error) 
 func (s *SSHExecutor) runRemoteShell(ctx context.Context, remoteCmd string) (string, error) {
 	remoteCmd = "cd " + shellQuoteArg(s.remoteDir()) + " && " + remoteCmd
 
-	sshArgs := append(s.sshArgs(), "-T", s.target(), remoteCmd)
+	sshArgs := append(s.sshArgs(), "-T", "--", s.target(), remoteCmd)
 	cmd := exec.CommandContext(ctx, "ssh", sshArgs...)
 	logCmd(ctx, cmd)
 
@@ -439,13 +452,13 @@ func (s *SSHExecutor) registerSSHDialer(dialTarget string) string {
 // cancels the dial context once the connection is established, which would
 // kill a healthy tunnel. The ssh process dies when the connection is closed.
 func dialViaSSH(_ context.Context, sshArgs []string, target, addr string) (net.Conn, error) {
-	args := make([]string, 0, len(sshArgs)+3)
+	args := make([]string, 0, len(sshArgs)+4)
 	args = append(args, sshArgs...)
 	// OpenSSH parses colons and backslashes even in Unix socket addresses.
 	if strings.HasPrefix(addr, "/") {
 		addr = strings.NewReplacer(`\`, `\\`, ":", `\:`).Replace(addr)
 	}
-	args = append(args, "-W", addr, target)
+	args = append(args, "-W", addr, "--", target)
 
 	//nolint:noctx // the process must outlive the dial: database/sql cancels the dial context once the connection is established, which would kill a healthy tunnel; the ssh process dies with the connection's Close instead
 	cmd := exec.Command("ssh", args...)

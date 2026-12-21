@@ -28,6 +28,9 @@ type ReportData struct {
 	Checks         []ReadinessCheck
 	Extensions     []ExtensionResult
 	PlannedChanges []string
+	// ComposerChanges lists the exact composer.json constraint modifications
+	// applied (or previewed) for the upgrade.
+	ComposerChanges []string
 	// PHPRequirement is the PHP constraint of the target shopware/core
 	// release; PHPInstalled the locally detected version.
 	PHPRequirement string
@@ -94,16 +97,31 @@ func renderReport(data ReportData) string {
 	}
 	b.WriteString("\n")
 
-	if len(data.PlannedChanges) > 0 {
+	if len(data.PlannedChanges) > 0 || len(data.ComposerChanges) > 0 {
 		b.WriteString("## Planned Composer changes\n\n")
+		composerPrinted := false
 		for _, change := range data.PlannedChanges {
 			fmt.Fprintf(&b, "- `%s`\n", change)
+			if change == "update composer.json" && len(data.ComposerChanges) > 0 {
+				composerPrinted = true
+				for _, cc := range data.ComposerChanges {
+					fmt.Fprintf(&b, "  - `%s`\n", cc)
+				}
+			}
+		}
+		if !composerPrinted {
+			for _, cc := range data.ComposerChanges {
+				fmt.Fprintf(&b, "- `%s`\n", cc)
+			}
 		}
 		b.WriteString("\n")
 	}
 
+	writeExtensionGroup(&b, "Downgrade (blocked)", data.Extensions, func(s ExtStatus) bool {
+		return s == ExtDowngrade
+	})
 	writeExtensionGroup(&b, "Blocked", data.Extensions, func(s ExtStatus) bool {
-		return s.BlocksUpgrade()
+		return s.BlocksUpgrade() && s != ExtDowngrade
 	})
 	writeExtensionGroup(&b, "Needs review", data.Extensions, func(s ExtStatus) bool {
 		return s.NeedsAttention() && !s.BlocksUpgrade()
@@ -157,7 +175,7 @@ func writeExtensionGroup(b *strings.Builder, title string, extensions []Extensio
 	}
 
 	fmt.Fprintf(b, "## Extensions: %s (%d)\n\n", title, len(rows))
-	b.WriteString("| Extension | Package | Installed | Compatible release | Result | Note |\n|---|---|---|---|---|---|\n")
+	b.WriteString("| Extension | Package | Installed | Target release | Result | Note |\n|---|---|---|---|---|---|\n")
 	for _, e := range rows {
 		available := e.Available
 		if available == "" {

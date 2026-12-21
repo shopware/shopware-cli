@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"database/sql"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"maps"
@@ -591,103 +590,26 @@ func (d *Dumper) dumpTableData(ctx context.Context, w io.Writer, table string) e
 		}
 	}(rows)
 
-	numRows := d.InsertIntoLimit
-	if numRows <= 0 {
-		if d.Quick {
-			numRows = 1
-		} else {
-			numRows = defaultInsertLimit
-		}
-	}
-
-	values := make([]*sql.RawBytes, len(columns))
+	inserts := d.newInsertWriter(w, table, columns)
+	values := make([]sql.RawBytes, len(columns))
 	scanArgs := make([]any, len(values))
 	for i := range values {
 		scanArgs[i] = &values[i]
 	}
 
-	query := d.generateInsertStatement(columns, table)
-	maxBytes := d.InsertIntoMaxBytes
-	if maxBytes <= 0 {
-		maxBytes = DefaultInsertIntoMaxBytes
-	}
-	// Include the newline after VALUES and the trailing semicolon and newline.
-	queryBytes := len(query) + 3
-	batchBytes := queryBytes
-	var data []string
-	flush := func() error {
-		if len(data) == 0 {
-			return nil
-		}
-		if _, err := fmt.Fprintf(w, "%s\n%s;\n", query, strings.Join(data, ",\n")); err != nil {
+	for rows.Next() {
+		if err := rows.Scan(scanArgs...); err != nil {
 			return err
 		}
-		data = nil
-		batchBytes = queryBytes
-		return nil
-	}
-	for rows.Next() {
-		if dErr := rows.Scan(scanArgs...); dErr != nil {
-			return dErr
-		}
-		var vals []string
-		for i, col := range values {
-			vals = append(vals, d.getProperEscapedValue(col, table, columns[i]))
-		}
-
-		row := fmt.Sprintf("( %s )", strings.Join(vals, ", "))
-		if len(data) > 0 && batchBytes+2+len(row) > maxBytes {
-			if err := flush(); err != nil {
-				return err
-			}
-		}
-		if len(data) > 0 {
-			batchBytes += 2 // Comma and newline between rows.
-		}
-		data = append(data, row)
-		batchBytes += len(row)
-		if len(data) >= numRows {
-			if err := flush(); err != nil {
-				return err
-			}
+		// RawBytes are borrowed from the driver until the next call to Next.
+		if err := inserts.writeRow(values); err != nil {
+			return err
 		}
 	}
-
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	return flush()
-}
-
-func (d *Dumper) getProperEscapedValue(col *sql.RawBytes, table, columnName string) string {
-	val := "NULL"
-
-	if col != nil {
-		// Always use hex encoding for binary columns
-		if d.isColumnBinary(table, columnName) {
-			encodedVal := hex.EncodeToString(*col)
-
-			if encodedVal != "" {
-				val = "0x" + encodedVal
-			} else {
-				val = "NULL"
-			}
-		} else {
-			val = string(*col)
-
-			if strings.Contains(val, "faker.") {
-				val = replaceStringWithFakerWhenRequested(val)
-			}
-
-			val = fmt.Sprintf("'%s'", escape(val))
-		}
-	}
-
-	return val
-}
-
-func (d *Dumper) generateInsertStatement(cols []string, table string) string {
-	return fmt.Sprintf("INSERT INTO `%s` (%s) VALUES", table, strings.Join(cols, ", "))
+	return inserts.flush()
 }
 
 func (d *Dumper) getTableHeader(ctx context.Context, table string) (str string, count uint64, err error) {
