@@ -85,7 +85,9 @@ image with the same arguments, without `--runtime` (see
 `orchestration.WorkspaceContainerOptions` describes its container. The image
 sets `SHOPWARE_CLI_TOOLING_CONTEXT`, so a CLI in the image never starts another
 container. `SHOPWARE_CLI_TOOLING_IMAGE` replaces the image. A development build
-uses the local image from `mise run docker-image`.
+uses the local image of the project's PHP version, built with
+`PHP_VERSION=8.4 mise run docker-image`. Without `PHP_VERSION` the task builds
+the image for PHP 8.3.
 
 ### Configuration Files
 
