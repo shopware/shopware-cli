@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/local"
 )
 
 // TestPHPCSFixerExpectedExit checks both normal completion and the
@@ -77,7 +79,7 @@ func TestPHPCSFixerGetConfigPath(t *testing.T) {
 
 func TestPHPCSFixerFormatComposerManifest(t *testing.T) {
 	t.Run("missing manifest skips formatting", func(t *testing.T) {
-		result := runFormatTool(t, PHPCSFixer{}, ToolConfig{RootDir: t.TempDir(), SourceDirectories: []string{"src"}}, false)
+		result := runFormatTool(t, local.New(), PHPCSFixer{}, ToolConfig{RootDir: t.TempDir(), SourceDirectories: []string{"src"}}, false)
 
 		assert.Empty(t, result.Errors)
 		assert.Empty(t, result.Findings)
@@ -88,7 +90,7 @@ func TestPHPCSFixerFormatComposerManifest(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "not-a-directory")
 		require.NoError(t, os.WriteFile(root, nil, 0o644))
 
-		result := runFormatTool(t, PHPCSFixer{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}}, false)
+		result := runFormatTool(t, local.New(), PHPCSFixer{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}}, false)
 
 		var pathErr *os.PathError
 		require.ErrorAs(t, result.Errors[0], &pathErr)
