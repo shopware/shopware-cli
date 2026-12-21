@@ -5,9 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	cp "github.com/otiai10/copy"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/system"
 )
 
 const fixtureProject = "testdata/config-packages/project"
@@ -145,7 +146,7 @@ func copyFixture(t *testing.T) string {
 	t.Helper()
 
 	dst := t.TempDir()
-	require.NoError(t, cp.Copy(fixtureProject, dst))
+	require.NoError(t, system.CopyFiles(t.Context(), fixtureProject, dst))
 
 	return dst
 }

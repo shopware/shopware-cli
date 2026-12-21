@@ -99,7 +99,7 @@ func TestGenerateChecksumJSONSkipsSymlinkedDirectories(t *testing.T) {
 	var checksums ChecksumJSON
 	require.NoError(t, json.Unmarshal(content, &checksums))
 	assert.Contains(t, checksums.Hashes, "src/Resources/app.js")
-	assert.Contains(t, checksums.Hashes, "src/linked-file.txt")
+	assert.NotContains(t, checksums.Hashes, "src/linked-file.txt")
 	assert.NotContains(t, checksums.Hashes, "src/linked-dir")
 }
 
