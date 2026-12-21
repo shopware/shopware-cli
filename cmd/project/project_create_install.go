@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"charm.land/huh/v2"
@@ -207,7 +208,17 @@ func inProjectFolder(projectFolder, command string) string {
 	if projectFolder == "." {
 		return command
 	}
-	return fmt.Sprintf("cd %s && %s", projectFolder, command)
+	return fmt.Sprintf("cd %s && %s", shellQuote(projectFolder), command)
+}
+
+var shellSafeArgument = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./\\-]+$`)
+
+// shellQuote leaves common folder names unquoted so the printed command stays readable.
+func shellQuote(value string) string {
+	if shellSafeArgument.MatchString(value) {
+		return value
+	}
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 // isComposerSecurityBlocked reports whether composer output indicates that

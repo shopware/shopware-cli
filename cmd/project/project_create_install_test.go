@@ -110,6 +110,28 @@ func TestPrintCreateSummaryDeploymentHelperNextSteps(t *testing.T) {
 	}
 }
 
+func TestInProjectFolder(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		folder string
+		want   string
+	}{
+		"current folder needs no cd":    {folder: ".", want: "run"},
+		"plain folder stays unquoted":   {folder: "my-shop", want: "cd my-shop && run"},
+		"absolute path stays unquoted":  {folder: "/srv/shops/my-shop", want: "cd /srv/shops/my-shop && run"},
+		"folder with a space is quoted": {folder: "my shop", want: "cd 'my shop' && run"},
+		"single quote is escaped":       {folder: "it's", want: `cd 'it'\''s' && run`},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tc.want, inProjectFolder(tc.folder, "run"))
+		})
+	}
+}
+
 func TestPrintCreateSummaryOmitsMakeSetup(t *testing.T) {
 	t.Run("docker interactive success screen", func(t *testing.T) {
 		output, err := captureStdout(func() error {

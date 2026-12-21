@@ -208,16 +208,10 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 		return selectDocker == tui.Yes
 	}
 
-	// The patch-version group stays hidden for "latest" and trunk and leaves
-	// opts.selectedVersion empty, which is only defaulted after the form ran.
+	// opts.selectedVersion can still hold a patch from a previous minor selection
+	// until the form ends.
 	effectiveVersion := func() string {
-		if opts.selectedVersion != "" {
-			return opts.selectedVersion
-		}
-		if selectedMinor == shop.VersionTrunk {
-			return shop.VersionTrunk
-		}
-		return shop.VersionLatest
+		return effectiveFormVersion(needsVersion, selectedMinor, opts.selectedVersion)
 	}
 
 	// Discovery spawns a subprocess per candidate, so it runs at most once; only
@@ -677,4 +671,13 @@ func resolveFormVersion(selectedMinor, selectedVersion string) string {
 		return shop.VersionLatest
 	}
 	return selectedVersion
+}
+
+// effectiveFormVersion is the version the form's hide and option functions
+// check while it runs. A version passed as argument or flag wins.
+func effectiveFormVersion(formOwnsVersion bool, selectedMinor, selectedVersion string) string {
+	if !formOwnsVersion {
+		return selectedVersion
+	}
+	return resolveFormVersion(selectedMinor, selectedVersion)
 }
