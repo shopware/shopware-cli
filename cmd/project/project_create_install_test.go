@@ -105,7 +105,7 @@ func TestPrintCreateSummaryDeploymentHelperNextSteps(t *testing.T) {
 			require.NoError(t, err)
 
 			plain := ansi.Strip(output)
-			assert.Equal(t, installed, strings.Contains(plain, "cd "+projectFolder+" && vendor/bin/shopware-deployment-helper run"))
+			assert.Equal(t, installed, strings.Contains(plain, inProjectFolder(projectFolder, "vendor/bin/shopware-deployment-helper run")))
 		})
 	}
 }
@@ -117,11 +117,12 @@ func TestInProjectFolder(t *testing.T) {
 		folder string
 		want   string
 	}{
-		"current folder needs no cd":    {folder: ".", want: "run"},
-		"plain folder stays unquoted":   {folder: "my-shop", want: "cd my-shop && run"},
-		"absolute path stays unquoted":  {folder: "/srv/shops/my-shop", want: "cd /srv/shops/my-shop && run"},
-		"folder with a space is quoted": {folder: "my shop", want: "cd 'my shop' && run"},
-		"single quote is escaped":       {folder: "it's", want: `cd 'it'\''s' && run`},
+		"current folder needs no cd":      {folder: ".", want: "run"},
+		"plain folder stays unquoted":     {folder: "my-shop", want: "cd my-shop && run"},
+		"absolute path stays unquoted":    {folder: "/srv/shops/my-shop", want: "cd /srv/shops/my-shop && run"},
+		"folder with a space is quoted":   {folder: "my shop", want: "cd 'my shop' && run"},
+		"single quote is escaped":         {folder: "it's", want: `cd 'it'\''s' && run`},
+		"leading hyphen is not an option": {folder: "-shop", want: "cd ./-shop && run"},
 	}
 
 	for name, tc := range cases {

@@ -435,7 +435,7 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 							}
 						}
 						return phpInstallationOptions(compatible)
-					}, []*string{&selectDocker, &opts.selectedVersion}).
+					}, []*string{&selectDocker, &selectedMinor, &opts.selectedVersion}).
 					Value(&selectedPHP),
 			).WithHideFunc(func() bool { return !phpGroupShown() }))
 		}

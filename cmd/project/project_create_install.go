@@ -208,6 +208,10 @@ func inProjectFolder(projectFolder, command string) string {
 	if projectFolder == "." {
 		return command
 	}
+	// cd reads a leading hyphen as an option, quoted or not.
+	if strings.HasPrefix(projectFolder, "-") {
+		projectFolder = "./" + projectFolder
+	}
 	return fmt.Sprintf("cd %s && %s", shellQuote(projectFolder), command)
 }
 
