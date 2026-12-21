@@ -99,7 +99,7 @@ ran, err := orchestration.RunInContainer(ctx, orchestration.WrappedCommand{
     Args:    os.Args[1:],
     Source:  source,
     Runtime: runtimeFlag,
-    Project: projectSettings, // nil outside a project
+    Project: projectSettings, // zero outside a project
 })
 if ran {
     return err
