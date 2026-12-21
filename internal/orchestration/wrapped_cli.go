@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/shopware/shopware-cli/internal/orchestration/executor"
@@ -106,9 +107,14 @@ func startError(ctx context.Context, err error) error {
 	case ctx.Err() != nil:
 		return context.Cause(ctx)
 	case errors.Is(err, exec.ErrNotFound):
-		return fmt.Errorf("cannot run in a container, install Docker or use \"%s %s\": %w", runtimeFlag, RuntimeLocal, err)
-	case usesDevelopmentImage():
-		return fmt.Errorf("cannot run in a container: %w (a development build uses the image that \"mise run docker-image\" builds)", err)
+		engine := "a container engine"
+
+		var missing *exec.Error
+		if errors.As(err, &missing) {
+			engine = strconv.Quote(missing.Name)
+		}
+
+		return fmt.Errorf("cannot run in a container, install %s or use \"%s %s\": %w", engine, runtimeFlag, RuntimeLocal, err)
 	default:
 		return fmt.Errorf("cannot run in a container: %w", err)
 	}

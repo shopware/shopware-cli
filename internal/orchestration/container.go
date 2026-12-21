@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/shopware/shopware-cli/internal/cliversion"
@@ -41,6 +42,9 @@ func CLIImageProgramEntrypoint() []string {
 	return []string{"/entrypoint", "/usr/local/bin/entrypoint.sh"}
 }
 
+// phpVersionPattern matches a PHP version that can be part of an image tag.
+var phpVersionPattern = regexp.MustCompile(`^\d+\.\d+$`)
+
 // DefaultContainerOptions describes a container of the CLI image for
 // phpVersion. An empty version selects the default. Its entrypoint is
 // CLIImageProgramEntrypoint, so commands such as php, composer, node and the
@@ -50,6 +54,10 @@ func CLIImageProgramEntrypoint() []string {
 // caches between runs. A caller adds its own mounts, such as a project. The
 // home is created in the CLI's cache directory.
 func DefaultContainerOptions(ctx context.Context, phpVersion string) (runtime.ContainerOptions, error) {
+	if phpVersion != "" && !phpVersionPattern.MatchString(phpVersion) {
+		return runtime.ContainerOptions{}, fmt.Errorf("cannot select the CLI image: %q is not a PHP version like %s", phpVersion, defaultPHPVersion)
+	}
+
 	home, err := containerHomeDir()
 	if err != nil {
 		return runtime.ContainerOptions{}, err

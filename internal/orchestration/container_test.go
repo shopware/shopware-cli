@@ -126,7 +126,6 @@ func TestDefaultsTrackAsTheUserOfTheHost(t *testing.T) {
 	assert.NotContains(t, env, "DO_NOT_TRACK")
 	assert.NotEmpty(t, env[tracking.UserIDEnv])
 	assert.Equal(t, tracking.UserID(), env[tracking.UserIDEnv])
-	assert.Equal(t, "docker", env[tracking.RuntimeEnv])
 }
 
 func TestDefaultsDoNotTrackWhenTheHostDoesNot(t *testing.T) {
@@ -310,4 +309,17 @@ func TestDefaultsPassVariablesAConfigFileRefersTo(t *testing.T) {
 	assert.Equal(t, "secret", env["ACME_DATABASE_PASSWORD"])
 	assert.NotContains(t, env, "ACME_UNRELATED")
 	assert.NotContains(t, env, "PATH", "the container keeps its own search path")
+}
+
+func TestContainerOptionsRejectWhatIsNoPHPVersion(t *testing.T) {
+	isolateHost(t)
+
+	for _, phpVersion := range []string{"abc", "8", "8.4.1", "8.4@sha256:0", "8.4 --privileged", "../8.4"} {
+		_, err := orchestration.DefaultContainerOptions(t.Context(), phpVersion)
+
+		require.Error(t, err, phpVersion)
+	}
+
+	_, err := orchestration.DefaultContainerOptions(t.Context(), "8.4")
+	require.NoError(t, err)
 }

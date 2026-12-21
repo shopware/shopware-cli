@@ -109,7 +109,7 @@ func trackingEnv() map[string]string {
 		return map[string]string{"DO_NOT_TRACK": "1"}
 	}
 
-	return map[string]string{tracking.UserIDEnv: user, tracking.RuntimeEnv: RuntimeDocker}
+	return map[string]string{tracking.UserIDEnv: user}
 }
 
 // hostTimezone returns the host's timezone, or "" when it is unknown. The

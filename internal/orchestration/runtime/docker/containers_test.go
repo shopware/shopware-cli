@@ -98,6 +98,15 @@ func TestExitCodeIsTheOneTheEngineRecorded(t *testing.T) {
 	assert.Empty(t, result.Signal)
 }
 
+func TestExitCodeOfAContainerTheEngineHasNotCleanedUpYet(t *testing.T) {
+	host := &fakeHost{replies: map[string]reply{"inspect": {stdout: "stopped|7|\n"}}}
+
+	result, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "false"}, runtime.Options{})
+
+	require.NoError(t, err)
+	assert.Equal(t, 7, result.ExitCode)
+}
+
 func TestCommandThatNeverRanIsARuntimeFailure(t *testing.T) {
 	host := &fakeHost{replies: map[string]reply{
 		"start":   {exitCode: 1},
