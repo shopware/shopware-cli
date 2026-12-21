@@ -123,6 +123,7 @@ func TestInProjectFolder(t *testing.T) {
 		"folder with a space is quoted":   {folder: "my shop", want: "cd 'my shop' && run"},
 		"single quote is escaped":         {folder: "it's", want: `cd 'it'\''s' && run`},
 		"leading hyphen is not an option": {folder: "-shop", want: "cd ./-shop && run"},
+		"backslash is quoted":             {folder: `my\shop`, want: `cd 'my\shop' && run`},
 	}
 
 	for name, tc := range cases {

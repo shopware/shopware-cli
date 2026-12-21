@@ -215,7 +215,7 @@ func inProjectFolder(projectFolder, command string) string {
 	return fmt.Sprintf("cd %s && %s", shellQuote(projectFolder), command)
 }
 
-var shellSafeArgument = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./\\-]+$`)
+var shellSafeArgument = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./-]+$`)
 
 // shellQuote leaves common folder names unquoted so the printed command stays readable.
 func shellQuote(value string) string {
