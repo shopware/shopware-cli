@@ -11,7 +11,7 @@ COPY $TARGETPLATFORM/shopware-cli /usr/local/bin/
 # A CLI in this image runs its tools directly and never starts a container.
 ENV SHOPWARE_CLI_TOOLING_CONTEXT=1
 
-# Keep the first two entries in line with imageEntrypoint in
+# Keep the first two entries in line with CLIImageProgramEntrypoint in
 # internal/orchestration/container.go.
 ENTRYPOINT ["/entrypoint", "/usr/local/bin/entrypoint.sh", "/usr/local/bin/shopware-cli"]
 CMD ["--help"]

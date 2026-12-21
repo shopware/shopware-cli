@@ -51,8 +51,8 @@ func TestCommandRunsInOwnContainer(t *testing.T) {
 		"--user", "1000:1000",
 		"--mount", "type=bind,source=/home/dev/shop,target=/workspace",
 		"--mount", "type=bind,source=/home/dev/cache,target=/cache,readonly",
-		"--entrypoint", "php", "tools:1",
-		"bin/console", "argument with spaces", "--entrypoint",
+		"tools:1",
+		"php", "bin/console", "argument with spaces", "--entrypoint",
 	}, withoutName(t, created[0].args))
 	assert.Equal(t, "APP_ENV=dev\nTOKEN=secret value\n", created[0].input)
 
@@ -154,10 +154,10 @@ func TestDerivedRuntimeOverridesOnlyWhatItNames(t *testing.T) {
 	settings := func(args []string) []string { return args[slices.Index(args, "--user"):] }
 	project := "type=bind,source=/project,target=/project"
 
-	assert.Equal(t, []string{"--user", "node", "--mount", project, "--entrypoint", "true", "node:1"}, settings(created[0].args))
-	assert.Equal(t, []string{"--user", "1000:1000", "--mount", project, "--entrypoint", "true", "node:2"},
+	assert.Equal(t, []string{"--user", "node", "--mount", project, "node:1", "true"}, settings(created[0].args))
+	assert.Equal(t, []string{"--user", "1000:1000", "--mount", project, "node:2", "true"},
 		settings(created[1].args), "what is not named comes from the base")
-	assert.Equal(t, []string{"--user", "1000:1000", "--mount", project, "--entrypoint", "true", "php:1"},
+	assert.Equal(t, []string{"--user", "1000:1000", "--mount", project, "php:1", "true"},
 		settings(created[2].args), "the base stays unchanged")
 }
 

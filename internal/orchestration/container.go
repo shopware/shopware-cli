@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/shopware/shopware-cli/internal/cliversion"
@@ -35,18 +34,25 @@ const (
 	containerUserConfig = "/etc/shopware-cli/config.yaml"
 )
 
-// imageEntrypoint lists the scripts that prepare PHP before a command starts.
-// The Dockerfile uses the same two.
-var imageEntrypoint = []string{"/entrypoint", "/usr/local/bin/entrypoint.sh"}
+// CLIImageProgramEntrypoint returns the entrypoint that starts any program of
+// the CLI image by its name. It consists of the scripts that prepare PHP. The
+// image's own entrypoint uses the same two and then always starts the CLI,
+// see the Dockerfile. DefaultContainerOptions sets it.
+func CLIImageProgramEntrypoint() []string {
+	return []string{"/entrypoint", "/usr/local/bin/entrypoint.sh"}
+}
 
 // phpVersionPattern matches a PHP version that can be part of an image tag.
 var phpVersionPattern = regexp.MustCompile(`^\d+\.\d+$`)
 
 // DefaultContainerOptions describes a container of the CLI image for
-// phpVersion. An empty version selects the default. The container gets the
-// CLI's settings, the user config, Composer's credentials and a home that
-// keeps caches between runs. A caller adds its own mounts, such as a project.
-// The home is created in the CLI's cache directory.
+// phpVersion. An empty version selects the default. Its entrypoint is
+// CLIImageProgramEntrypoint, so commands such as php, composer, node and the
+// CLI start by their name. A caller that clears the entrypoint gets the
+// image's own one, which always starts the CLI. The container gets the CLI's
+// settings, the user config, Composer's credentials and a home that keeps
+// caches between runs. A caller adds its own mounts, such as a project. The
+// home is created in the CLI's cache directory.
 func DefaultContainerOptions(ctx context.Context, phpVersion string) (runtime.ContainerOptions, error) {
 	if phpVersion != "" && !phpVersionPattern.MatchString(phpVersion) {
 		return runtime.ContainerOptions{}, fmt.Errorf("cannot select the CLI image: %q is not a PHP version like %s", phpVersion, defaultPHPVersion)
@@ -79,7 +85,7 @@ func DefaultContainerOptions(ctx context.Context, phpVersion string) (runtime.Co
 
 	return runtime.ContainerOptions{
 		Image:      cliImage(cliversion.Version, phpVersion),
-		Entrypoint: slices.Clone(imageEntrypoint),
+		Entrypoint: CLIImageProgramEntrypoint(),
 		Mounts:     mounts,
 		Env:        env,
 	}, nil
