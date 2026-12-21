@@ -5,7 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/actionlint.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.6.0'
+        - 'jdx/mise-action@v5.6.2'
         - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/agent-skills.yml':
         - 'actions/checkout@v7.0.1'
@@ -15,7 +15,7 @@ workflows:
         - 'docker/setup-buildx-action@v4.4.1'
     '.github/workflows/conventions.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.6.0'
+        - 'jdx/mise-action@v5.6.2'
         - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/deprecation-reminder.yml':
         - 'step-security/harden-runner@v2.24.0'
@@ -32,7 +32,7 @@ workflows:
         - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/lint-rule-tests.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.6.0'
+        - 'jdx/mise-action@v5.6.2'
         - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'
@@ -41,13 +41,13 @@ workflows:
         - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/markdown.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.6.0'
+        - 'jdx/mise-action@v5.6.2'
         - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/nightly-smoke.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
         - 'actions/setup-node@v7.2.0'
-        - 'shivammathur/setup-php@2.40.0'
+        - 'shivammathur/setup-php@2.41.0'
         - 'shopware/github-actions@main'
         - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/release.yml':
@@ -66,12 +66,12 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/configure-pages@v6.0.0'
         - 'actions/deploy-pages@v5.0.1'
-        - 'actions/upload-pages-artifact@v5.0.0'
+        - 'actions/upload-pages-artifact@v5.0.1'
         - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/smoke-test.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
-        - 'shivammathur/setup-php@2.40.0'
+        - 'shivammathur/setup-php@2.41.0'
         - 'shopware/build-project-action@v1.0.1'
         - 'step-security/harden-runner@v2.24.0'
 dependencies:
@@ -110,18 +110,18 @@ dependencies:
         commit: 'sha1-8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         owner_id: 44036562
         repo_id: 189476904
-    'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f':
-        ref: 'v7.0.0'
-        commit: 'sha1-bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'
+    'actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a':
+        ref: 'v7.0.1'
+        commit: 'sha1-043fb46d1a93c77aae656e7c1c64a875d1fc6a0a'
         owner_id: 44036562
         repo_id: 192625955
-    'actions/upload-pages-artifact@v5.0.0':
-        ref: 'v5.0.0'
-        commit: 'sha1-fc324d3547104276b827a68afc52ff2a11cc49c9'
+    'actions/upload-pages-artifact@v5.0.1':
+        ref: 'v5.0.1'
+        commit: 'sha1-184611a949513b20f61dfa428290541c8711cfdf'
         owner_id: 44036562
         repo_id: 496012378
         uses:
-            - 'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'
+            - 'actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a'
     'anchore/sbom-action@v0.24.4':
         ref: 'v0.24.4'
         commit: 'sha1-dfcb83b97731532d72be422cbc51ee64adb6fd56'
@@ -169,9 +169,9 @@ dependencies:
         commit: 'sha1-a4f02ab5355a589de60d917a659ce617ed19b3de'
         owner_id: 24697112
         repo_id: 209873006
-    'jdx/mise-action@v5.6.0':
-        ref: 'v5.6.0'
-        commit: 'sha1-138657d3802327733c2c415677eb495ff96a46ca'
+    'jdx/mise-action@v5.6.2':
+        ref: 'v5.6.2'
+        commit: 'sha1-409a78585f16b1cb5a75497118d8054c35839b01'
         owner_id: 216188
         repo_id: 738284564
     'octo-sts/action@v1.1.1':
@@ -179,9 +179,9 @@ dependencies:
         commit: 'sha1-f603d3be9d8dd9871a265776e625a27b00effe05'
         owner_id: 160145231
         repo_id: 749429568
-    'shivammathur/setup-php@2.40.0':
-        ref: '2.40.0'
-        commit: 'sha1-eb7c497e18156a6bbabfef1d3a82760b9eda3962'
+    'shivammathur/setup-php@2.41.0':
+        ref: '2.41.0'
+        commit: 'sha1-c91f2a269170e088f7ac26baf75b2ed61772ce8a'
         owner_id: 1571086
         repo_id: 206578964
     'shopware/build-project-action@v1.0.1':

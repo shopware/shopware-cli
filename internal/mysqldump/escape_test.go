@@ -9,7 +9,7 @@ import (
 func TestEscape(t *testing.T) {
 	input := string([]byte{0, '\n', '\r', '\\', '\'', '"', '\032', 'a'})
 	expected := `\0\n\r\\\'\"\Za`
-	result := escape(input)
+	result := string(appendEscaped(nil, []byte(input)))
 	assert.Equal(t, expected, result)
 }
 
@@ -33,7 +33,7 @@ func TestEscapeUnescape_RoundTrip(t *testing.T) {
 	}
 
 	for _, original := range testCases {
-		escaped := escape(original)
+		escaped := string(appendEscaped(nil, []byte(original)))
 		unescaped := unescape(escaped)
 		assert.Equal(t, original, unescaped, "round-trip failed for: %q", original)
 	}
