@@ -7,6 +7,7 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/environment"
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -31,7 +32,20 @@ The remote shop and its files are not touched.`,
 		force, _ := cmd.Flags().GetBool("force")
 
 		if !force {
-			return errors.New("cannot remove environments: pass environment names and --force")
+			if !system.IsInteractionEnabled(cmd.Context()) {
+				return errors.New("cannot remove environments without interaction: pass environment names and --force")
+			}
+			wizard := newEnvWizard(cmd, project.Path)
+			if len(names) == 0 {
+				return wizard.direct(wizard.remove(""))
+			}
+			// Each environment is confirmed on its own.
+			for _, name := range names {
+				if err := wizard.remove(name); err != nil {
+					return wizard.direct(err)
+				}
+			}
+			return nil
 		}
 
 		if len(names) == 0 {

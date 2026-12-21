@@ -90,6 +90,16 @@ update the availability check in `skills/shopware-cli-deployment/SKILL.md`.
 - Both schemas are generated from the config structs and embedded; after
   changing `internal/extension/config.go` or `internal/shop/config.go`,
   regenerate them with `go run ./scripts/schema.go`
+- `project config env` manages `environments`. The guided menu in
+  `cmd/project/project_config_env_wizard.go` uses `huh` forms and prints
+  results one environment at a time. The scriptable `list`, `add`, `edit`,
+  `test` and `remove` commands use the same forms for missing input.
+  `list --refresh` tests all targets before printing the table or JSON.
+  `internal/shop/config_environments.go` edits the file in place through
+  `yaml.Node` to preserve comments, key order and `${VAR}` references.
+  `internal/environment` tests the connection, configuration and capabilities.
+  It stores results only in the machine's CLI cache directory. Editing an
+  environment marks it as untested again.
 
 ## Development Patterns
 
