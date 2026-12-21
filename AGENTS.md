@@ -82,9 +82,10 @@ itself again in its own image with the same arguments, without `--runtime` (see
 `docs/adr/2026-11-11-containerized-qa.md`). For a project environment of type
 `docker`, `orchestration.SelectRuntime` takes the engine from
 `SHOPWARE_CLI_CONTAINER_RUNTIME`, then from `container.runtime` in the project
-config, then the first installed engine, Docker before Podman. `--verbose` shows
-the decision and every command a runtime starts. A command that can run in a
-container calls `orchestration.RunInContainer` with an
+config, then the first installed engine, Docker before Podman. In CI
+(`system.IsCIEnvironment`) only `--runtime` and the variable select a container.
+`--verbose` shows the decision and every command a runtime starts. A command
+that can run in a container calls `orchestration.RunInContainer` with an
 `orchestration.WrappedCommand` first and runs itself when that reports false.
 `RunInContainer` selects the runtime and starts the wrapped CLI. A project
 command passes `shop.ReadContainerSettings` as the command's `Project`.

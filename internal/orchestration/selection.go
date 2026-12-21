@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -53,6 +54,10 @@ var ContainerRuntimes = []string{RuntimeDocker, RuntimePodman}
 // ContainerRuntimeEnv, then the one pinned in the project config, then the
 // first installed one of ContainerRuntimes. Without any installed engine it
 // is Docker, whose start fails with a hint.
+//
+// In a CI environment a configured Docker environment runs on the host,
+// because pipelines ran the commands there before containers existed. The
+// explicit runtime and ContainerRuntimeEnv select a container there as well.
 func SelectRuntime(ctx context.Context, explicit, configured, pinned string) (string, error) {
 	selected, reason, err := selectRuntime(explicit, configured, pinned)
 	if err != nil {
@@ -79,6 +84,10 @@ func selectRuntime(explicit, configured, pinned string) (selected, reason string
 
 	if fromEnv := os.Getenv(ContainerRuntimeEnv); fromEnv != "" {
 		return pinnedRuntime(fromEnv, ContainerRuntimeEnv)
+	}
+
+	if system.IsCIEnvironment(os.Getenv) {
+		return RuntimeLocal, "CI environment, select a container with --" + RuntimeFlag + " or " + ContainerRuntimeEnv, nil
 	}
 
 	if pinned != "" {

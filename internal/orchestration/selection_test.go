@@ -12,6 +12,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/shopware/shopware-cli/internal/orchestration"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -32,14 +33,28 @@ func installClients(t *testing.T, clients ...string) {
 	t.Setenv("PATH", dir)
 }
 
+// outsideCI makes a test run as on a developer machine, also in a pipeline.
+func outsideCI(t *testing.T) {
+	t.Helper()
+
+	for _, name := range system.CIEnvVars {
+		t.Setenv(name, "")
+	}
+}
+
 func TestSelectRuntime(t *testing.T) {
 	both := []string{"docker", "podman"}
 
 	for name, tc := range map[string]struct {
 		explicit, configured, pinned, env string
+		ci                                bool
 		clients                           []string
 		expected                          string
 	}{
+		"CI runs a docker project locally":        {configured: "docker", ci: true, clients: both, expected: orchestration.RuntimeLocal},
+		"CI ignores the pin of the config":        {configured: "docker", pinned: "podman", ci: true, clients: both, expected: orchestration.RuntimeLocal},
+		"CI follows the variable":                 {configured: "docker", env: "podman", ci: true, clients: both, expected: orchestration.RuntimePodman},
+		"CI follows the flag":                     {explicit: "docker", configured: "docker", ci: true, clients: both, expected: orchestration.RuntimeDocker},
 		"docker project with only docker":         {configured: "docker", clients: []string{"docker"}, expected: orchestration.RuntimeDocker},
 		"docker project with only podman":         {configured: "docker", clients: []string{"podman"}, expected: orchestration.RuntimePodman},
 		"docker project without any client":       {configured: "docker", expected: orchestration.RuntimeDocker},
@@ -60,7 +75,12 @@ func TestSelectRuntime(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			installClients(t, tc.clients...)
+			outsideCI(t)
 			t.Setenv(orchestration.ContainerRuntimeEnv, tc.env)
+
+			if tc.ci {
+				t.Setenv("CI", "true")
+			}
 
 			selected, err := orchestration.SelectRuntime(t.Context(), tc.explicit, tc.configured, tc.pinned)
 
@@ -73,9 +93,11 @@ func TestSelectRuntime(t *testing.T) {
 func TestSelectRuntimeLogsTheDecisionForVerbose(t *testing.T) {
 	for name, tc := range map[string]struct {
 		explicit, configured, pinned, env string
+		ci                                bool
 		clients                           []string
 		expected                          string
 	}{
+		"CI":              {configured: "docker", ci: true, expected: "Selected the local runtime (CI environment, select a container with --runtime or SHOPWARE_CLI_CONTAINER_RUNTIME)"},
 		"flag":            {explicit: "podman", expected: "Selected the podman runtime (--runtime)"},
 		"environment":     {configured: "local", expected: "Selected the local runtime (the environment is not of type docker)"},
 		"variable":        {configured: "docker", env: "podman", expected: "Selected the podman runtime (SHOPWARE_CLI_CONTAINER_RUNTIME)"},
@@ -85,7 +107,12 @@ func TestSelectRuntimeLogsTheDecisionForVerbose(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			installClients(t, tc.clients...)
+			outsideCI(t)
 			t.Setenv(orchestration.ContainerRuntimeEnv, tc.env)
+
+			if tc.ci {
+				t.Setenv("CI", "true")
+			}
 
 			core, logs := observer.New(zap.DebugLevel)
 			ctx := logging.WithLogger(t.Context(), zap.New(core).Sugar())
@@ -102,6 +129,7 @@ func TestSelectRuntimeLogsTheDecisionForVerbose(t *testing.T) {
 
 func TestSelectRuntimeRejectsAnUnknownPin(t *testing.T) {
 	installClients(t, "docker")
+	outsideCI(t)
 
 	t.Run("project config", func(t *testing.T) {
 		t.Setenv(orchestration.ContainerRuntimeEnv, "")

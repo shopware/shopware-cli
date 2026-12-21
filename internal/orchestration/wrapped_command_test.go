@@ -45,6 +45,7 @@ func TestCLIInItsImageStartsNoContainer(t *testing.T) {
 }
 
 func TestInvalidPinIsReportedAsAWrappedRun(t *testing.T) {
+	outsideCI(t)
 	t.Setenv(orchestration.InCLIImageEnv, "")
 	t.Setenv(orchestration.ContainerRuntimeEnv, "")
 
