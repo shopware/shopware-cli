@@ -118,12 +118,15 @@ func TestInProjectFolder(t *testing.T) {
 		want   string
 	}{
 		"current folder needs no cd":      {folder: ".", want: "run"},
-		"plain folder stays unquoted":     {folder: "my-shop", want: "cd my-shop && run"},
+		"plain folder stays unquoted":     {folder: "my-shop", want: "cd ./my-shop && run"},
 		"absolute path stays unquoted":    {folder: "/srv/shops/my-shop", want: "cd /srv/shops/my-shop && run"},
-		"folder with a space is quoted":   {folder: "my shop", want: "cd 'my shop' && run"},
-		"single quote is escaped":         {folder: "it's", want: `cd 'it'\''s' && run`},
+		"folder with a space is quoted":   {folder: "my shop", want: "cd './my shop' && run"},
+		"single quote is escaped":         {folder: "it's", want: `cd './it'\''s' && run`},
 		"leading hyphen is not an option": {folder: "-shop", want: "cd ./-shop && run"},
-		"backslash is quoted":             {folder: `my\shop`, want: `cd 'my\shop' && run`},
+		"backslash is quoted":             {folder: `my\shop`, want: `cd './my\shop' && run`},
+		"hidden folder skips CDPATH":      {folder: ".shop", want: "cd ./.shop && run"},
+		"explicit relative path is kept":  {folder: "./my-shop", want: "cd ./my-shop && run"},
+		"parent path is kept":             {folder: "../my-shop", want: "cd ../my-shop && run"},
 	}
 
 	for name, tc := range cases {
