@@ -42,6 +42,45 @@ func TestWorkingDirectoryOutsideTheSourceIsReadOnly(t *testing.T) {
 	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: directory, Target: directory, ReadOnly: true})
 }
 
+func TestWorkingDirectoryKeepsTheDirectoriesOfTheImage(t *testing.T) {
+	for _, directory := range []string{"/", "/tmp", "/etc", "/usr", "/opt"} {
+		t.Run(directory, func(t *testing.T) {
+			source, err := filepath.EvalSymlinks(t.TempDir())
+			require.NoError(t, err)
+
+			if _, err := os.Stat(directory); err != nil {
+				t.Skipf("the host has no %s", directory)
+			}
+
+			isolateHost(t)
+
+			options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, directory)
+
+			require.NoError(t, err)
+			assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: source, Target: source})
+
+			for _, mount := range options.Mounts {
+				assert.NotEqual(t, directory, mount.Target)
+			}
+		})
+	}
+}
+
+func TestSourceBelowTheTemporaryDirectoryIsMounted(t *testing.T) {
+	t.Setenv("TMPDIR", "/tmp")
+	source := t.TempDir()
+
+	resolved, err := filepath.EvalSymlinks(source)
+	require.NoError(t, err)
+
+	isolateHost(t)
+
+	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, "/tmp")
+
+	require.NoError(t, err)
+	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: resolved, Target: source})
+}
+
 func TestSymlinkedSourceIsMountedAtBothPaths(t *testing.T) {
 	source, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)

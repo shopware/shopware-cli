@@ -32,10 +32,15 @@ func WorkspaceContainerOptions(ctx context.Context, phpVersion, source, director
 	return options, nil
 }
 
+// imagePaths are directories the CLI image brings itself. Mounting the host
+// directory over them breaks the container or the tools in it.
+var imagePaths = []string{"/", "/tmp", "/etc", "/usr", "/opt"}
+
 // workspaceMounts returns the mounts of the source and the working directory.
 // Both keep their host path, so path arguments and paths in the output stay
 // valid. A symlinked path is also mounted at its real path. A working
-// directory outside the source is read-only.
+// directory outside the source is read-only. In one of imagePaths a command
+// sees the directory of the image instead of the one of the host.
 func workspaceMounts(source, directory string) ([]runtime.ContainerMount, error) {
 	var mounts []runtime.ContainerMount
 
@@ -46,6 +51,12 @@ func workspaceMounts(source, directory string) ([]runtime.ContainerMount, error)
 		}
 
 		for _, target := range []string{resolved, path} {
+			// Only a working directory outside the source is read-only. The
+			// source itself is always mounted.
+			if readOnly && slices.Contains(imagePaths, target) {
+				continue
+			}
+
 			if !slices.ContainsFunc(mounts, func(mount runtime.ContainerMount) bool { return mount.Target == target }) {
 				mounts = append(mounts, runtime.ContainerMount{Source: resolved, Target: target, ReadOnly: readOnly})
 			}

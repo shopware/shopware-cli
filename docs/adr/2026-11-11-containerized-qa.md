@@ -115,7 +115,8 @@ container, and on `RunWrappedCLI`, which starts the CLI in it.
 `Source` is a project or standalone extension directory. It and the working
 directory of the host CLI are mounted at their host paths, so
 path arguments and paths in the output stay valid. A working directory outside
-the source is read-only. On Linux the container runs as the calling user.
+the source is read-only, and one that the image brings itself, such as `/tmp`,
+is not mounted. On Linux the container runs as the calling user.
 
 The container also gets a home directory in the CLI's cache directory, which
 keeps Composer and npm caches between runs, and the user configuration and
