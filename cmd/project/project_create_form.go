@@ -158,12 +158,14 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 	needsAdvanced := needsDeployment || needsCI || needsPHPVersion ||
 		!cmd.PersistentFlags().Changed("git") ||
 		!cmd.PersistentFlags().Changed("with-amqp") ||
-		!opts.elasticsearchExplicit
+		!opts.elasticsearchExplicit ||
+		!opts.agenticCommerceExplicit
 
 	selectDocker := tui.Yes
 	selectGit := tui.Yes
 	selectElasticsearch := tui.No
 	selectAMQP := tui.Yes
+	selectAgenticCommerce := tui.Yes
 
 	// When Docker is unavailable, default to local PHP so the Docker choice is
 	// opt-in (and rejected with guidance) instead of the pre-selected path
@@ -206,16 +208,10 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 		return selectDocker == tui.Yes
 	}
 
-	// The patch-version group stays hidden for "latest" and trunk and leaves
-	// opts.selectedVersion empty, which is only defaulted after the form ran.
+	// opts.selectedVersion can still hold a patch from a previous minor selection
+	// until the form ends.
 	effectiveVersion := func() string {
-		if opts.selectedVersion != "" {
-			return opts.selectedVersion
-		}
-		if selectedMinor == shop.VersionTrunk {
-			return shop.VersionTrunk
-		}
-		return shop.VersionLatest
+		return effectiveFormVersion(needsVersion, selectedMinor, opts.selectedVersion)
 	}
 
 	// Discovery spawns a subprocess per candidate, so it runs at most once; only
@@ -439,7 +435,7 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 							}
 						}
 						return phpInstallationOptions(compatible)
-					}, []*string{&selectDocker, &opts.selectedVersion}).
+					}, []*string{&selectDocker, &selectedMinor, &opts.selectedVersion}).
 					Value(&selectedPHP),
 			).WithHideFunc(func() bool { return !phpGroupShown() }))
 		}
@@ -491,6 +487,17 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 					Description("Enable AMQP queue support for background jobs and messaging").
 					Value(&selectAMQP),
 			).WithHideFunc(func() bool { return selectAdvanced != tui.Yes }))
+		}
+
+		if !opts.agenticCommerceExplicit {
+			formGroups = append(formGroups, huh.NewGroup(
+				tui.NewYesNo().
+					Title("AI discoverability").
+					Description("Install the Agentic Commerce plugin and publish llms.txt and AGENTS.md for AI agents").
+					Value(&selectAgenticCommerce),
+			).WithHideFunc(func() bool {
+				return selectAdvanced != tui.Yes || !agenticCommerceSupportedFor(effectiveVersion(), filteredVersions)
+			}))
 		}
 
 		if len(formGroups) > 0 {
@@ -545,6 +552,9 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 		}
 		if !cmd.PersistentFlags().Changed("with-amqp") {
 			opts.withAMQP = selectAMQP == tui.Yes
+		}
+		if !opts.agenticCommerceExplicit {
+			opts.withAgenticCommerce = selectAgenticCommerce == tui.Yes
 		}
 		if needsPHPVersion {
 			// Reset on every round so switching to Docker (or restarting the
@@ -605,6 +615,7 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 		fmt.Printf("  %s %s\n", labelStyle.Render("Git Repository:"), onOff(opts.initGit))
 		fmt.Printf("  %s %s\n", labelStyle.Render("OpenSearch:"), onOff(opts.withElasticsearch))
 		fmt.Printf("  %s %s\n", labelStyle.Render("AMQP:"), onOff(opts.withAMQP))
+		fmt.Printf("  %s %s\n", labelStyle.Render("AI discoverability:"), onOff(opts.withAgenticCommerce && agenticCommerceSupportedFor(opts.selectedVersion, filteredVersions)))
 		fmt.Println()
 
 		selectConfirm := "proceed"
@@ -633,6 +644,17 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 	}
 }
 
+// agenticCommerceSupportedFor reports whether the version selected in the form
+// passes the version gate of ShopwareProjectScaffold.AgenticCommerceEnabled.
+func agenticCommerceSupportedFor(selectedVersion string, filteredVersions []*version.Version) bool {
+	chosenVersion, err := shop.ResolveInstallVersion(selectedVersion, filteredVersions)
+	if err != nil {
+		return false
+	}
+
+	return shop.SupportsAgenticCommerce(chosenVersion)
+}
+
 // resolveFormVersion maps the form's version selection to the version to
 // install. The patch select stays hidden for "latest" and trunk, so their
 // minor selection is authoritative and any stale patch value from a previous
@@ -649,4 +671,13 @@ func resolveFormVersion(selectedMinor, selectedVersion string) string {
 		return shop.VersionLatest
 	}
 	return selectedVersion
+}
+
+// effectiveFormVersion is the version the form's hide and option functions
+// check while it runs. A version passed as argument or flag wins.
+func effectiveFormVersion(formOwnsVersion bool, selectedMinor, selectedVersion string) string {
+	if !formOwnsVersion {
+		return selectedVersion
+	}
+	return resolveFormVersion(selectedMinor, selectedVersion)
 }
