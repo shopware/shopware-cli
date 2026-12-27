@@ -569,16 +569,16 @@
         },
         {
             "name": "frosh/shopware-rector",
-            "version": "0.7.2",
+            "version": "0.7.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/FriendsOfShopware/shopware-rector.git",
-                "reference": "53e1b0991b06eb1493fc2d82967a70ecce445a0b"
+                "reference": "f6abb5628facc32a61af4f9d83053215a1a1dda9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/FriendsOfShopware/shopware-rector/zipball/53e1b0991b06eb1493fc2d82967a70ecce445a0b",
-                "reference": "53e1b0991b06eb1493fc2d82967a70ecce445a0b",
+                "url": "https://api.github.com/repos/FriendsOfShopware/shopware-rector/zipball/f6abb5628facc32a61af4f9d83053215a1a1dda9",
+                "reference": "f6abb5628facc32a61af4f9d83053215a1a1dda9",
                 "shasum": ""
             },
             "require": {
@@ -590,7 +590,7 @@
                 "rector/rector": "<2.8"
             },
             "require-dev": {
-                "boundwize/structarmed": "^0.17.2",
+                "boundwize/structarmed": "^0.22.25",
                 "friendsofphp/php-cs-fixer": "^3.95",
                 "phpstan/phpstan": "^2.0",
                 "phpunit/phpunit": "^11.5",
@@ -616,9 +616,9 @@
             "description": "Shopware specific Rector",
             "support": {
                 "issues": "https://github.com/FriendsOfShopware/shopware-rector/issues",
-                "source": "https://github.com/FriendsOfShopware/shopware-rector/tree/0.7.2"
+                "source": "https://github.com/FriendsOfShopware/shopware-rector/tree/0.7.3"
             },
-            "time": "2026-11-17T23:41:23+00:00"
+            "time": "2026-12-21T12:08:54+00:00"
         },
         {
             "name": "phpstan/extension-installer",
@@ -670,11 +670,11 @@
         },
         {
             "name": "phpstan/phpstan",
-            "version": "2.4.0",
+            "version": "2.4.1",
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/ea68c21b4f16a6969196a8c663dcf58e7bae5504",
-                "reference": "ea68c21b4f16a6969196a8c663dcf58e7bae5504",
+                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/bbf7021779e4d878e07921175373886dc8464944",
+                "reference": "bbf7021779e4d878e07921175373886dc8464944",
                 "shasum": ""
             },
             "require": {
@@ -730,7 +730,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T09:27:29+00:00"
+            "time": "2026-12-21T22:18:31+00:00"
         },
         {
             "name": "phpstan/phpstan-deprecation-rules",
@@ -1538,16 +1538,16 @@
         },
         {
             "name": "rector/rector",
-            "version": "2.9.6",
+            "version": "2.9.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/rectorphp/rector.git",
-                "reference": "5e5402839363b6deee8d0ced59f6d6f84ac524f5"
+                "reference": "f6376070f17ac83465b97651d9645b9860dbac0c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/rectorphp/rector/zipball/5e5402839363b6deee8d0ced59f6d6f84ac524f5",
-                "reference": "5e5402839363b6deee8d0ced59f6d6f84ac524f5",
+                "url": "https://api.github.com/repos/rectorphp/rector/zipball/f6376070f17ac83465b97651d9645b9860dbac0c",
+                "reference": "f6376070f17ac83465b97651d9645b9860dbac0c",
                 "shasum": ""
             },
             "require": {
@@ -1585,7 +1585,7 @@
             ],
             "support": {
                 "issues": "https://github.com/rectorphp/rector/issues",
-                "source": "https://github.com/rectorphp/rector/tree/2.9.6"
+                "source": "https://github.com/rectorphp/rector/tree/2.9.7"
             },
             "funding": [
                 {
@@ -1593,7 +1593,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-15T12:04:34+00:00"
+            "time": "2026-12-18T15:21:15+00:00"
         },
         {
             "name": "sebastian/diff",
@@ -1664,21 +1664,21 @@
         },
         {
             "name": "shopwarelabs/phpstan-shopware",
-            "version": "0.2.5",
+            "version": "0.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/shopware/phpstan-shopware.git",
-                "reference": "06b83939fcda8590c18685b8d90f328c58625b62"
+                "reference": "86467c6e2ee0955f1418ca11a731d8be45c467a2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/shopware/phpstan-shopware/zipball/06b83939fcda8590c18685b8d90f328c58625b62",
-                "reference": "06b83939fcda8590c18685b8d90f328c58625b62",
+                "url": "https://api.github.com/repos/shopware/phpstan-shopware/zipball/86467c6e2ee0955f1418ca11a731d8be45c467a2",
+                "reference": "86467c6e2ee0955f1418ca11a731d8be45c467a2",
                 "shasum": ""
             },
             "require": {
                 "php": "^8.2",
-                "phpstan/phpstan": "^2.1.7",
+                "phpstan/phpstan": "^2.4.0",
                 "symfony/polyfill-php84": "*"
             },
             "require-dev": {
@@ -1707,9 +1707,9 @@
             "description": "PhpStan Rules for Shopware",
             "support": {
                 "issues": "https://github.com/shopware/phpstan-shopware/issues",
-                "source": "https://github.com/shopware/phpstan-shopware/tree/0.2.5"
+                "source": "https://github.com/shopware/phpstan-shopware/tree/0.3.0"
             },
-            "time": "2026-10-15T08:20:50+00:00"
+            "time": "2026-12-22T14:50:01+00:00"
         },
         {
             "name": "spaze/phpstan-disallowed-calls",
@@ -2712,16 +2712,16 @@
         },
         {
             "name": "webmozart/assert",
-            "version": "2.5.1",
+            "version": "2.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/webmozarts/assert.git",
-                "reference": "e578132c01bd0c64108386ab20d8217cd175ddec"
+                "reference": "b0d359fa709f74e89a1bd1e83c502aed6209f4eb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/webmozarts/assert/zipball/e578132c01bd0c64108386ab20d8217cd175ddec",
-                "reference": "e578132c01bd0c64108386ab20d8217cd175ddec",
+                "url": "https://api.github.com/repos/webmozarts/assert/zipball/b0d359fa709f74e89a1bd1e83c502aed6209f4eb",
+                "reference": "b0d359fa709f74e89a1bd1e83c502aed6209f4eb",
                 "shasum": ""
             },
             "require": {
@@ -2772,9 +2772,9 @@
             ],
             "support": {
                 "issues": "https://github.com/webmozarts/assert/issues",
-                "source": "https://github.com/webmozarts/assert/tree/2.5.1"
+                "source": "https://github.com/webmozarts/assert/tree/2.6.0"
             },
-            "time": "2026-11-15T13:41:13+00:00"
+            "time": "2026-12-09T11:00:09+00:00"
         }
     ],
     "packages-dev": [],
