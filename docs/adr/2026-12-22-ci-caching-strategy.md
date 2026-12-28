@@ -160,13 +160,14 @@ because it already has a Composer cache:
   run: |
     echo "cli=$(shopware-cli --version | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
     echo "php=$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')" >> "$GITHUB_OUTPUT"
+    echo "SHOPWARE_CLI_CACHE_DIR=${SHOPWARE_CLI_CACHE_DIR:-$HOME/.cache/shopware-cli}" >> "$GITHUB_ENV"
     echo "COMPOSER_CACHE_DIR=$(composer config --global cache-dir)" >> "$GITHUB_ENV"
 
 - name: Cache validation tools
   if: inputs.cache == 'true'
   uses: actions/cache@v6
   with:
-    path: ~/.cache/shopware-cli/tools
+    path: ${{ env.SHOPWARE_CLI_CACHE_DIR }}/tools
     key: shopware-cli-tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.cli }}
 
 - name: Cache validation data
@@ -186,9 +187,9 @@ different values can run in parallel and must not block each other's cache. It
 ends with the commit, because GitHub never overwrites a cache. `restore-keys`
 finds the latest cache of an earlier commit.
 
-Paths that are not fixed, such as the one of Composer, are passed through
-`$GITHUB_ENV`. With `inputs` or `steps`, the cache may not be saved if users
-call our action from their own composite action.
+Users can move the cache directories of the CLI and Composer, so the first step
+reads them. They are passed through `$GITHUB_ENV`. With `inputs` or `steps`, the
+cache may not be saved if users call our action from their own composite action.
 
 ### Caching on GitLab
 
