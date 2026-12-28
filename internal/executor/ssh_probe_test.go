@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
@@ -49,7 +50,7 @@ func fakeSSH(t *testing.T, script string) string {
 	}
 	bin := t.TempDir()
 	args := filepath.Join(bin, "args")
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > "+shellQuoteArg(args)+"\n"+script+"\n"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > "+system.ShellQuoteArg(args)+"\n"+script+"\n"), 0o755))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return args
 }

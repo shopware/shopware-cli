@@ -22,6 +22,7 @@ import (
 
 	adminSdk "github.com/shopware/shopware-cli/internal/admin-api"
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/system"
 )
 
 // SSHExecutor runs commands against a Shopware project on a remote host over
@@ -66,7 +67,7 @@ func (s *SSHExecutor) quotedPHP() string {
 	parts := s.phpCommand()
 	quoted := make([]string, 0, len(parts))
 	for _, part := range parts {
-		quoted = append(quoted, shellQuoteArg(part))
+		quoted = append(quoted, system.ShellQuoteArg(part))
 	}
 
 	return strings.Join(quoted, " ")
@@ -87,11 +88,11 @@ func (s *SSHExecutor) RemotePHPCommand(ctx context.Context, args ...string) *Pro
 func (s *SSHExecutor) deploymentPHP(becomeUser string, args ...string) string {
 	var command []string
 	if becomeUser != "" {
-		command = append(command, "sudo", "-n", "-H", "-u", shellQuoteArg(becomeUser), "--")
+		command = append(command, "sudo", "-n", "-H", "-u", system.ShellQuoteArg(becomeUser), "--")
 	}
 	command = append(command, s.quotedPHP())
 	for _, arg := range args {
-		command = append(command, shellQuoteArg(arg))
+		command = append(command, system.ShellQuoteArg(arg))
 	}
 	return strings.Join(command, " ")
 }
@@ -158,7 +159,7 @@ func (s *SSHExecutor) remoteShell(command ...string) string {
 	var b strings.Builder
 
 	b.WriteString("cd ")
-	b.WriteString(shellQuoteArg(s.remoteDir()))
+	b.WriteString(system.ShellQuoteArg(s.remoteDir()))
 	b.WriteString(" && ")
 
 	keys := make([]string, 0, len(s.env))
@@ -170,7 +171,7 @@ func (s *SSHExecutor) remoteShell(command ...string) string {
 	for _, k := range keys {
 		b.WriteString(k)
 		b.WriteString("=")
-		b.WriteString(shellQuoteArg(s.env[k]))
+		b.WriteString(system.ShellQuoteArg(s.env[k]))
 		b.WriteString(" ")
 	}
 
@@ -178,7 +179,7 @@ func (s *SSHExecutor) remoteShell(command ...string) string {
 		if i > 0 {
 			b.WriteString(" ")
 		}
-		b.WriteString(shellQuoteArg(c))
+		b.WriteString(system.ShellQuoteArg(c))
 	}
 
 	return b.String()
@@ -345,7 +346,7 @@ func (s *SSHExecutor) DatabaseConnection(ctx context.Context, endpoints ...Datab
 
 	// Certificate paths refer to the remote host, so read them over SSH.
 	readFile := func(path string) ([]byte, error) {
-		out, err := s.runRemoteShell(ctx, "cat "+shellQuoteArg(path))
+		out, err := s.runRemoteShell(ctx, "cat "+system.ShellQuoteArg(path))
 		return []byte(out), err
 	}
 
@@ -392,7 +393,7 @@ func (s *SSHExecutor) remoteEnv(ctx context.Context) (map[string]string, error) 
 // runRemoteShell executes a shell snippet inside the remote project
 // directory and returns its stdout.
 func (s *SSHExecutor) runRemoteShell(ctx context.Context, remoteCmd string) (string, error) {
-	remoteCmd = "cd " + shellQuoteArg(s.remoteDir()) + " && " + remoteCmd
+	remoteCmd = "cd " + system.ShellQuoteArg(s.remoteDir()) + " && " + remoteCmd
 
 	sshArgs := append(s.sshArgs(), "-T", "--", s.target(), remoteCmd)
 	cmd := exec.CommandContext(ctx, "ssh", sshArgs...)
@@ -531,18 +532,3 @@ type sshAddr string
 
 func (a sshAddr) Network() string { return "tcp" }
 func (a sshAddr) String() string  { return string(a) }
-
-// shellQuoteArg quotes s for POSIX sh only when it contains characters
-// outside a conservative safe set, keeping common arguments readable.
-func shellQuoteArg(s string) string {
-	if s == "" {
-		return "''"
-	}
-
-	const safeChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@%+=:,./-"
-	if strings.IndexFunc(s, func(r rune) bool { return !strings.ContainsRune(safeChars, r) }) == -1 {
-		return s
-	}
-
-	return shellSingleQuote(s)
-}
