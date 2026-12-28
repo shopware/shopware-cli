@@ -42,6 +42,13 @@ func toolDetail(tool ToolReport) string {
 }
 
 func writeToolSummary(w io.Writer, tools []ToolReport, title string, markdown bool) error {
+	return writeToolSummaryWithDetails(w, tools, title, markdown, true)
+}
+
+// writeToolSummaryWithDetails renders the human-readable summary. GitHub's
+// reporter passes includeDetails=false because it renders tool execution
+// diagnostics separately in ::group:: log blocks rather than inline.
+func writeToolSummaryWithDetails(w io.Writer, tools []ToolReport, title string, markdown bool, includeDetails bool) error {
 	var output strings.Builder
 	if markdown {
 		fmt.Fprintf(&output, "## %s\n\n```text\n", title)
@@ -70,16 +77,16 @@ func writeToolSummary(w io.Writer, tools []ToolReport, title string, markdown bo
 		if !tool.HasFindings && len(tool.Errors) == 0 {
 			continue
 		}
-		if markdown {
-			fmt.Fprintf(&output, "\n### %s\n\n", tool.Name)
-		} else {
-			fmt.Fprintf(&output, "\n%s:\n", tool.Name)
-		}
-		for _, failure := range tool.Errors {
-			appendToolError(&output, failure, markdown)
-		}
-		if len(tool.Errors) > 0 && tool.HasFindings {
-			output.WriteString("  " + incompleteFindings)
+		if includeDetails {
+			if markdown {
+				fmt.Fprintf(&output, "\n### %s\n\n", tool.Name)
+			} else {
+				fmt.Fprintf(&output, "\n%s:\n", tool.Name)
+			}
+			appendToolErrors(&output, tool.Errors, markdown)
+			if len(tool.Errors) > 0 && tool.HasFindings {
+				output.WriteString("  " + incompleteFindings)
+			}
 		}
 		reported = append(reported, tool.Findings...)
 		findings := sortedFindings(tool.Findings)
@@ -139,8 +146,43 @@ func toolErrorDetail(tool ToolReport, failure ToolError) string {
 	return detail.String()
 }
 
+// toolStreamLimit bounds a captured subprocess stream so a single noisy tool
+// cannot flood the job log. Truncation happens on a line boundary.
+const toolStreamLimit = 64 * 1024
+
+func boundToolStream(content string) string {
+	if len(content) <= toolStreamLimit {
+		return content
+	}
+	cut := content[:toolStreamLimit]
+	if i := strings.LastIndexByte(cut, '\n'); i >= 0 {
+		cut = cut[:i]
+	}
+	return cut + fmt.Sprintf("\n... [truncated %d bytes of subprocess output]", len(content)-len(cut))
+}
+
+// appendToolErrors prints each distinct error message once, followed by each
+// distinct subprocess capture once. Tools like PHPStan attach the entire run's
+// stdout/stderr to every ToolError, so repeating them per error used to blow up
+// the log without adding information.
+func appendToolErrors(output *strings.Builder, failures []ToolError, markdown bool) {
+	seen := make(map[string]bool, len(failures))
+	for _, failure := range failures {
+		fmt.Fprintf(output, "  Error: %s\n", failure)
+		key := strings.Join(failure.Command, "\x00") + "\x00" + failure.Dir + "\x00" + failure.Stdout + "\x00" + failure.Stderr
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		appendToolCapture(output, failure, markdown)
+	}
+}
+
 func appendToolError(output *strings.Builder, failure ToolError, markdown bool) {
-	fmt.Fprintf(output, "  Error: %s\n", failure)
+	appendToolErrors(output, []ToolError{failure}, markdown)
+}
+
+func appendToolCapture(output *strings.Builder, failure ToolError, markdown bool) {
 	if len(failure.Command) > 0 {
 		fmt.Fprintf(output, "  Subprocess: %s\n", strings.Join(failure.Command, " "))
 	}
@@ -148,18 +190,19 @@ func appendToolError(output *strings.Builder, failure ToolError, markdown bool) 
 		fmt.Fprintf(output, "  Directory: %s\n", failure.Dir)
 	}
 	for _, stream := range []struct{ name, content string }{{"stdout", failure.Stdout}, {"stderr", failure.Stderr}} {
-		if stream.content == "" {
+		content := neutralizeWorkflowCommands(boundToolStream(stream.content))
+		if content == "" {
 			continue
 		}
 		if markdown {
 			// A longer fence keeps captured backticks inside the output block.
 			fence := "```"
-			for strings.Contains(stream.content, fence) {
+			for strings.Contains(content, fence) {
 				fence += "`"
 			}
-			fmt.Fprintf(output, "\n%s:\n\n%stext\n%s\n%s\n", stream.name, fence, stream.content, fence)
+			fmt.Fprintf(output, "\n%s:\n\n%stext\n%s\n%s\n", stream.name, fence, content, fence)
 		} else {
-			fmt.Fprintf(output, "\n  %s:\n    %s\n", stream.name, strings.ReplaceAll(strings.TrimRight(stream.content, "\n"), "\n", "\n    "))
+			fmt.Fprintf(output, "\n  %s:\n    %s\n", stream.name, strings.ReplaceAll(strings.TrimRight(content, "\n"), "\n", "\n    "))
 		}
 	}
 }
