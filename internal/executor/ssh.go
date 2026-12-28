@@ -15,10 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
-
-	"github.com/go-sql-driver/mysql"
 
 	adminSdk "github.com/shopware/shopware-cli/internal/admin-api"
 	"github.com/shopware/shopware-cli/internal/shop"
@@ -127,6 +124,8 @@ func (s *SSHExecutor) sshArgs() []string {
 		"-o", "ControlMaster=auto",
 		"-o", "ControlPath=" + s.controlPath(),
 		"-o", "ControlPersist=10m",
+		"-o", "ServerAliveInterval=30",
+		"-o", "ServerAliveCountMax=3",
 		"-o", "LogLevel=ERROR",
 	}
 
@@ -362,7 +361,7 @@ func (s *SSHExecutor) DatabaseConnection(ctx context.Context, endpoints ...Datab
 		dialTarget = socket
 	}
 
-	conn.tunneledNet = s.registerSSHDialer(dialTarget)
+	conn.dialFunc = s.sshDialFunc(dialTarget)
 
 	return conn, nil
 }
@@ -426,23 +425,16 @@ func (s *SSHExecutor) remoteMySQLSocket(ctx context.Context) (string, error) {
 	return socket, nil
 }
 
-var sshDialerCounter atomic.Int64
-
-// registerSSHDialer registers a mysql driver network that dials dialTarget
-// (host:port in the remote network, or a unix socket path on the remote
-// host) through the SSH connection and returns its name for
-// DatabaseConnection.tunneledNet.
-func (s *SSHExecutor) registerSSHDialer(dialTarget string) string {
-	name := fmt.Sprintf("shopware-cli-ssh-%d", sshDialerCounter.Add(1))
-
+// sshDialFunc returns a per-connection dialer that forwards dialTarget
+// (host:port in the remote network, or a unix socket path on the remote host)
+// over `ssh -W` without registering a global mysql driver network.
+func (s *SSHExecutor) sshDialFunc(dialTarget string) func(context.Context, string, string) (net.Conn, error) {
 	sshArgs := append(s.sshArgs(), "-T")
 	target := s.target()
 
-	mysql.RegisterDialContext(name, func(ctx context.Context, _ string) (net.Conn, error) {
+	return func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return dialViaSSH(ctx, sshArgs, target, dialTarget)
-	})
-
-	return name
+	}
 }
 
 // dialViaSSH dials addr through `ssh -W addr target`, returning the ssh

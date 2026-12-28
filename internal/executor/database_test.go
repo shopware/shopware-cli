@@ -31,10 +31,16 @@ func TestDatabaseConnectionUnixSocket(t *testing.T) {
 	assert.Equal(t, "app", cfg.User)
 	assert.Equal(t, "secret", cfg.Passwd)
 	assert.Equal(t, "shop", cfg.DBName)
-	conn.tunneledNet = "ssh-test"
+	called := false
+	conn.dialFunc = func(context.Context, string, string) (net.Conn, error) {
+		called = true
+		return nil, errors.New("stubbed tunnel")
+	}
 	cfg, err = conn.MySQLConfig()
 	require.NoError(t, err)
-	assert.Equal(t, "ssh-test", cfg.Net, "remote sockets must still use the SSH tunnel")
+	require.NotNil(t, cfg.DialFunc, "remote sockets must still use the SSH tunnel dialer")
+	_, _ = cfg.DialFunc(t.Context(), cfg.Net, cfg.Addr)
+	assert.True(t, called)
 }
 
 func TestLocalExecutorDatabaseSocketSelection(t *testing.T) {

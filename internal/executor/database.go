@@ -47,11 +47,9 @@ type DatabaseConnection struct {
 	UnixSocket string
 	// TLS configures transport encryption, see DatabaseTLS.
 	TLS DatabaseTLS
-	// tunneledNet, when set, is a mysql driver network name (registered via
-	// mysql.RegisterDialContext) used instead of plain TCP. The SSH executor
-	// registers one network per connection set that dials Addr through the
-	// SSH host.
-	tunneledNet string
+	// dialFunc, when set, dials the database through a custom transport (such
+	// as an SSH tunnel) instead of the default network dialer.
+	dialFunc func(ctx context.Context, network, addr string) (net.Conn, error)
 }
 
 // Addr returns the Unix socket path or host:port address of the database.
@@ -67,14 +65,12 @@ func (c *DatabaseConnection) Addr() string {
 // connection with mysql.NewConnector and sql.OpenDB instead of a DSN.
 func (c *DatabaseConnection) MySQLConfig() (*mysql.Config, error) {
 	cfg := mysql.NewConfig()
-	switch {
-	case c.tunneledNet != "":
-		cfg.Net = c.tunneledNet
-	case c.UnixSocket != "":
+	if c.UnixSocket != "" {
 		cfg.Net = "unix"
-	default:
+	} else {
 		cfg.Net = "tcp"
 	}
+	cfg.DialFunc = c.dialFunc
 	cfg.Addr = c.Addr()
 	cfg.User = c.Username
 	cfg.Passwd = c.Password
