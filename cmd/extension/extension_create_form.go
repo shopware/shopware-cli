@@ -106,17 +106,8 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 		WithHideFunc(func() bool { return opts.Type != extension.Plugin })
 
 	entities := strings.Join(opts.Entities, entitySeparator+" ")
-	entityGroup := huh.NewGroup(
-		huh.NewInput().
-			Title("Entity Names").
-			Description("Provide one or more names in PascalCase, separated by commas.").
-			Placeholder("ExampleEntity").
-			Value(&entities).
-			Validate(func(value string) error {
-				_, err := parseEntityNames(value)
-				return err
-			}),
-	).Title(createFormTitle).
+	entityGroup := huh.NewGroup(newEntityNamesField(&entities)).
+		Title(createFormTitle).
 		WithHideFunc(func() bool {
 			return opts.Type != extension.Plugin || !needsEntityNames(opts.Generators)
 		})
@@ -140,6 +131,19 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 	}
 
 	return nil
+}
+
+func newEntityNamesField(entities *string) huh.Field {
+	input := huh.NewInput().
+		Title("Entity Names").
+		Description("Provide one or more names in PascalCase, separated by commas.").
+		Placeholder("ExampleEntity").
+		Value(entities)
+
+	return newBackNavigableInput(input, func(value string) error {
+		_, err := parseEntityNames(value)
+		return err
+	})
 }
 
 // needsEntityNames reports whether one of the selected generators takes entity
@@ -290,4 +294,39 @@ func (s *hoverTrackingMultiSelect) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
 		*s.hoveredValue, _ = s.Hovered()
 	}
 	return s, cmd
+}
+
+// backNavigableInput wraps huh.Input so an invalid value does not block going
+// back to the previous group. huh validates on blur in either direction and
+// refuses to leave a group with errors, which traps the user on the page.
+// Going forward stays guarded: huh.Input validates before it moves on.
+type backNavigableInput struct {
+	*huh.Input
+	blurring bool
+}
+
+func newBackNavigableInput(input *huh.Input, validate func(string) error) *backNavigableInput {
+	field := &backNavigableInput{Input: input}
+	input.Validate(func(value string) error {
+		if field.blurring {
+			return nil
+		}
+		return validate(value)
+	})
+
+	return field
+}
+
+func (i *backNavigableInput) Blur() tea.Cmd {
+	i.blurring = true
+	defer func() { i.blurring = false }()
+
+	return i.Input.Blur()
+}
+
+// Update returns the wrapper, otherwise the group would replace it with the
+// embedded input.
+func (i *backNavigableInput) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
+	_, cmd := i.Input.Update(msg)
+	return i, cmd
 }
