@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
@@ -114,7 +115,10 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 			return opts.Type != extension.Plugin || !needsEntityNames(opts.Generators)
 		})
 
-	if err := huh.NewForm(optionsGroup, generatorGroup, entityGroup).WithTheme(tui.ShopwareTheme()).Run(); err != nil {
+	form := huh.NewForm(optionsGroup, generatorGroup, entityGroup).
+		WithTheme(tui.ShopwareTheme()).
+		WithKeyMap(newCreateFormKeyMap())
+	if err := form.Run(); err != nil {
 		return err
 	}
 
@@ -133,6 +137,20 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 	}
 
 	return nil
+}
+
+// newCreateFormKeyMap makes esc go back. While a list is filtered, esc still
+// ends or clears the filter first.
+func newCreateFormKeyMap() *huh.KeyMap {
+	back := key.NewBinding(key.WithKeys(tui.KeyEsc, tui.KeyShiftTab), key.WithHelp(tui.KeyEsc, "back"))
+
+	keyMap := huh.NewDefaultKeyMap()
+	keyMap.Input.Prev = back
+	keyMap.Select.Prev = back
+	keyMap.MultiSelect.Prev = back
+	keyMap.Note.Prev = back
+
+	return keyMap
 }
 
 func newEntityNamesField(entities *string) huh.Field {
