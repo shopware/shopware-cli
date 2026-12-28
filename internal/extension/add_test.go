@@ -70,6 +70,15 @@ func pluginProjectWithCore(t *testing.T, coreVersion string) string {
 	t.Helper()
 
 	projectDir := t.TempDir()
+	writeCoreLock(t, projectDir, coreVersion)
+
+	return projectDir
+}
+
+// writeCoreLock pins the Shopware version of a project through its composer.lock.
+func writeCoreLock(t *testing.T, projectDir, coreVersion string) {
+	t.Helper()
+
 	lock := map[string]any{
 		"packages": []map[string]string{
 			{"name": "shopware/core", "version": coreVersion},
@@ -78,6 +87,4 @@ func pluginProjectWithCore(t *testing.T, coreVersion string) string {
 	bytes, err := json.Marshal(lock)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "composer.lock"), bytes, 0o644))
-
-	return projectDir
 }

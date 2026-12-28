@@ -1,6 +1,7 @@
 package extension
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -23,6 +24,9 @@ const (
 
 	noneLabel                 = "(none)"
 	generatorDescriptionWidth = 75
+	entitySeparator           = ","
+
+	createFormTitle = "\nCREATING A SHOPWARE EXTENSION\n------------------------------\n"
 )
 
 var (
@@ -60,7 +64,7 @@ func runCreateForm(opts *extension.CreateOptions) error {
 func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 	generatorSelect, generatorDescription := newGeneratorFields(&opts.Generators)
 
-	group := huh.NewGroup(
+	optionsGroup := huh.NewGroup(
 		huh.NewInput().
 			Title("Extension Name").
 			Description("Provide a name in PascalCase, e.g. MyExtension.").
@@ -94,11 +98,85 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 				}
 				return extension.ValidateVendor(vendor)
 			}),
-		generatorSelect,
-		generatorDescription,
-	).Title("\nCREATING A SHOPWARE EXTENSION\n------------------------------\n")
+	).Title(createFormTitle)
 
-	return huh.NewForm(group).WithTheme(tui.ShopwareTheme()).Run()
+	// The generators scaffold plugin code, themes cannot use them.
+	generatorGroup := huh.NewGroup(generatorSelect, generatorDescription).
+		Title(createFormTitle).
+		WithHideFunc(func() bool { return opts.Type != extension.Plugin })
+
+	entities := strings.Join(opts.Entities, entitySeparator+" ")
+	entityGroup := huh.NewGroup(
+		huh.NewInput().
+			Title("Entity Names").
+			Description("Provide one or more names in PascalCase, separated by commas.").
+			Placeholder("ExampleEntity").
+			Value(&entities).
+			Validate(func(value string) error {
+				_, err := parseEntityNames(value)
+				return err
+			}),
+	).Title(createFormTitle).
+		WithHideFunc(func() bool {
+			return opts.Type != extension.Plugin || !needsEntityNames(opts.Generators)
+		})
+
+	if err := huh.NewForm(optionsGroup, generatorGroup, entityGroup).WithTheme(tui.ShopwareTheme()).Run(); err != nil {
+		return err
+	}
+
+	if opts.Type != extension.Plugin {
+		opts.Generators = nil
+	}
+
+	opts.Entities = nil
+	if needsEntityNames(opts.Generators) {
+		names, err := parseEntityNames(entities)
+		if err != nil {
+			return err
+		}
+
+		opts.Entities = names
+	}
+
+	return nil
+}
+
+// needsEntityNames reports whether one of the selected generators takes entity
+// names as arguments.
+func needsEntityNames(selected []string) bool {
+	generatorsByTitle := scaffolding.GeneratorsByTitle()
+	for _, title := range selected {
+		if generatorsByTitle[title].Args != "" {
+			return true
+		}
+	}
+
+	return false
+}
+
+// parseEntityNames splits the comma separated input of the entity field.
+func parseEntityNames(input string) ([]string, error) {
+	var names []string
+
+	for name := range strings.SplitSeq(input, entitySeparator) {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+
+		if err := scaffolding.ValidateEntityName(name); err != nil {
+			return nil, err
+		}
+
+		names = append(names, name)
+	}
+
+	if len(names) == 0 {
+		return nil, errors.New("at least one entity name is required")
+	}
+
+	return names, nil
 }
 
 func runSummaryConfirmation(opts *extension.CreateOptions) (summaryAction, error) {
@@ -141,7 +219,7 @@ func extensionSummary(opts *extension.CreateOptions) string {
 		extraOptions = "\n  - " + strings.Join(opts.Generators, "\n  - ")
 	}
 
-	return fmt.Sprintf(
+	summary := fmt.Sprintf(
 		"Name: %s\nType: %s\nStore: %s\nVendor: %s\nExtra options: %s",
 		opts.Name,
 		opts.Type,
@@ -149,6 +227,12 @@ func extensionSummary(opts *extension.CreateOptions) string {
 		vendor,
 		extraOptions,
 	)
+
+	if len(opts.Entities) > 0 {
+		summary += "\nEntities: " + strings.Join(opts.Entities, entitySeparator+" ")
+	}
+
+	return summary
 }
 
 func newGeneratorFields(selected *[]string) (huh.Field, huh.Field) {

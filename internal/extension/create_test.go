@@ -79,6 +79,66 @@ func TestCreateErrors(t *testing.T) {
 		assert.EqualError(t, Create(t.Context(), opts), `unsupported extension type "not-a-type"`)
 	})
 
+	t.Run("generators selected for a theme", func(t *testing.T) {
+		projectDir := newProject(t)
+		opts := validCreateOptions()
+		opts.Type = Theme
+		opts.Generators = []string{"Custom Fieldset"}
+		extensionDir := deriveExtensionDirectoryName(projectDir, opts.Store, deriveTechnicalName(opts.Name, opts.Vendor))
+
+		assert.EqualError(t, Create(t.Context(), opts), `cannot use scaffolding options with extension type "theme", they are only supported for plugins`)
+		assert.NoDirExists(t, extensionDir)
+	})
+
+	t.Run("entity generator without an entity name", func(t *testing.T) {
+		projectDir := newProject(t)
+		opts := validCreateOptions()
+		opts.Generators = []string{"Custom Entities"}
+		extensionDir := deriveExtensionDirectoryName(projectDir, opts.Store, deriveTechnicalName(opts.Name, opts.Vendor))
+
+		assert.EqualError(t, Create(t.Context(), opts), `cannot run "Custom Entities" without an entity name`)
+		assert.NoDirExists(t, extensionDir)
+	})
+
+	t.Run("entity generator with an invalid entity name", func(t *testing.T) {
+		projectDir := newProject(t)
+		opts := validCreateOptions()
+		opts.Generators = []string{"Custom Entities"}
+		opts.Entities = []string{"example entity"}
+		extensionDir := deriveExtensionDirectoryName(projectDir, opts.Store, deriveTechnicalName(opts.Name, opts.Vendor))
+
+		assert.ErrorContains(t, Create(t.Context(), opts), `invalid entity name "example entity"`)
+		assert.NoDirExists(t, extensionDir)
+	})
+
+	t.Run("generators in a project below the version floor", func(t *testing.T) {
+		projectDir := newProject(t)
+		writeCoreLock(t, projectDir, "6.7.12.1")
+		opts := validCreateOptions()
+		opts.Generators = []string{"Custom Fieldset"}
+		extensionDir := deriveExtensionDirectoryName(projectDir, opts.Store, deriveTechnicalName(opts.Name, opts.Vendor))
+
+		err := Create(t.Context(), opts)
+
+		assert.ErrorContains(t, err, "plugin generators require Shopware >="+MinimumAddShopwareVersion)
+		assert.NoDirExists(t, extensionDir)
+	})
+
+	t.Run("generators in a project without a Shopware version", func(t *testing.T) {
+		newProject(t)
+		opts := validCreateOptions()
+		opts.Generators = []string{"Custom Fieldset"}
+
+		assert.ErrorContains(t, Create(t.Context(), opts), "cannot determine the Shopware version")
+	})
+
+	t.Run("unknown generator", func(t *testing.T) {
+		opts := validCreateOptions()
+		opts.Generators = []string{"Does Not Exist"}
+
+		assert.EqualError(t, Create(t.Context(), opts), `unknown generator "Does Not Exist"`)
+	})
+
 	t.Run("cannot find Shopware project", func(t *testing.T) {
 		t.Setenv("PROJECT_ROOT", "")
 		t.Chdir(t.TempDir())
@@ -173,6 +233,30 @@ func TestCreateGeneratesAnExtension(t *testing.T) {
 				assert.NoFileExists(t, filepath.Join(extensionDir, "phpunit.xml"))
 			})
 		}
+	}
+}
+
+func TestCreateRunsSelectedGenerators(t *testing.T) {
+	projectDir := newProject(t)
+	writeCoreLock(t, projectDir, MinimumAddShopwareVersion)
+	opts := validCreateOptions()
+	opts.Generators = []string{"Custom Command", "Custom Entities"}
+	opts.Entities = []string{"ExampleEntity", "SecondEntity"}
+
+	require.NoError(t, Create(t.Context(), opts))
+
+	extensionDir := deriveExtensionDirectoryName(projectDir, opts.Store, deriveTechnicalName(opts.Name, opts.Vendor))
+	assert.FileExists(t, filepath.Join(extensionDir, "src", "Command", "ExampleCommand.php"))
+
+	for _, entity := range opts.Entities {
+		contentDir := filepath.Join(extensionDir, "src", "Core", "Content", entity)
+		assert.FileExists(t, filepath.Join(contentDir, entity+"Entity.php"))
+		assert.FileExists(t, filepath.Join(contentDir, entity+"Definition.php"))
+		assert.FileExists(t, filepath.Join(contentDir, entity+"Collection.php"))
+
+		migrations, err := filepath.Glob(filepath.Join(extensionDir, "src", "Migration", "Migration*Create"+entity+"Table.php"))
+		require.NoError(t, err)
+		assert.Len(t, migrations, 1)
 	}
 }
 

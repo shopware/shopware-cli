@@ -44,6 +44,15 @@ return static function (RoutingConfigurator $routes): void {
 
 var entityNameRegexp = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
 
+// ValidateEntityName checks a name passed to a generator that takes entities.
+func ValidateEntityName(entity string) error {
+	if !entityNameRegexp.MatchString(entity) {
+		return fmt.Errorf("invalid entity name %q: use PascalCase, e.g. ExampleEntity", entity)
+	}
+
+	return nil
+}
+
 // Generators returns every generator that can be run inside an existing plugin.
 func Generators() []Generator {
 	return []Generator{
@@ -292,8 +301,8 @@ func buildEntity(plugin PluginInfo, entities []string) (output, error) {
 	var out output
 
 	for _, entity := range entities {
-		if !entityNameRegexp.MatchString(entity) {
-			return output{}, fmt.Errorf("invalid entity name %q: use PascalCase, e.g. ExampleEntity", entity)
+		if err := ValidateEntityName(entity); err != nil {
+			return output{}, err
 		}
 
 		table := tableName(plugin.ClassName) + "_" + tableName(entity)

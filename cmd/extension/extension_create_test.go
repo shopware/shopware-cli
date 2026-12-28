@@ -21,6 +21,17 @@ func TestExtensionSummary(t *testing.T) {
 
 	opts = &extension.CreateOptions{Name: "Example", Type: extension.Theme}
 	assert.Equal(t, "Name: Example\nType: theme\nStore: No\nVendor: (none)\nExtra options: (none)", extensionSummary(opts))
+
+	opts = &extension.CreateOptions{
+		Name: "Example", Type: extension.Plugin,
+		Generators: []string{"Custom Entities"},
+		Entities:   []string{"ExampleEntity", "SecondEntity"},
+	}
+	assert.Equal(
+		t,
+		"Name: Example\nType: plugin\nStore: No\nVendor: (none)\nExtra options: \n  - Custom Entities\nEntities: ExampleEntity, SecondEntity",
+		extensionSummary(opts),
+	)
 }
 
 func TestRenderGeneratorDescription(t *testing.T) {
@@ -88,6 +99,30 @@ func TestNewGeneratorFields(t *testing.T) {
 	hovered, ok := selector.Hovered()
 	require.True(t, ok)
 	assert.Equal(t, generators[0].Title, hovered)
+}
+
+func TestNeedsEntityNames(t *testing.T) {
+	assert.False(t, needsEntityNames(nil))
+	assert.False(t, needsEntityNames([]string{"Custom Command", "Plugin Config"}))
+	assert.True(t, needsEntityNames([]string{"Custom Command", "Custom Entities"}))
+}
+
+func TestParseEntityNames(t *testing.T) {
+	t.Run("splits and trims the input", func(t *testing.T) {
+		names, err := parseEntityNames(" ExampleEntity , SecondEntity,")
+		require.NoError(t, err)
+		assert.Equal(t, []string{"ExampleEntity", "SecondEntity"}, names)
+	})
+
+	t.Run("empty input is rejected", func(t *testing.T) {
+		_, err := parseEntityNames("  , ")
+		assert.EqualError(t, err, "at least one entity name is required")
+	})
+
+	t.Run("invalid name is rejected", func(t *testing.T) {
+		_, err := parseEntityNames("ExampleEntity, second-entity")
+		assert.ErrorContains(t, err, `invalid entity name "second-entity"`)
+	})
 }
 
 func TestValidateFlagRelations(t *testing.T) {
