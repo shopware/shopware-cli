@@ -24,7 +24,9 @@ const (
 
 	noneLabel                 = "(none)"
 	generatorDescriptionWidth = 75
-	entitySeparator           = ","
+	// generatorHeaderHeight is the title and description line above the options.
+	generatorHeaderHeight = 2
+	entitySeparator       = ","
 
 	createFormTitle = "\nCREATING A SHOPWARE EXTENSION\n------------------------------\n"
 )
@@ -243,9 +245,11 @@ func newGeneratorFields(selected *[]string) (huh.Field, huh.Field) {
 	generators := scaffolding.Generators()
 	titles := make([]string, 0, len(generators))
 	descriptionsByTitle := make(map[string]string, len(generators))
+	descriptionHeight := 0
 	for _, g := range generators {
 		titles = append(titles, g.Title)
 		descriptionsByTitle[g.Title] = g.Description
+		descriptionHeight = max(descriptionHeight, lipgloss.Height(renderGeneratorDescription(g.Title, g.Description)))
 	}
 
 	multiSelect := huh.NewMultiSelect[string]().
@@ -258,9 +262,12 @@ func newGeneratorFields(selected *[]string) (huh.Field, huh.Field) {
 	selector := &hoverTrackingMultiSelect{
 		MultiSelect:  multiSelect,
 		hoveredValue: &hoveredTitle,
+		fullHeight:   len(titles) + generatorHeaderHeight,
 	}
 
-	descriptionNote := huh.NewNote().TitleFunc(func() string {
+	// huh sizes the page before the note's text is loaded, so reserve the space
+	// of the longest description.
+	descriptionNote := huh.NewNote().Height(descriptionHeight).TitleFunc(func() string {
 		return renderGeneratorDescription(hoveredTitle, descriptionsByTitle[hoveredTitle])
 	}, &hoveredTitle)
 
@@ -286,6 +293,16 @@ func renderGeneratorDescription(title, description string) string {
 type hoverTrackingMultiSelect struct {
 	*huh.MultiSelect[string]
 	hoveredValue *string
+	fullHeight   int
+}
+
+// WithWidth restores the full height, as huh calls it on every resize before
+// it measures the page and shrinks fields that do not fit. Without an explicit
+// height, huh hides as many options as the title and description take lines.
+func (s *hoverTrackingMultiSelect) WithWidth(width int) huh.Field {
+	s.Height(s.fullHeight)
+	s.MultiSelect.WithWidth(width)
+	return s
 }
 
 func (s *hoverTrackingMultiSelect) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
