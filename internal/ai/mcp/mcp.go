@@ -97,7 +97,10 @@ func List(dir string) ([]Installed, error) {
 
 	out := make([]Installed, 0, len(names))
 	for _, name := range names {
-		out = append(out, Installed{Name: name, Source: sourceOf(servers[name])})
+		out = append(out, Installed{
+			Name:   name,
+			Source: sourceOf(servers[name]),
+		})
 	}
 
 	return out, nil

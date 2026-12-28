@@ -33,7 +33,10 @@ func TestExtensionValidationSelection(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []string{"phpstan"}, toolNamesForValidation(tools))
 		assert.True(t, slices.ContainsFunc(tools, requiresToolSetup))
-		assert.Contains(t, statuses, verifier.ToolResult{Name: "builtin", SkipReason: "not selected by --only"})
+		assert.Contains(t, statuses, verifier.ToolResult{
+			Name:       "builtin",
+			SkipReason: "not selected by --only",
+		})
 	})
 
 	t.Run("Twig validation needs no external tools", func(t *testing.T) {
@@ -47,14 +50,20 @@ func TestExtensionValidationSelection(t *testing.T) {
 		tools, statuses, err := selectExtensionValidationTools("", "php-cs-fixer", false)
 		require.NoError(t, err)
 		assert.NotContains(t, toolNamesForValidation(tools), "php-cs-fixer")
-		assert.Contains(t, statuses, verifier.ToolResult{Name: "php-cs-fixer", SkipReason: "excluded by --exclude"})
+		assert.Contains(t, statuses, verifier.ToolResult{
+			Name:       "php-cs-fixer",
+			SkipReason: "excluded by --exclude",
+		})
 	})
 
 	t.Run("exclude applies after only", func(t *testing.T) {
 		tools, statuses, err := selectExtensionValidationTools("phpstan,sw-cli", "sw-cli", false)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"phpstan"}, toolNamesForValidation(tools))
-		assert.Contains(t, statuses, verifier.ToolResult{Name: "builtin", SkipReason: "excluded by --exclude"})
+		assert.Contains(t, statuses, verifier.ToolResult{
+			Name:       "builtin",
+			SkipReason: "excluded by --exclude",
+		})
 	})
 
 	t.Run("duplicate only values run once", func(t *testing.T) {

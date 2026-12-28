@@ -24,7 +24,9 @@ func TestPHPWebImage(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t, "ghcr.io/shopware/docker-dev:php8.3-node24-caddy", PHP{}.WebImage(), "defaults to PHP 8.3")
-	assert.Equal(t, "ghcr.io/shopware/docker-dev:php8.2-node24-caddy", PHP{Version: "8.2"}.WebImage())
+	assert.Equal(t, "ghcr.io/shopware/docker-dev:php8.2-node24-caddy", PHP{
+		Version: "8.2",
+	}.WebImage())
 }
 
 func TestNewEnvironment(t *testing.T) {
@@ -43,7 +45,10 @@ func TestNewEnvironment(t *testing.T) {
 
 		env, err := NewEnvironment(dir, Options{})
 		require.NoError(t, err)
-		assert.Equal(t, features{AMQP: true, S3: true}, env.features)
+		assert.Equal(t, features{
+			AMQP: true,
+			S3:   true,
+		}, env.features)
 		assert.False(t, env.dedicatedWorker, "the admin worker is enabled unless configured off")
 		assert.Empty(t, env.ProxyHost())
 		assert.Equal(t, "ghcr.io/shopware/docker-dev:php8.3-node24-caddy", env.WebImage())
@@ -67,14 +72,26 @@ func TestNewEnvironment(t *testing.T) {
 		writeLock(t, dir)
 
 		env, err := NewEnvironment(dir, Options{
-			PHP:      PHP{Version: "8.2"},
-			Services: Settings{ServiceWeb: {Ports: Ports{PortHTTP: 8005}}},
-			Proxy:    &Proxy{Hostname: "my-shop.shopware.local"},
-			User:     "1001:46",
+			PHP: PHP{
+				Version: "8.2",
+			},
+			Services: Settings{
+				ServiceWeb: {
+					Ports: Ports{
+						PortHTTP: 8005,
+					},
+				},
+			},
+			Proxy: &Proxy{
+				Hostname: "my-shop.shopware.local",
+			},
+			User: "1001:46",
 		})
 		require.NoError(t, err)
 		assert.Equal(t, "ghcr.io/shopware/docker-dev:php8.2-node24-caddy", env.WebImage())
-		assert.Equal(t, Ports{PortHTTP: 8005}, env.ports(ServiceWeb))
+		assert.Equal(t, Ports{
+			PortHTTP: 8005,
+		}, env.ports(ServiceWeb))
 		assert.Equal(t, "my-shop.shopware.local", env.ProxyHost())
 		assert.Equal(t, "1001:46", env.user)
 	})
@@ -87,33 +104,59 @@ func TestWatchURLs(t *testing.T) {
 	assert.Equal(t, "http://127.0.0.1:5173", plain.AdminWatchURL())
 	assert.Equal(t, "http://127.0.0.1:9998", plain.StorefrontWatchURL())
 
-	remapped := &Environment{settings: Settings{ServiceWeb: {Ports: Ports{
-		PortAdminWatcher:      15173,
-		PortStorefrontWatcher: PortDisabled,
-	}}}}
+	remapped := &Environment{
+		settings: Settings{
+			ServiceWeb: {
+				Ports: Ports{
+					PortAdminWatcher:      15173,
+					PortStorefrontWatcher: PortDisabled,
+				},
+			},
+		},
+	}
 	assert.Equal(t, "http://127.0.0.1:15173", remapped.AdminWatchURL(), "overrides are honored")
 	assert.Empty(t, remapped.StorefrontWatchURL(), "a disabled port has no URL")
 
-	proxied := &Environment{proxy: &Proxy{Hostname: "my-shop.shopware.local"}}
+	proxied := &Environment{
+		proxy: &Proxy{
+			Hostname: "my-shop.shopware.local",
+		},
+	}
 	assert.Equal(t, "https://admin-watch.my-shop.shopware.local", proxied.AdminWatchURL())
 	assert.Equal(t, "https://storefront-watch.my-shop.shopware.local", proxied.StorefrontWatchURL())
 
-	vite := &Environment{storefrontUsesVite: true}
+	vite := &Environment{
+		storefrontUsesVite: true,
+	}
 	assert.Equal(t, "http://127.0.0.1:5175", vite.StorefrontWatchURL())
 
 	viteOverride := &Environment{
 		storefrontUsesVite: true,
-		settings:           Settings{ServiceWeb: {Ports: Ports{PortStorefrontVite: 15180}}},
+		settings: Settings{
+			ServiceWeb: {
+				Ports: Ports{
+					PortStorefrontVite: 15180,
+				},
+			},
+		},
 	}
 	assert.Equal(t, "http://127.0.0.1:15180", viteOverride.StorefrontWatchURL(), "host port overrides remain configurable")
 	viteDisabled := &Environment{
 		storefrontUsesVite: true,
-		settings:           Settings{ServiceWeb: {Ports: Ports{PortStorefrontVite: PortDisabled}}},
+		settings: Settings{
+			ServiceWeb: {
+				Ports: Ports{
+					PortStorefrontVite: PortDisabled,
+				},
+			},
+		},
 	}
 	assert.Empty(t, viteDisabled.StorefrontWatchURL())
 
 	proxiedVite := &Environment{
-		proxy:              &Proxy{Hostname: "vite-shop.shopware.local"},
+		proxy: &Proxy{
+			Hostname: "vite-shop.shopware.local",
+		},
 		storefrontUsesVite: true,
 	}
 	assert.Equal(t, "https://storefront-watch.vite-shop.shopware.local", proxiedVite.StorefrontWatchURL())

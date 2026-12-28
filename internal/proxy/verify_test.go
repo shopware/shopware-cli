@@ -116,29 +116,57 @@ func TestRunChecksPendingFollowsIdleState(t *testing.T) {
 		wantHint    string
 	}{
 		{
-			name:        "idle container makes a failure pending and shows the start hint",
-			checks:      []verifyCheck{{name: "a", run: fail, hint: "fix", idleHint: "start", idle: idleYes}, {name: "b", run: pass}},
+			name: "idle container makes a failure pending and shows the start hint",
+			checks: []verifyCheck{{
+				name:     "a",
+				run:      fail,
+				hint:     "fix",
+				idleHint: "start",
+				idle:     idleYes,
+			}, {
+				name: "b",
+				run:  pass,
+			}},
 			wantResults: 1,
 			wantPending: true,
 			wantHint:    "start",
 		},
 		{
-			name:        "broken container makes the same failure real and keeps the fix hint",
-			checks:      []verifyCheck{{name: "a", run: fail, hint: "fix", idleHint: "start", idle: idleNo}},
+			name: "broken container makes the same failure real and keeps the fix hint",
+			checks: []verifyCheck{{
+				name:     "a",
+				run:      fail,
+				hint:     "fix",
+				idleHint: "start",
+				idle:     idleNo,
+			}},
 			wantResults: 1,
 			wantPending: false,
 			wantHint:    "fix",
 		},
 		{
-			name:        "the idle rule sees the failure and can keep it real",
-			checks:      []verifyCheck{{name: "a", run: fail, hint: "fix", idleHint: "start", idle: idleUnlessBroken}},
+			name: "the idle rule sees the failure and can keep it real",
+			checks: []verifyCheck{{
+				name:     "a",
+				run:      fail,
+				hint:     "fix",
+				idleHint: "start",
+				idle:     idleUnlessBroken,
+			}},
 			wantResults: 1,
 			wantPending: false,
 			wantHint:    "fix",
 		},
 		{
-			name:        "checks without an idle rule never go pending",
-			checks:      []verifyCheck{{name: "a", run: pass}, {name: "b", run: fail, hint: "fix"}},
+			name: "checks without an idle rule never go pending",
+			checks: []verifyCheck{{
+				name: "a",
+				run:  pass,
+			}, {
+				name: "b",
+				run:  fail,
+				hint: "fix",
+			}},
 			wantResults: 2,
 			wantPending: false,
 			wantHint:    "fix",

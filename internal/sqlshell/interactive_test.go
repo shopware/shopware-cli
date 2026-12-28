@@ -21,7 +21,10 @@ func newTestInteractiveModel(t *testing.T) *interactiveModel {
 
 func typeText(m *interactiveModel, text string) {
 	for _, r := range text {
-		m.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
+		m.Update(tea.KeyPressMsg(tea.Key{
+			Code: r,
+			Text: string(r),
+		}))
 	}
 }
 
@@ -35,10 +38,16 @@ func TestInteractiveDeleteWordBackward(t *testing.T) {
 
 	typeText(m, "SELECT id FROM product")
 
-	pressKey(m, tea.Key{Code: tea.KeyBackspace, Mod: tea.ModAlt})
+	pressKey(m, tea.Key{
+		Code: tea.KeyBackspace,
+		Mod:  tea.ModAlt,
+	})
 	assert.Equal(t, "SELECT id FROM ", m.input.Value())
 
-	pressKey(m, tea.Key{Code: 'w', Mod: tea.ModCtrl})
+	pressKey(m, tea.Key{
+		Code: 'w',
+		Mod:  tea.ModCtrl,
+	})
 	assert.Equal(t, "SELECT id ", m.input.Value())
 }
 
@@ -48,7 +57,10 @@ func TestInteractiveDeleteWordForward(t *testing.T) {
 	typeText(m, "SELECT id FROM product")
 	m.input.CursorStart()
 
-	pressKey(m, tea.Key{Code: 'd', Mod: tea.ModAlt})
+	pressKey(m, tea.Key{
+		Code: 'd',
+		Mod:  tea.ModAlt,
+	})
 	assert.Equal(t, " id FROM product", m.input.Value())
 }
 
@@ -56,14 +68,22 @@ func TestInteractiveHistoryNavigation(t *testing.T) {
 	m := newTestInteractiveModel(t)
 
 	typeText(m, "SELECT 1;")
-	pressKey(m, tea.Key{Code: tea.KeyEnter})
-	m.Update(resultMsg{output: ""})
+	pressKey(m, tea.Key{
+		Code: tea.KeyEnter,
+	})
+	m.Update(resultMsg{
+		output: "",
+	})
 
 	typeText(m, "SEL")
-	pressKey(m, tea.Key{Code: tea.KeyUp})
+	pressKey(m, tea.Key{
+		Code: tea.KeyUp,
+	})
 	assert.Equal(t, "SELECT 1;", m.input.Value(), "up recalls the previous line")
 
-	pressKey(m, tea.Key{Code: tea.KeyDown})
+	pressKey(m, tea.Key{
+		Code: tea.KeyDown,
+	})
 	assert.Equal(t, "SEL", m.input.Value(), "down restores the stashed live input")
 }
 
@@ -71,13 +91,17 @@ func TestInteractiveContinuationAndExecution(t *testing.T) {
 	m := newTestInteractiveModel(t)
 
 	typeText(m, "SELECT 1")
-	pressKey(m, tea.Key{Code: tea.KeyEnter})
+	pressKey(m, tea.Key{
+		Code: tea.KeyEnter,
+	})
 
 	assert.False(t, m.running, "incomplete statement must not execute")
 	assert.Equal(t, promptContinuation, m.prompt())
 
 	typeText(m, ";")
-	pressKey(m, tea.Key{Code: tea.KeyEnter})
+	pressKey(m, tea.Key{
+		Code: tea.KeyEnter,
+	})
 
 	assert.True(t, m.running)
 	assert.Empty(t, m.buffer)
@@ -87,7 +111,9 @@ func TestInteractiveExitCommand(t *testing.T) {
 	m := newTestInteractiveModel(t)
 
 	typeText(m, "exit")
-	pressKey(m, tea.Key{Code: tea.KeyEnter})
+	pressKey(m, tea.Key{
+		Code: tea.KeyEnter,
+	})
 
 	assert.True(t, m.done)
 }
@@ -96,10 +122,15 @@ func TestInteractiveCtrlCClearsPendingInput(t *testing.T) {
 	m := newTestInteractiveModel(t)
 
 	typeText(m, "SELECT 1")
-	pressKey(m, tea.Key{Code: tea.KeyEnter})
+	pressKey(m, tea.Key{
+		Code: tea.KeyEnter,
+	})
 	typeText(m, "FROM t")
 
-	pressKey(m, tea.Key{Code: 'c', Mod: tea.ModCtrl})
+	pressKey(m, tea.Key{
+		Code: 'c',
+		Mod:  tea.ModCtrl,
+	})
 
 	assert.False(t, m.done)
 	assert.Empty(t, m.buffer)
@@ -110,7 +141,10 @@ func TestInteractiveCtrlCClearsPendingInput(t *testing.T) {
 func TestInteractiveCtrlCQuitsWhenIdle(t *testing.T) {
 	m := newTestInteractiveModel(t)
 
-	pressKey(m, tea.Key{Code: 'c', Mod: tea.ModCtrl})
+	pressKey(m, tea.Key{
+		Code: 'c',
+		Mod:  tea.ModCtrl,
+	})
 
 	assert.True(t, m.done)
 }
@@ -119,9 +153,14 @@ func TestInteractiveCtrlDRunsTrailingStatement(t *testing.T) {
 	m := newTestInteractiveModel(t)
 
 	typeText(m, "UPDATE t SET one_row = 1")
-	pressKey(m, tea.Key{Code: tea.KeyEnter})
+	pressKey(m, tea.Key{
+		Code: tea.KeyEnter,
+	})
 
-	pressKey(m, tea.Key{Code: 'd', Mod: tea.ModCtrl})
+	pressKey(m, tea.Key{
+		Code: 'd',
+		Mod:  tea.ModCtrl,
+	})
 
 	assert.True(t, m.running, "pending statement must run on EOF")
 	assert.Empty(t, m.buffer)
@@ -157,7 +196,10 @@ func TestInteractiveCtrlCCancelsRunningQuery(t *testing.T) {
 	results := make(chan tea.Msg, 1)
 	go func() { results <- cmd() }()
 
-	pressKey(m, tea.Key{Code: 'c', Mod: tea.ModCtrl})
+	pressKey(m, tea.Key{
+		Code: 'c',
+		Mod:  tea.ModCtrl,
+	})
 	assert.True(t, m.cancelling)
 
 	result, ok := (<-results).(resultMsg)
@@ -191,7 +233,10 @@ func TestInteractiveResultQuits(t *testing.T) {
 	m := newTestInteractiveModel(t)
 	m.running = true
 
-	_, cmd := m.Update(resultMsg{output: "done", quit: true})
+	_, cmd := m.Update(resultMsg{
+		output: "done",
+		quit:   true,
+	})
 
 	assert.False(t, m.running)
 	assert.True(t, m.done)

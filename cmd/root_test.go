@@ -106,8 +106,10 @@ func TestExitCode(t *testing.T) {
 			wantCode: 1,
 		},
 		{
-			name:     "tool report naming its tools exits silently",
-			err:      fmt.Errorf("status: %w", &validation.ToolReportError{ToolsWithErrorFindings: []string{"phpstan"}}),
+			name: "tool report naming its tools exits silently",
+			err: fmt.Errorf("status: %w", &validation.ToolReportError{
+				ToolsWithErrorFindings: []string{"phpstan"},
+			}),
 			wantCode: 1,
 		},
 		{
@@ -131,8 +133,14 @@ func TestExitCode(t *testing.T) {
 			wantCode: 1,
 		},
 		{
-			name:     "missing dependencies were already explained and exit silently",
-			err:      fmt.Errorf("cannot create project: %w", &system.MissingDependenciesError{Missing: []system.MissingDependency{{Name: "Docker", Reason: "not running", ID: "docker_not_running"}}}),
+			name: "missing dependencies were already explained and exit silently",
+			err: fmt.Errorf("cannot create project: %w", &system.MissingDependenciesError{
+				Missing: []system.MissingDependency{{
+					Name:   "Docker",
+					Reason: "not running",
+					ID:     "docker_not_running",
+				}},
+			}),
 			wantCode: 1,
 		},
 	}

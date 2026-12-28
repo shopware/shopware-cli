@@ -9,7 +9,9 @@ type Cancelled interface {
 
 // NewCancelled creates a distinct sentinel error for a run the user chose to stop.
 func NewCancelled(message string) error {
-	return &cancelledError{message: message}
+	return &cancelledError{
+		message: message,
+	}
 }
 
 type cancelledError struct {

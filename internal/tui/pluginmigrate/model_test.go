@@ -14,11 +14,16 @@ import (
 )
 
 func key(code rune) tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: code, Text: string(code)})
+	return tea.KeyPressMsg(tea.Key{
+		Code: code,
+		Text: string(code),
+	})
 }
 
 func specialKey(code rune) tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: code})
+	return tea.KeyPressMsg(tea.Key{
+		Code: code,
+	})
 }
 
 // wizard bundles the hosted app with the model for state assertions.
@@ -29,10 +34,20 @@ type wizard struct {
 
 func newTestWizard(t *testing.T) *wizard {
 	t.Helper()
-	shell, m := newAppWithModel(Options{ProjectRoot: "/projects/acme-shop"})
-	h := &app.Harness{App: shell}
-	h.Send(tea.WindowSizeMsg{Width: 110, Height: 34})
-	return &wizard{Harness: h, m: m}
+	shell, m := newAppWithModel(Options{
+		ProjectRoot: "/projects/acme-shop",
+	})
+	h := &app.Harness{
+		App: shell,
+	}
+	h.Send(tea.WindowSizeMsg{
+		Width:  110,
+		Height: 34,
+	})
+	return &wizard{
+		Harness: h,
+		m:       m,
+	}
 }
 
 func (w *wizard) view(t *testing.T) string {
@@ -42,8 +57,18 @@ func (w *wizard) view(t *testing.T) string {
 
 func testScan() []migrate.ScannedExtension {
 	return []migrate.ScannedExtension{
-		{Name: "LocalPlugin", ComposerName: "acme/local-plugin", Version: "1.0.0", RelPath: "custom/plugins/LocalPlugin"},
-		{Name: "StorePlugin", ComposerName: "swag/store-plugin", Version: "3.1.0", RelPath: "custom/plugins/StorePlugin"},
+		{
+			Name:         "LocalPlugin",
+			ComposerName: "acme/local-plugin",
+			Version:      "1.0.0",
+			RelPath:      "custom/plugins/LocalPlugin",
+		},
+		{
+			Name:         "StorePlugin",
+			ComposerName: "swag/store-plugin",
+			Version:      "3.1.0",
+			RelPath:      "custom/plugins/StorePlugin",
+		},
 	}
 }
 
@@ -51,7 +76,9 @@ func testScan() []migrate.ScannedExtension {
 func wizardAtToken(t *testing.T) *wizard {
 	t.Helper()
 	w := newTestWizard(t)
-	w.Send(scanDoneMsg{extensions: testScan()})
+	w.Send(scanDoneMsg{
+		extensions: testScan(),
+	})
 	w.Send(specialKey(tea.KeyEnter))
 	require.Equal(t, panelToken, w.m.panel)
 	return w
@@ -59,7 +86,9 @@ func wizardAtToken(t *testing.T) *wizard {
 
 func TestWelcomeShowsScannedExtensions(t *testing.T) {
 	w := newTestWizard(t)
-	w.Send(scanDoneMsg{extensions: testScan()})
+	w.Send(scanDoneMsg{
+		extensions: testScan(),
+	})
 
 	content := w.view(t)
 	assert.Contains(t, content, "Let's get your plugins under Composer control!")
@@ -107,9 +136,12 @@ func TestTokenPanelValidatesAndBuildsStorePlan(t *testing.T) {
 	}
 	w.Send(specialKey(tea.KeyEnter))
 	assert.True(t, w.m.tokenBusy)
-	w.Send(availabilityMsg{token: "tok", avail: migrate.Availability{
-		Store: map[string]struct{}{"store.shopware.com/storeplugin": {}},
-	}})
+	w.Send(availabilityMsg{
+		token: "tok",
+		avail: migrate.Availability{
+			Store: map[string]struct{}{"store.shopware.com/storeplugin": {}},
+		},
+	})
 
 	require.Equal(t, panelReview, w.m.panel)
 	assert.Equal(t, "tok", w.m.token)
@@ -127,7 +159,9 @@ func TestTokenPanelValidatesAndBuildsStorePlan(t *testing.T) {
 func TestTokenPanelAcceptsPaste(t *testing.T) {
 	w := wizardAtToken(t)
 
-	w.Send(tea.PasteMsg{Content: "pasted-token"})
+	w.Send(tea.PasteMsg{
+		Content: "pasted-token",
+	})
 	assert.Equal(t, "pasted-token", w.m.tokenInput.Value())
 
 	w.Send(specialKey(tea.KeyEnter))
@@ -140,7 +174,10 @@ func TestTokenPanelFetchErrorStays(t *testing.T) {
 		w.Send(key(r))
 	}
 	w.Send(specialKey(tea.KeyEnter))
-	w.Send(availabilityMsg{token: "bad", err: errors.New("401 unauthorized")})
+	w.Send(availabilityMsg{
+		token: "bad",
+		err:   errors.New("401 unauthorized"),
+	})
 
 	assert.Equal(t, panelToken, w.m.panel)
 	assert.Contains(t, w.view(t), "401 unauthorized")
@@ -154,7 +191,9 @@ func TestTokenPanelSkipManagesEverythingLocally(t *testing.T) {
 	w.Send(specialKey(tea.KeyDown))
 	w.Send(specialKey(tea.KeyEnter))
 	assert.True(t, w.m.tokenBusy)
-	w.Send(availabilityMsg{token: ""})
+	w.Send(availabilityMsg{
+		token: "",
+	})
 
 	require.Equal(t, panelReview, w.m.panel)
 	assert.Empty(t, w.m.token)
@@ -167,9 +206,12 @@ func TestTokenPanelSkipRequiresPublishedPlugins(t *testing.T) {
 
 	w.Send(specialKey(tea.KeyDown))
 	w.Send(specialKey(tea.KeyEnter))
-	w.Send(availabilityMsg{token: "", avail: migrate.Availability{
-		Published: map[string][]string{"acme/local-plugin": {"1.0.0"}},
-	}})
+	w.Send(availabilityMsg{
+		token: "",
+		avail: migrate.Availability{
+			Published: map[string][]string{"acme/local-plugin": {"1.0.0"}},
+		},
+	})
 
 	require.Equal(t, panelReview, w.m.panel)
 	assert.Equal(t, 1, w.m.plan.Count(migrate.ActionComposerRequire))
@@ -181,22 +223,36 @@ func TestRunPanelStreamsEventsAndFinishes(t *testing.T) {
 	w := wizardAtToken(t)
 	w.Send(specialKey(tea.KeyDown))
 	w.Send(specialKey(tea.KeyEnter))
-	w.Send(availabilityMsg{token: ""}) // review with path-repo plan
+	w.Send(availabilityMsg{
+		token: "",
+	}) // review with path-repo plan
 	require.Equal(t, panelReview, w.m.panel)
 
 	// Drive the run panel with events directly instead of executing.
 	w.m.panel = panelRun
-	w.m.run = runState{states: make(map[migrate.StepID]migrate.StepState)}
+	w.m.run = runState{
+		states: make(map[migrate.StepID]migrate.StepState),
+	}
 
-	w.Send(runEventMsg{Step: migrate.StepComposerRequire, State: migrate.StateRunning})
-	w.Send(runEventMsg{Step: migrate.StepComposerRequire, State: migrate.StateRunning, Line: "Installing acme/local-plugin"})
+	w.Send(runEventMsg{
+		Step:  migrate.StepComposerRequire,
+		State: migrate.StateRunning,
+	})
+	w.Send(runEventMsg{
+		Step:  migrate.StepComposerRequire,
+		State: migrate.StateRunning,
+		Line:  "Installing acme/local-plugin",
+	})
 
 	content := w.view(t)
 	assert.Contains(t, content, "Migrating plugins to Composer")
 	assert.Contains(t, content, "composer require")
 	assert.Contains(t, content, "Installing acme/local-plugin")
 
-	w.Send(runEventMsg{Step: migrate.StepFinished, State: migrate.StateOK})
+	w.Send(runEventMsg{
+		Step:  migrate.StepFinished,
+		State: migrate.StateOK,
+	})
 	w.Send(runClosedMsg{})
 
 	require.Equal(t, panelDone, w.m.panel)
@@ -220,16 +276,25 @@ func TestRunCancellationGuardsAndReleasesCancelFunc(t *testing.T) {
 }
 
 func TestSummaryCountsOmitsDanglingSeparatorWithoutDetails(t *testing.T) {
-	m := &Model{plan: migrate.Plan{Extensions: []migrate.PlannedExtension{
-		{Kind: migrate.ActionKind(99)},
-	}}}
+	m := &Model{
+		plan: migrate.Plan{
+			Extensions: []migrate.PlannedExtension{
+				{
+					Kind: migrate.ActionKind(99),
+				},
+			},
+		},
+	}
 	assert.Equal(t, "1 extensions in custom/", m.summaryCounts())
 }
 
 func TestDonePanelFailure(t *testing.T) {
 	w := newTestWizard(t)
 	w.m.panel = panelDone
-	w.m.done = doneState{succeeded: false, err: errors.New("composer require: exit 2")}
+	w.m.done = doneState{
+		succeeded: false,
+		err:       errors.New("composer require: exit 2"),
+	}
 
 	content := w.view(t)
 	assert.Contains(t, content, "The migration did not complete.")
@@ -247,7 +312,9 @@ func wizardAtReview(t *testing.T) *wizard {
 	w := wizardAtToken(t)
 	w.Send(specialKey(tea.KeyDown))
 	w.Send(specialKey(tea.KeyEnter))
-	w.Send(availabilityMsg{token: ""})
+	w.Send(availabilityMsg{
+		token: "",
+	})
 	require.Equal(t, panelReview, w.m.panel)
 	return w
 }
@@ -291,16 +358,24 @@ func TestReadRunEventCmdGuards(t *testing.T) {
 	assert.Equal(t, runClosedMsg{}, readRunEventCmd(nil)(), "nil channel must not block")
 
 	ch := make(chan migrate.StepEvent, 1)
-	ch <- migrate.StepEvent{Step: migrate.StepComposerRequire, State: migrate.StateRunning}
+	ch <- migrate.StepEvent{
+		Step:  migrate.StepComposerRequire,
+		State: migrate.StateRunning,
+	}
 	close(ch)
-	assert.Equal(t, runEventMsg(migrate.StepEvent{Step: migrate.StepComposerRequire, State: migrate.StateRunning}), readRunEventCmd(ch)())
+	assert.Equal(t, runEventMsg(migrate.StepEvent{
+		Step:  migrate.StepComposerRequire,
+		State: migrate.StateRunning,
+	}), readRunEventCmd(ch)())
 	assert.Equal(t, runClosedMsg{}, readRunEventCmd(ch)(), "closed channel ends the stream")
 }
 
 func TestDonePanelSuccessQuits(t *testing.T) {
 	w := newTestWizard(t)
 	w.m.panel = panelDone
-	w.m.done = doneState{succeeded: true}
+	w.m.done = doneState{
+		succeeded: true,
+	}
 
 	assert.Contains(t, w.view(t), "All plugins are Composer-managed now!")
 	cmd := w.Send(specialKey(tea.KeyEnter))

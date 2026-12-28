@@ -17,12 +17,26 @@ import (
 func demoGeneralInfo() *ExtensionGeneralInformation {
 	return &ExtensionGeneralInformation{
 		Locales: []Locale{
-			{Id: 1, Name: "de_DE"},
-			{Id: 2, Name: "en_GB"},
+			{
+				Id:   1,
+				Name: "de_DE",
+			},
+			{
+				Id:   2,
+				Name: "en_GB",
+			},
 		},
 		DemoTypes: []StoreDemoType{
-			{Id: 1, Name: "frontend", Description: "Frontend demo"},
-			{Id: 2, Name: "backend", Description: "Backend demo"},
+			{
+				Id:          1,
+				Name:        "frontend",
+				Description: "Frontend demo",
+			},
+			{
+				Id:          2,
+				Name:        "backend",
+				Description: "Backend demo",
+			},
 		},
 	}
 }
@@ -46,16 +60,30 @@ func TestBuildExtensionDemos(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []ExtensionDemo{
 		{
-			Type:          StoreDemoType{Id: 1, Name: "frontend", Description: "Frontend demo"},
-			Link:          "https://demo.example.com",
-			Localization:  Locale{Id: 1, Name: "de_DE"},
+			Type: StoreDemoType{
+				Id:          1,
+				Name:        "frontend",
+				Description: "Frontend demo",
+			},
+			Link: "https://demo.example.com",
+			Localization: Locale{
+				Id:   1,
+				Name: "de_DE",
+			},
 			LoginName:     "demo",
 			LoginPassword: "secret",
 		},
 		{
-			Type:         StoreDemoType{Id: 2, Name: "backend", Description: "Backend demo"},
-			Link:         "https://demo.example.com/admin",
-			Localization: Locale{Id: 2, Name: "en_GB"},
+			Type: StoreDemoType{
+				Id:          2,
+				Name:        "backend",
+				Description: "Backend demo",
+			},
+			Link: "https://demo.example.com/admin",
+			Localization: Locale{
+				Id:   2,
+				Name: "en_GB",
+			},
 		},
 	}, demos)
 }
@@ -70,7 +98,11 @@ func TestBuildExtensionDemosEmptyList(t *testing.T) {
 
 func TestBuildExtensionDemosUnknownType(t *testing.T) {
 	_, err := buildExtensionDemos([]extension.ConfigStoreDemoShop{
-		{Type: "storefront", Link: "https://demo.example.com", Localization: "de_DE"},
+		{
+			Type:         "storefront",
+			Link:         "https://demo.example.com",
+			Localization: "de_DE",
+		},
 	}, demoGeneralInfo())
 
 	require.Error(t, err)
@@ -80,7 +112,11 @@ func TestBuildExtensionDemosUnknownType(t *testing.T) {
 
 func TestBuildExtensionDemosUnknownLocalization(t *testing.T) {
 	_, err := buildExtensionDemos([]extension.ConfigStoreDemoShop{
-		{Type: "frontend", Link: "https://demo.example.com", Localization: "fr_FR"},
+		{
+			Type:         "frontend",
+			Link:         "https://demo.example.com",
+			Localization: "fr_FR",
+		},
 	}, demoGeneralInfo())
 
 	require.Error(t, err)
@@ -91,7 +127,14 @@ func TestBuildExtensionDemosUnknownLocalization(t *testing.T) {
 func TestUpdateStoreInfoKeepsDemosWhenNotConfigured(t *testing.T) {
 	ext := &Extension{
 		Demos: []ExtensionDemo{
-			{Id: 42, Type: StoreDemoType{Id: 1, Name: "frontend"}, Link: "https://demo.example.com"},
+			{
+				Id: 42,
+				Type: StoreDemoType{
+					Id:   1,
+					Name: "frontend",
+				},
+				Link: "https://demo.example.com",
+			},
 		},
 	}
 
@@ -103,13 +146,24 @@ func TestUpdateStoreInfoKeepsDemosWhenNotConfigured(t *testing.T) {
 func TestUpdateStoreInfoReplacesDemos(t *testing.T) {
 	ext := &Extension{
 		Demos: []ExtensionDemo{
-			{Id: 42, Type: StoreDemoType{Id: 1, Name: "frontend"}, Link: "https://old.example.com"},
+			{
+				Id: 42,
+				Type: StoreDemoType{
+					Id:   1,
+					Name: "frontend",
+				},
+				Link: "https://old.example.com",
+			},
 		},
 	}
 
 	cfg := &extension.Config{}
 	cfg.Store.DemoShops = &[]extension.ConfigStoreDemoShop{
-		{Type: "backend", Link: "https://demo.example.com/admin", Localization: "en_GB"},
+		{
+			Type:         "backend",
+			Link:         "https://demo.example.com/admin",
+			Localization: "en_GB",
+		},
 	}
 
 	require.NoError(t, updateStoreInfo(ext, nil, cfg, demoGeneralInfo()))
@@ -123,7 +177,14 @@ func TestUpdateStoreInfoReplacesDemos(t *testing.T) {
 func TestUpdateStoreInfoClearsDemos(t *testing.T) {
 	ext := &Extension{
 		Demos: []ExtensionDemo{
-			{Id: 42, Type: StoreDemoType{Id: 1, Name: "frontend"}, Link: "https://demo.example.com"},
+			{
+				Id: 42,
+				Type: StoreDemoType{
+					Id:   1,
+					Name: "frontend",
+				},
+				Link: "https://demo.example.com",
+			},
 		},
 	}
 
@@ -144,21 +205,34 @@ func TestUpdateStoreInfoAppliesTranslations(t *testing.T) {
 	enTags := []string{"tag-en"}
 
 	cfg := &extension.Config{}
-	cfg.Store.MetaTitle = extension.ConfigTranslated[string]{German: &deMetaTitle, English: &enMetaTitle}
-	cfg.Store.Tags = extension.ConfigTranslated[[]string]{German: &deTags, English: &enTags}
+	cfg.Store.MetaTitle = extension.ConfigTranslated[string]{
+		German:  &deMetaTitle,
+		English: &enMetaTitle,
+	}
+	cfg.Store.Tags = extension.ConfigTranslated[[]string]{
+		German:  &deTags,
+		English: &enTags,
+	}
 
 	require.NoError(t, updateStoreInfo(&ext, nil, cfg, demoGeneralInfo()))
 
 	assert.Equal(t, "German title", ext.Infos[0].MetaTitle)
 	assert.Equal(t, "English title", ext.Infos[1].MetaTitle)
-	assert.Equal(t, []StoreTag{{Name: "tag-de"}}, ext.Infos[0].Tags)
-	assert.Equal(t, []StoreTag{{Name: "tag-en"}}, ext.Infos[1].Tags)
+	assert.Equal(t, []StoreTag{{
+		Name: "tag-de",
+	}}, ext.Infos[0].Tags)
+	assert.Equal(t, []StoreTag{{
+		Name: "tag-en",
+	}}, ext.Infos[1].Tags)
 }
 
 func TestGetTranslation(t *testing.T) {
 	german := "de"
 	english := "en"
-	config := extension.ConfigTranslated[string]{German: &german, English: &english}
+	config := extension.ConfigTranslated[string]{
+		German:  &german,
+		English: &english,
+	}
 
 	assert.Equal(t, &german, getTranslation("de", config))
 	assert.Equal(t, &english, getTranslation("en", config))
@@ -283,7 +357,9 @@ func TestPushExtensionStoreInfo(t *testing.T) {
 			return nil
 		},
 		getExtensionImagesFn: func(_ context.Context, _ int) ([]*ExtensionImage, error) {
-			return []*ExtensionImage{{Id: 99}}, nil
+			return []*ExtensionImage{{
+				Id: 99,
+			}}, nil
 		},
 		deleteExtensionImagesFn: func(_ context.Context, _, imageId int) error {
 			deletedImageIds = append(deletedImageIds, imageId)
@@ -311,8 +387,14 @@ func TestPushExtensionStoreInfo(t *testing.T) {
 		path:   extDir,
 		config: cfg,
 		metadata: &extension.ExtensionMetadata{
-			Label:       extension.ExtensionTranslated{German: "DE", English: "EN"},
-			Description: extension.ExtensionTranslated{German: "DEsc", English: "ENsc"},
+			Label: extension.ExtensionTranslated{
+				German:  "DE",
+				English: "EN",
+			},
+			Description: extension.ExtensionTranslated{
+				German:  "DEsc",
+				English: "ENsc",
+			},
 		},
 	}
 
@@ -366,9 +448,15 @@ func TestPushExtensionStoreInfoManualImages(t *testing.T) {
 	cfg := &extension.Config{}
 	cfg.Store.Images = &[]extension.ConfigStoreImage{
 		{
-			File:     imgFile,
-			Activate: extension.ConfigStoreImageActivate{German: true, English: false},
-			Preview:  extension.ConfigStoreImagePreview{German: true, English: false},
+			File: imgFile,
+			Activate: extension.ConfigStoreImageActivate{
+				German:  true,
+				English: false,
+			},
+			Preview: extension.ConfigStoreImagePreview{
+				German:  true,
+				English: false,
+			},
 			Priority: 3, //nolint:staticcheck // the deprecated key still sets the position
 		},
 	}
@@ -405,13 +493,26 @@ func TestUpdateStoreInfoAppliesStoreFields(t *testing.T) {
 	enManual := "file:manual.en.html"
 	deHighlights := []string{"h1"}
 	enFeatures := []string{"f1"}
-	deFaqs := []extension.ConfigStoreFaq{{Question: "Q", Answer: "A", Position: 1}}
+	deFaqs := []extension.ConfigStoreFaq{{
+		Question: "Q",
+		Answer:   "A",
+		Position: 1,
+	}}
 	deVideos := []string{"https://v"}
 	deMetaDesc := "meta-de"
 
 	info := demoGeneralInfo()
-	info.StoreAvailabilities = []StoreAvailablity{{Id: 1, Name: "global"}, {Id: 2, Name: "eu"}}
-	info.ProductTypes = []StoreProductType{{Id: 3, Name: "extension"}}
+	info.StoreAvailabilities = []StoreAvailablity{{
+		Id:   1,
+		Name: "global",
+	}, {
+		Id:   2,
+		Name: "eu",
+	}}
+	info.ProductTypes = []StoreProductType{{
+		Id:   3,
+		Name: "extension",
+	}}
 
 	cfg := &extension.Config{}
 	cfg.Store.DefaultLocale = &defaultLocale
@@ -419,19 +520,39 @@ func TestUpdateStoreInfoAppliesStoreFields(t *testing.T) {
 	cfg.Store.Availabilities = &availabilities
 	cfg.Store.Type = &productType
 	cfg.Store.AutomaticBugfixVersionCompatibility = &auto
-	cfg.Store.Description = extension.ConfigTranslated[string]{German: &deDesc}
-	cfg.Store.InstallationManual = extension.ConfigTranslated[string]{English: &enManual}
-	cfg.Store.Highlights = extension.ConfigTranslated[[]string]{German: &deHighlights}
-	cfg.Store.Features = extension.ConfigTranslated[[]string]{English: &enFeatures}
-	cfg.Store.Faq = extension.ConfigTranslated[[]extension.ConfigStoreFaq]{German: &deFaqs}
-	cfg.Store.Videos = extension.ConfigTranslated[[]string]{German: &deVideos}
-	cfg.Store.MetaDescription = extension.ConfigTranslated[string]{German: &deMetaDesc}
+	cfg.Store.Description = extension.ConfigTranslated[string]{
+		German: &deDesc,
+	}
+	cfg.Store.InstallationManual = extension.ConfigTranslated[string]{
+		English: &enManual,
+	}
+	cfg.Store.Highlights = extension.ConfigTranslated[[]string]{
+		German: &deHighlights,
+	}
+	cfg.Store.Features = extension.ConfigTranslated[[]string]{
+		English: &enFeatures,
+	}
+	cfg.Store.Faq = extension.ConfigTranslated[[]extension.ConfigStoreFaq]{
+		German: &deFaqs,
+	}
+	cfg.Store.Videos = extension.ConfigTranslated[[]string]{
+		German: &deVideos,
+	}
+	cfg.Store.MetaDescription = extension.ConfigTranslated[string]{
+		German: &deMetaDesc,
+	}
 
-	zipExt := &fakeExtension{path: dir}
+	zipExt := &fakeExtension{
+		path: dir,
+	}
 	require.NoError(t, updateStoreInfo(&ext, zipExt, cfg, info))
 
 	assert.Equal(t, "de_DE", ext.StandardLocale.Name)
-	assert.Equal(t, []Locale{{Name: "de_DE"}, {Name: "en_GB"}}, ext.Localizations)
+	assert.Equal(t, []Locale{{
+		Name: "de_DE",
+	}, {
+		Name: "en_GB",
+	}}, ext.Localizations)
 	require.Len(t, ext.StoreAvailabilities, 1)
 	assert.Equal(t, "global", ext.StoreAvailabilities[0].Name)
 	require.NotNil(t, ext.ProductType)
@@ -442,6 +563,8 @@ func TestUpdateStoreInfoAppliesStoreFields(t *testing.T) {
 	assert.Equal(t, "h1", ext.Infos[0].Highlights)
 	assert.Equal(t, "f1", ext.Infos[1].Features)
 	require.Len(t, ext.Infos[0].Faqs, 1)
-	assert.Equal(t, []StoreVideo{{URL: "https://v"}}, ext.Infos[0].Videos)
+	assert.Equal(t, []StoreVideo{{
+		URL: "https://v",
+	}}, ext.Infos[0].Videos)
 	assert.Equal(t, "meta-de", ext.Infos[0].MetaDescription)
 }

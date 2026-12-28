@@ -137,7 +137,9 @@ func TestTask_StreamsLinesAndCompletes(t *testing.T) {
 func TestTask_UpdateLinesAreCapped(t *testing.T) {
 	task := NewTask("t")
 	for range taskLogKeep + 10 {
-		task, _ = task.Update(TaskLineMsg{Line: "x"})
+		task, _ = task.Update(TaskLineMsg{
+			Line: "x",
+		})
 	}
 	assert.Len(t, task.Lines(), taskLogKeep)
 }

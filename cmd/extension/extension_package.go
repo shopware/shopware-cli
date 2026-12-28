@@ -159,7 +159,9 @@ var extensionPackageCmd = &cobra.Command{
 		}
 
 		if cmd.Flags().Changed("overwrite-app-backend-secret") {
-			extCfg.Validation.Ignore = append(extCfg.Validation.Ignore, validation.ToolConfigIgnore{Identifier: "metadata.setup"})
+			extCfg.Validation.Ignore = append(extCfg.Validation.Ignore, validation.ToolConfigIgnore{
+				Identifier: "metadata.setup",
+			})
 			if err := extCfg.Dump(cmd.Context(), extDir); err != nil {
 				return fmt.Errorf("dump extension config: %w", err)
 			}
@@ -316,7 +318,9 @@ func generatePackageSBOM(ctx context.Context, extDir string) ([]byte, int, error
 		return nil, 0, err
 	}
 
-	bom, err := extension.GenerateSBOM(ctx, ext, extDir, extension.SBOMOptions{ToolVersion: cliversion.Version})
+	bom, err := extension.GenerateSBOM(ctx, ext, extDir, extension.SBOMOptions{
+		ToolVersion: cliversion.Version,
+	})
 	if err != nil {
 		return nil, 0, err
 	}

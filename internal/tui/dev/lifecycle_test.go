@@ -57,7 +57,9 @@ func TestUpdateLifecycle_DockerOutputLine_AppendsToOverlay(t *testing.T) {
 	m := newLifecycleModel(t)
 	m.height = 40 // ensure overlayMaxLines is generous
 
-	updated, _ := m.updateLifecycle(dockerOutputLineMsg{line: "first line"})
+	updated, _ := m.updateLifecycle(dockerOutputLineMsg{
+		line: "first line",
+	})
 	final := updated.(Model)
 	assert.Equal(t, []string{"first line"}, final.overlayLines)
 }
@@ -70,7 +72,9 @@ func TestUpdateLifecycle_DockerOutputLine_TruncatesToMaxLines(t *testing.T) {
 		m.overlayLines = append(m.overlayLines, "old")
 	}
 
-	updated, _ := m.updateLifecycle(dockerOutputLineMsg{line: "new"})
+	updated, _ := m.updateLifecycle(dockerOutputLineMsg{
+		line: "new",
+	})
 	final := updated.(Model)
 	assert.Len(t, final.overlayLines, 10)
 	assert.Equal(t, "new", final.overlayLines[len(final.overlayLines)-1])
@@ -80,9 +84,13 @@ func TestUpdateLifecycle_DockerOutputLine_InstallingAdvancesProgress(t *testing.
 	m := newLifecycleModel(t)
 	m.phase = phaseInstalling
 	m.height = 40
-	m.installProg = installProgress{progress: newInstallProgress()}
+	m.installProg = installProgress{
+		progress: newInstallProgress(),
+	}
 
-	updated, cmd := m.updateLifecycle(dockerOutputLineMsg{line: "Start: bin/console system:install --create-database"})
+	updated, cmd := m.updateLifecycle(dockerOutputLineMsg{
+		line: "Start: bin/console system:install --create-database",
+	})
 	final := updated.(Model)
 	assert.Equal(t, 0, final.installProg.currentStep)
 	assert.NotNil(t, cmd)
@@ -92,7 +100,9 @@ func TestUpdateLifecycle_RelayedInstallLineAdvancesProgress(t *testing.T) {
 	m := newLifecycleModel(t)
 	m.phase = phaseInstalling
 	m.height = 40
-	m.installProg = installProgress{progress: newInstallProgress()}
+	m.installProg = installProgress{
+		progress: newInstallProgress(),
+	}
 
 	updated, cmd := m.updateLifecycle(dockerOutputLineMsg{
 		line: "[deployment-helper] Start: bin/console user:create admin",
@@ -107,7 +117,10 @@ func TestUpdateLifecycle_IgnoresOutputFromOldStream(t *testing.T) {
 	m := newLifecycleModel(t)
 	m.phase = phaseInstalling
 	m.height = 40
-	m.installProg = installProgress{currentStep: 4, progress: newInstallProgress()}
+	m.installProg = installProgress{
+		currentStep: 4,
+		progress:    newInstallProgress(),
+	}
 	oldStream := make(chan string)
 	currentStream := make(chan string)
 	m.dockerOutChan = currentStream
@@ -171,7 +184,9 @@ func TestUpdateLifecycle_DockerStarted_ErrorStaysAndRendersError(t *testing.T) {
 	m.phase = phaseStarting
 
 	wantErr := errors.New("docker daemon not running")
-	updated, cmd := m.updateLifecycle(dockerStartedMsg{err: wantErr})
+	updated, cmd := m.updateLifecycle(dockerStartedMsg{
+		err: wantErr,
+	})
 	final := updated.(Model)
 
 	// Phase stays on starting so the error overlay remains visible.
@@ -217,20 +232,27 @@ func TestUpdateLifecycle_ShopwareInstallDone_Success(t *testing.T) {
 	events := captureDevEvents(t)
 	dir := t.TempDir()
 
-	creds := tui.NewCredentialStep(tui.CredentialStepOptions{Username: "myadmin", Password: "supersecret"})
+	creds := tui.NewCredentialStep(tui.CredentialStepOptions{
+		Username: "myadmin",
+		Password: "supersecret",
+	})
 
 	m := Model{
 		phase:       phaseInstalling,
 		projectRoot: dir,
-		config:      &shop.Config{URL: "http://127.0.0.1:8000"},
-		envConfig:   &shop.EnvironmentConfig{},
-		watchers:    make(map[string]*watcherHandle),
+		config: &shop.Config{
+			URL: "http://127.0.0.1:8000",
+		},
+		envConfig: &shop.EnvironmentConfig{},
+		watchers:  make(map[string]*watcherHandle),
 		install: installWizard{
 			CredentialStep: creds,
 			step:           installStepCredentials,
 		},
-		installProg: installProgress{progress: newInstallProgress()},
-		telemetry:   newTelemetryState(false),
+		installProg: installProgress{
+			progress: newInstallProgress(),
+		},
+		telemetry: newTelemetryState(false),
 	}
 	ch := make(chan string)
 	close(ch)
@@ -261,11 +283,17 @@ func TestUpdateLifecycle_ShopwareInstallDone_WarnsWhenMarkerStays(t *testing.T) 
 	captureDevEvents(t)
 	m := newLifecycleModel(t)
 	m.phase = phaseInstalling
-	m.install = installWizard{CredentialStep: tui.NewCredentialStep(tui.CredentialStepOptions{})}
-	m.installProg = installProgress{progress: newInstallProgress()}
+	m.install = installWizard{
+		CredentialStep: tui.NewCredentialStep(tui.CredentialStepOptions{}),
+	}
+	m.installProg = installProgress{
+		progress: newInstallProgress(),
+	}
 	m.telemetry = newTelemetryState(false)
 
-	updated, _ := m.updateLifecycle(shopwareInstallDoneMsg{clearErr: errors.New("permission denied")})
+	updated, _ := m.updateLifecycle(shopwareInstallDoneMsg{
+		clearErr: errors.New("permission denied"),
+	})
 	final := updated.(Model)
 
 	assert.Equal(t, phaseDashboard, final.phase, "the warning does not block the dashboard")
@@ -276,12 +304,18 @@ func TestUpdateLifecycle_ShopwareInstallDone_CredentialFailureKeepsMarkerWarning
 	captureDevEvents(t)
 	m := newLifecycleModel(t)
 	m.phase = phaseInstalling
-	m.install = installWizard{CredentialStep: tui.NewCredentialStep(tui.CredentialStepOptions{})}
-	m.installProg = installProgress{progress: newInstallProgress()}
+	m.install = installWizard{
+		CredentialStep: tui.NewCredentialStep(tui.CredentialStepOptions{}),
+	}
+	m.installProg = installProgress{
+		progress: newInstallProgress(),
+	}
 	m.telemetry = newTelemetryState(false)
 	require.NoError(t, os.WriteFile(filepath.Join(m.projectRoot, ".config"), nil, 0o600))
 
-	updated, _ := m.updateLifecycle(shopwareInstallDoneMsg{clearErr: errors.New("permission denied")})
+	updated, _ := m.updateLifecycle(shopwareInstallDoneMsg{
+		clearErr: errors.New("permission denied"),
+	})
 	final := updated.(Model)
 
 	assert.NotEqual(t, phaseDashboard, final.phase)
@@ -298,7 +332,9 @@ func TestUpdateLifecycle_ShopwareInstallDone_ErrorShowsFailedPhase(t *testing.T)
 		install: installWizard{
 			CredentialStep: tui.NewCredentialStep(tui.CredentialStepOptions{}),
 		},
-		installProg:  installProgress{progress: newInstallProgress()},
+		installProg: installProgress{
+			progress: newInstallProgress(),
+		},
 		overlayLines: []string{"Start: system:install", "boom"},
 	}
 
@@ -337,13 +373,22 @@ func TestUpdateLifecycle_DockerStopped_QuitsApp(t *testing.T) {
 func TestUpdateLifecycle_PortConflict_OpensPromptOverlay(t *testing.T) {
 	m := newLifecycleModel(t)
 	m.phase = phaseStarting
-	m.host = app.New(app.Options{DisableDefaultKeys: true})
+	m.host = app.New(app.Options{
+		DisableDefaultKeys: true,
+	})
 
 	conflicts := []dockerpkg.PortConflict{
-		{Service: dockerpkg.ServiceWeb, Endpoint: dockerpkg.PortHTTP, Label: "Shop (Caddy)", HostPort: 8000},
+		{
+			Service:  dockerpkg.ServiceWeb,
+			Endpoint: dockerpkg.PortHTTP,
+			Label:    "Shop (Caddy)",
+			HostPort: 8000,
+		},
 	}
 
-	updated, _ := m.updateLifecycle(portConflictMsg{conflicts: conflicts})
+	updated, _ := m.updateLifecycle(portConflictMsg{
+		conflicts: conflicts,
+	})
 	final := updated.(Model)
 
 	assert.Equal(t, phasePortConflict, final.phase)
@@ -357,9 +402,16 @@ func TestUpdateLifecycle_PortFixDone_Success_StartsContainers(t *testing.T) {
 	m := newLifecycleModel(t)
 	m.phase = phaseStarting
 
-	overrides := []dockerpkg.PortOverride{{Service: dockerpkg.ServiceWeb, Endpoint: dockerpkg.PortHTTP, HostPort: 52341}}
+	overrides := []dockerpkg.PortOverride{{
+		Service:  dockerpkg.ServiceWeb,
+		Endpoint: dockerpkg.PortHTTP,
+		HostPort: 52341,
+	}}
 	remapped := m.config.WithDockerPortOverrides(overrides)
-	updated, cmd := m.updateLifecycle(portFixDoneMsg{config: remapped, overrides: overrides})
+	updated, cmd := m.updateLifecycle(portFixDoneMsg{
+		config:    remapped,
+		overrides: overrides,
+	})
 	final := updated.(Model)
 
 	assert.Equal(t, phaseStarting, final.phase)
@@ -373,7 +425,9 @@ func TestUpdateLifecycle_PortFixDone_ErrorShowsLogs(t *testing.T) {
 	m.phase = phaseStarting
 
 	wantErr := errors.New("no free port")
-	updated, cmd := m.updateLifecycle(portFixDoneMsg{err: wantErr})
+	updated, cmd := m.updateLifecycle(portFixDoneMsg{
+		err: wantErr,
+	})
 	final := updated.(Model)
 
 	assert.Equal(t, phaseStarting, final.phase)
@@ -390,10 +444,18 @@ func TestHandlePortConflictResult_RandomStartsFix(t *testing.T) {
 	m.phase = phasePortConflict
 	m.configPath = filepath.Join(m.projectRoot, ".shopware-project.yml")
 	m.portConflicts = []dockerpkg.PortConflict{
-		{Service: dockerpkg.ServiceWeb, Endpoint: dockerpkg.PortHTTP, Label: "Shop (Caddy)", HostPort: 8000},
+		{
+			Service:  dockerpkg.ServiceWeb,
+			Endpoint: dockerpkg.PortHTTP,
+			Label:    "Shop (Caddy)",
+			HostPort: 8000,
+		},
 	}
 
-	updated, cmd := m.handlePortConflictResult(prompt.ResultMsg{ID: portConflictID, Choice: portConflictRandom})
+	updated, cmd := m.handlePortConflictResult(prompt.ResultMsg{
+		ID:     portConflictID,
+		Choice: portConflictRandom,
+	})
 	final := updated.(Model)
 
 	assert.Equal(t, phaseStarting, final.phase)
@@ -404,7 +466,10 @@ func TestHandlePortConflictResult_QuitEmitsQuit(t *testing.T) {
 	m := newLifecycleModel(t)
 	m.phase = phasePortConflict
 
-	_, cmd := m.handlePortConflictResult(prompt.ResultMsg{ID: portConflictID, Choice: portConflictQuit})
+	_, cmd := m.handlePortConflictResult(prompt.ResultMsg{
+		ID:     portConflictID,
+		Choice: portConflictQuit,
+	})
 	assert.NotNil(t, cmd)
 	_, isQuit := cmd().(tea.QuitMsg)
 	assert.True(t, isQuit)
@@ -414,7 +479,9 @@ func TestHandlePortConflictResult_DismissedIsNoOp(t *testing.T) {
 	m := newLifecycleModel(t)
 	m.phase = phasePortConflict
 
-	updated, cmd := m.handlePortConflictResult(prompt.ResultMsg{ID: portConflictID})
+	updated, cmd := m.handlePortConflictResult(prompt.ResultMsg{
+		ID: portConflictID,
+	})
 	final := updated.(Model)
 	assert.Equal(t, phasePortConflict, final.phase)
 	assert.Nil(t, cmd)
@@ -429,7 +496,12 @@ func TestFixPortConflicts_LeavesSharedConfigUntouched(t *testing.T) {
 	m.projectRoot = dir
 	m.configPath = filepath.Join(dir, ".shopware-project.yml")
 	m.portConflicts = []dockerpkg.PortConflict{
-		{Service: dockerpkg.ServiceWeb, Endpoint: dockerpkg.PortHTTP, Label: "Shop (Caddy)", HostPort: 8000},
+		{
+			Service:  dockerpkg.ServiceWeb,
+			Endpoint: dockerpkg.PortHTTP,
+			Label:    "Shop (Caddy)",
+			HostPort: 8000,
+		},
 	}
 
 	msg := m.fixPortConflicts()()

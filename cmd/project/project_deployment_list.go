@@ -55,13 +55,25 @@ func runProjectDeploymentList(cmd *cobra.Command, target deployment.Backend, for
 	}
 
 	columns := []tui.TableColumn{
-		{Title: "Deployment", JSONKey: "deployment"},
-		{Title: "Status", JSONKey: "active"},
-		{Title: "Deployed at (UTC)", JSONKey: "deployed_at"},
+		{
+			Title:   "Deployment",
+			JSONKey: "deployment",
+		},
+		{
+			Title:   "Status",
+			JSONKey: "active",
+		},
+		{
+			Title:   "Deployed at (UTC)",
+			JSONKey: "deployed_at",
+		},
 	}
 	showHost := slices.ContainsFunc(rollouts, func(rollout deployment.Rollout) bool { return rollout.Host != "" })
 	if showHost {
-		columns = append([]tui.TableColumn{{Title: "Host", JSONKey: "host"}}, columns...)
+		columns = append([]tui.TableColumn{{
+			Title:   "Host",
+			JSONKey: "host",
+		}}, columns...)
 	}
 	table := tui.NewTable(columns...)
 	for _, rollout := range rollouts {

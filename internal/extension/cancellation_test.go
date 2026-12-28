@@ -31,7 +31,9 @@ func TestValidationStopsAfterCancellation(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	check := &cancelingCheck{cancel: cancel}
+	check := &cancelingCheck{
+		cancel: cancel,
+	}
 	validateZipFiles(ctx, root, check)
 	assert.Len(t, check.Results, 1, "the walk should stop after the first finding cancels it")
 

@@ -55,7 +55,10 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
@@ -86,8 +89,14 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
-				{Name: "symfony/amqp-messenger", Version: "v7.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "symfony/amqp-messenger",
+					Version: "v7.0.0",
+				},
 			},
 		}
 
@@ -110,8 +119,14 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
-				{Name: "shopware/elasticsearch", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "shopware/elasticsearch",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
@@ -134,8 +149,14 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
-				{Name: "symfony/redis-messenger", Version: "v7.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "symfony/redis-messenger",
+					Version: "v7.0.0",
+				},
 			},
 		}
 
@@ -158,9 +179,18 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
-				{Name: "symfony/redis-messenger", Version: "v7.0.0"},
-				{Name: "symfony/amqp-messenger", Version: "v7.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "symfony/redis-messenger",
+					Version: "v7.0.0",
+				},
+				{
+					Name:    "symfony/amqp-messenger",
+					Version: "v7.0.0",
+				},
 			},
 		}
 
@@ -179,9 +209,18 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
-				{Name: "shopware/k8s-meta", Version: "1.0.0"},
-				{Name: "symfony/redis-messenger", Version: "v7.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "shopware/k8s-meta",
+					Version: "1.0.0",
+				},
+				{
+					Name:    "symfony/redis-messenger",
+					Version: "v7.0.0",
+				},
 			},
 		}
 
@@ -240,8 +279,14 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
-				{Name: "shopware/k8s-meta", Version: "1.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "shopware/k8s-meta",
+					Version: "1.0.0",
+				},
 			},
 		}
 
@@ -258,10 +303,22 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
-				{Name: "shopware/k8s-meta", Version: "1.0.0"},
-				{Name: "symfony/redis-messenger", Version: "v7.0.0"},
-				{Name: "symfony/amqp-messenger", Version: "v7.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "shopware/k8s-meta",
+					Version: "1.0.0",
+				},
+				{
+					Name:    "symfony/redis-messenger",
+					Version: "v7.0.0",
+				},
+				{
+					Name:    "symfony/amqp-messenger",
+					Version: "v7.0.0",
+				},
 			},
 		}
 
@@ -280,13 +337,24 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
-				{Name: "shopware/k8s-meta", Version: "1.0.0"},
-				{Name: "symfony/redis-messenger", Version: "v7.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "shopware/k8s-meta",
+					Version: "1.0.0",
+				},
+				{
+					Name:    "symfony/redis-messenger",
+					Version: "v7.0.0",
+				},
 			},
 		}
 
-		result, err := envFor(lock, Environment{dedicatedWorker: true}).composeYAML()
+		result, err := envFor(lock, Environment{
+			dedicatedWorker: true,
+		}).composeYAML()
 		assert.NoError(t, err)
 
 		compose := string(result)
@@ -301,14 +369,25 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
 		result, err := envFor(lock, Environment{
 			settings: Settings{
-				ServiceWeb:    {Ports: Ports{PortHTTP: 8005}},
-				ServiceMailer: {Ports: Ports{PortHTTP: 9925}},
+				ServiceWeb: {
+					Ports: Ports{
+						PortHTTP: 8005,
+					},
+				},
+				ServiceMailer: {
+					Ports: Ports{
+						PortHTTP: 9925,
+					},
+				},
 			},
 		}).composeYAML()
 		assert.NoError(t, err)
@@ -328,15 +407,31 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
 		result, err := envFor(lock, Environment{
 			settings: Settings{
-				ServiceAdminer: {Ports: Ports{PortHTTP: PortDisabled}},
-				ServiceMailer:  {Ports: Ports{PortSMTP: PortDisabled, PortHTTP: PortDisabled}},
-				ServiceWeb:     {Ports: Ports{PortHTTPAlt: PortDisabled}},
+				ServiceAdminer: {
+					Ports: Ports{
+						PortHTTP: PortDisabled,
+					},
+				},
+				ServiceMailer: {
+					Ports: Ports{
+						PortSMTP: PortDisabled,
+						PortHTTP: PortDisabled,
+					},
+				},
+				ServiceWeb: {
+					Ports: Ports{
+						PortHTTPAlt: PortDisabled,
+					},
+				},
 			},
 		}).composeYAML()
 		assert.NoError(t, err)
@@ -364,14 +459,25 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
-				{Name: "shopware/k8s-meta", Version: "1.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "shopware/k8s-meta",
+					Version: "1.0.0",
+				},
 			},
 		}
 
 		result, err := envFor(lock, Environment{
 			settings: Settings{
-				ServiceStorage: {Ports: Ports{PortS3: 19000, PortConsole: PortDisabled}},
+				ServiceStorage: {
+					Ports: Ports{
+						PortS3:      19000,
+						PortConsole: PortDisabled,
+					},
+				},
 			},
 		}).composeYAML()
 		assert.NoError(t, err)
@@ -392,11 +498,20 @@ func TestGenerateComposeFile(t *testing.T) {
 
 	t.Run("pinned database port", func(t *testing.T) {
 		t.Parallel()
-		lock := &composer.Lock{Packages: []composer.LockPackage{{Name: "shopware/core", Version: "6.6.0.0"}}}
+		lock := &composer.Lock{
+			Packages: []composer.LockPackage{{
+				Name:    "shopware/core",
+				Version: "6.6.0.0",
+			}},
+		}
 
 		result, err := envFor(lock, Environment{
 			settings: Settings{
-				ServiceDatabase: {Ports: Ports{PortMySQL: 3307}},
+				ServiceDatabase: {
+					Ports: Ports{
+						PortMySQL: 3307,
+					},
+				},
 			},
 		}).composeYAML()
 		require.NoError(t, err)
@@ -407,7 +522,11 @@ func TestGenerateComposeFile(t *testing.T) {
 
 		result, err = envFor(lock, Environment{
 			settings: Settings{
-				ServiceDatabase: {Ports: Ports{PortMySQL: PortDisabled}},
+				ServiceDatabase: {
+					Ports: Ports{
+						PortMySQL: PortDisabled,
+					},
+				},
 			},
 		}).composeYAML()
 		require.NoError(t, err)
@@ -416,11 +535,18 @@ func TestGenerateComposeFile(t *testing.T) {
 
 	t.Run("mysql database", func(t *testing.T) {
 		t.Parallel()
-		lock := &composer.Lock{Packages: []composer.LockPackage{{Name: "shopware/core", Version: "6.6.0.0"}}}
+		lock := &composer.Lock{
+			Packages: []composer.LockPackage{{
+				Name:    "shopware/core",
+				Version: "6.6.0.0",
+			}},
+		}
 
 		result, err := envFor(lock, Environment{
 			settings: Settings{
-				ServiceDatabase: {Type: DatabaseMySQL},
+				ServiceDatabase: {
+					Type: DatabaseMySQL,
+				},
 			},
 		}).composeYAML()
 		require.NoError(t, err)
@@ -438,7 +564,10 @@ func TestGenerateComposeFile(t *testing.T) {
 
 		result, err = envFor(lock, Environment{
 			settings: Settings{
-				ServiceDatabase: {Type: DatabaseMariaDB, Version: "11.4"},
+				ServiceDatabase: {
+					Type:    DatabaseMariaDB,
+					Version: "11.4",
+				},
 			},
 		}).composeYAML()
 		require.NoError(t, err)
@@ -447,14 +576,24 @@ func TestGenerateComposeFile(t *testing.T) {
 
 	t.Run("rabbitmq queue", func(t *testing.T) {
 		t.Parallel()
-		lock := &composer.Lock{Packages: []composer.LockPackage{
-			{Name: "shopware/core", Version: "6.6.0.0"},
-			{Name: "symfony/amqp-messenger", Version: "v7.0.0"},
-		}}
+		lock := &composer.Lock{
+			Packages: []composer.LockPackage{
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "symfony/amqp-messenger",
+					Version: "v7.0.0",
+				},
+			},
+		}
 
 		result, err := envFor(lock, Environment{
 			settings: Settings{
-				ServiceQueue: {Type: QueueRabbitMQ},
+				ServiceQueue: {
+					Type: QueueRabbitMQ,
+				},
 			},
 		}).composeYAML()
 		require.NoError(t, err)
@@ -476,11 +615,18 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
-		result, err := envFor(lock, Environment{php: PHP{Version: "8.2"}}).composeYAML()
+		result, err := envFor(lock, Environment{
+			php: PHP{
+				Version: "8.2",
+			},
+		}).composeYAML()
 		assert.NoError(t, err)
 
 		compose := string(result)
@@ -492,11 +638,18 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
-		result, err := envFor(lock, Environment{php: PHP{Profiler: "xdebug"}}).composeYAML()
+		result, err := envFor(lock, Environment{
+			php: PHP{
+				Profiler: "xdebug",
+			},
+		}).composeYAML()
 		assert.NoError(t, err)
 
 		compose := string(result)
@@ -509,11 +662,20 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
-		result, err := envFor(lock, Environment{php: PHP{Profiler: "blackfire", BlackfireServerID: "my-server-id", BlackfireServerToken: "my-server-token"}}).composeYAML()
+		result, err := envFor(lock, Environment{
+			php: PHP{
+				Profiler:             "blackfire",
+				BlackfireServerID:    "my-server-id",
+				BlackfireServerToken: "my-server-token",
+			},
+		}).composeYAML()
 		assert.NoError(t, err)
 
 		compose := string(result)
@@ -530,11 +692,18 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
-		result, err := envFor(lock, Environment{php: PHP{Profiler: "blackfire"}}).composeYAML()
+		result, err := envFor(lock, Environment{
+			php: PHP{
+				Profiler: "blackfire",
+			},
+		}).composeYAML()
 		assert.NoError(t, err)
 
 		compose := string(result)
@@ -547,11 +716,19 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
-		result, err := envFor(lock, Environment{php: PHP{Profiler: "tideways", TidewaysAPIKey: "my-api-key"}}).composeYAML()
+		result, err := envFor(lock, Environment{
+			php: PHP{
+				Profiler:       "tideways",
+				TidewaysAPIKey: "my-api-key",
+			},
+		}).composeYAML()
 		assert.NoError(t, err)
 
 		compose := string(result)
@@ -567,11 +744,18 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
-		result, err := envFor(lock, Environment{php: PHP{Profiler: "tideways"}}).composeYAML()
+		result, err := envFor(lock, Environment{
+			php: PHP{
+				Profiler: "tideways",
+			},
+		}).composeYAML()
 		assert.NoError(t, err)
 
 		compose := string(result)
@@ -584,7 +768,10 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
@@ -601,7 +788,10 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
@@ -619,12 +809,20 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
-				{Name: "symfony/amqp-messenger", Version: "v7.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "symfony/amqp-messenger",
+					Version: "v7.0.0",
+				},
 			},
 		}
 
-		result, err := envFor(lock, Environment{dedicatedWorker: true}).composeYAML()
+		result, err := envFor(lock, Environment{
+			dedicatedWorker: true,
+		}).composeYAML()
 		assert.NoError(t, err)
 
 		compose := string(result)
@@ -646,9 +844,18 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
-				{Name: "symfony/amqp-messenger", Version: "v7.0.0"},
-				{Name: "shopware/elasticsearch", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
+				{
+					Name:    "symfony/amqp-messenger",
+					Version: "v7.0.0",
+				},
+				{
+					Name:    "shopware/elasticsearch",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
@@ -670,7 +877,10 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
@@ -688,11 +898,16 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 
-		result, err := envFor(lock, Environment{user: "1001:46"}).composeYAML()
+		result, err := envFor(lock, Environment{
+			user: "1001:46",
+		}).composeYAML()
 		assert.NoError(t, err)
 
 		compose := string(result)
@@ -704,7 +919,10 @@ func TestGenerateComposeFile(t *testing.T) {
 		t.Parallel()
 		lock := &composer.Lock{
 			Packages: []composer.LockPackage{
-				{Name: "shopware/core", Version: "6.6.0.0"},
+				{
+					Name:    "shopware/core",
+					Version: "6.6.0.0",
+				},
 			},
 		}
 

@@ -108,7 +108,9 @@ func TestRunCommandPreservesExecutorEnv(t *testing.T) {
 
 func TestRunCommandFallsBackToProcessEnv(t *testing.T) {
 	t.Setenv("SHOPWARE_CLI_TRANSPARENT_ENV_MARKER", "present")
-	proc := &executor.Process{Cmd: exec.CommandContext(t.Context(), "true")}
+	proc := &executor.Process{
+		Cmd: exec.CommandContext(t.Context(), "true"),
+	}
 	require.Nil(t, proc.Cmd.Env)
 	applyTransparentEnv(proc)
 	assert.Contains(t, proc.Cmd.Env, "SHOPWARE_CLI_TRANSPARENT_ENV_MARKER=present")
@@ -120,7 +122,9 @@ func TestRunCommandKeepsConfiguredStreams(t *testing.T) {
 		t.Skip("uses cat")
 	}
 	var out bytes.Buffer
-	proc := &executor.Process{Cmd: exec.CommandContext(t.Context(), "cat")}
+	proc := &executor.Process{
+		Cmd: exec.CommandContext(t.Context(), "cat"),
+	}
 	proc.Cmd.Stdin = strings.NewReader("from cobra")
 	proc.Cmd.Stdout = &out
 	require.NoError(t, RunCommand(proc))
@@ -128,8 +132,12 @@ func TestRunCommandKeepsConfiguredStreams(t *testing.T) {
 }
 
 func TestBuildCleanupPathsAreIndependent(t *testing.T) {
-	first := &shop.ConfigBuild{CleanupPaths: []string{"first-only"}}
-	second := &shop.ConfigBuild{CleanupPaths: []string{"second-only"}}
+	first := &shop.ConfigBuild{
+		CleanupPaths: []string{"first-only"},
+	}
+	second := &shop.ConfigBuild{
+		CleanupPaths: []string{"second-only"},
+	}
 	assert.Contains(t, buildCleanupPaths(first), "first-only")
 	paths := buildCleanupPaths(second)
 	assert.NotContains(t, paths, "first-only")

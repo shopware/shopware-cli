@@ -123,7 +123,10 @@ func TestEnsureContainerCABundleIntegration(t *testing.T) {
 	require.NoError(t, ca.MakeCert([]string{"myshop.shopware.local"}, leafPath, keyPath))
 
 	leaf := readLeafCertificate(t, leafPath)
-	_, err = leaf.Verify(x509.VerifyOptions{Roots: pool, DNSName: "myshop.shopware.local"})
+	_, err = leaf.Verify(x509.VerifyOptions{
+		Roots:   pool,
+		DNSName: "myshop.shopware.local",
+	})
 	assert.NoError(t, err, "leaf signed by the proxy CA must verify against the combined bundle")
 }
 

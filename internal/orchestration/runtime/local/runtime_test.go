@@ -61,9 +61,13 @@ func TestLocalHelperProcess(t *testing.T) {
 		fail(err)
 		empty, emptySet := os.LookupEnv("LOCAL_EMPTY")
 		fail(json.NewEncoder(os.Stdout).Encode(inspection{
-			Args: args[1:], Dir: dir, PWD: os.Getenv("PWD"),
-			Inherited: os.Getenv("LOCAL_INHERITED"), Override: os.Getenv("LOCAL_OVERRIDE"),
-			Empty: empty, EmptySet: emptySet,
+			Args:      args[1:],
+			Dir:       dir,
+			PWD:       os.Getenv("PWD"),
+			Inherited: os.Getenv("LOCAL_INHERITED"),
+			Override:  os.Getenv("LOCAL_OVERRIDE"),
+			Empty:     empty,
+			EmptySet:  emptySet,
 		}))
 	case "streams", "streams-exit":
 		_, err := io.WriteString(os.Stdout, "stdout")
@@ -121,7 +125,10 @@ func runHelper(t *testing.T, cmd runtime.Command, input io.Reader) (string, runt
 	defer cancel()
 
 	var output bytes.Buffer
-	process, err := local.New().Start(ctx, cmd, runtime.Options{Stdin: input, Stdout: &output})
+	process, err := local.New().Start(ctx, cmd, runtime.Options{
+		Stdin:  input,
+		Stdout: &output,
+	})
 	if err != nil {
 		return "", runtime.Result{}, err
 	}
@@ -180,9 +187,21 @@ func TestInputForwarding(t *testing.T) {
 		input io.Reader
 		want  string
 	}{
-		{name: "nil input", input: nil, want: ""},
-		{name: "reader input", input: strings.NewReader("input data"), want: "input data"},
-		{name: "null device", input: devNull, want: ""},
+		{
+			name:  "nil input",
+			input: nil,
+			want:  "",
+		},
+		{
+			name:  "reader input",
+			input: strings.NewReader("input data"),
+			want:  "input data",
+		},
+		{
+			name:  "null device",
+			input: devNull,
+			want:  "",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			output, result, err := runHelper(t, helper(t, "copy"), tc.input)
@@ -205,8 +224,18 @@ func TestTerminalIsRejected(t *testing.T) {
 		name    string
 		options runtime.Options
 	}{
-		{name: "terminal input", options: runtime.Options{Stdin: input}},
-		{name: "terminal allocation", options: runtime.Options{TTY: true}},
+		{
+			name: "terminal input",
+			options: runtime.Options{
+				Stdin: input,
+			},
+		},
+		{
+			name: "terminal allocation",
+			options: runtime.Options{
+				TTY: true,
+			},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			process, err := local.New().Start(t.Context(), helper(t, "copy"), tc.options)
@@ -219,7 +248,9 @@ func TestTerminalIsRejected(t *testing.T) {
 
 func TestStartFailures(t *testing.T) {
 	ctx := t.Context()
-	missing := runtime.Command{Name: "local-runtime-definitely-missing-executable"}
+	missing := runtime.Command{
+		Name: "local-runtime-definitely-missing-executable",
+	}
 	invalidDir := helper(t, "streams")
 	invalidDir.Dir = filepath.Join(t.TempDir(), "missing")
 	for _, tt := range []struct {
@@ -228,9 +259,22 @@ func TestStartFailures(t *testing.T) {
 		command  runtime.Command
 		cause    error
 	}{
-		{name: "missing executable", command: missing, cause: exec.ErrNotFound},
-		{name: "missing working directory", command: invalidDir, cause: os.ErrNotExist},
-		{name: "canceled context", canceled: true, command: helper(t, "streams"), cause: context.Canceled},
+		{
+			name:    "missing executable",
+			command: missing,
+			cause:   exec.ErrNotFound,
+		},
+		{
+			name:    "missing working directory",
+			command: invalidDir,
+			cause:   os.ErrNotExist,
+		},
+		{
+			name:     "canceled context",
+			canceled: true,
+			command:  helper(t, "streams"),
+			cause:    context.Canceled,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(ctx)
@@ -302,16 +346,39 @@ func TestOutputFailuresKeepExitCode(t *testing.T) {
 		stdout io.Writer
 		cause  error
 	}{
-		{name: "write error", mode: "streams-exit", stdout: failingWriter{err: failure}, cause: failure},
-		{name: "short write", mode: "streams-exit", stdout: failingWriter{short: true}, cause: io.ErrShortWrite},
+		{
+			name: "write error",
+			mode: "streams-exit",
+			stdout: failingWriter{
+				err: failure,
+			},
+			cause: failure,
+		},
+		{
+			name: "short write",
+			mode: "streams-exit",
+			stdout: failingWriter{
+				short: true,
+			},
+			cause: io.ErrShortWrite,
+		},
 		// The command must see a closed pipe instead of blocking on a full one.
-		{name: "command keeps writing", mode: "chatty-exit", stdout: failingWriter{err: failure}, cause: failure},
+		{
+			name: "command keeps writing",
+			mode: "chatty-exit",
+			stdout: failingWriter{
+				err: failure,
+			},
+			cause: failure,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
 
-			process, err := local.New().Start(ctx, helper(t, tc.mode), runtime.Options{Stdout: tc.stdout})
+			process, err := local.New().Start(ctx, helper(t, tc.mode), runtime.Options{
+				Stdout: tc.stdout,
+			})
 			require.NoError(t, err)
 
 			result, err := process.Wait()
@@ -341,8 +408,15 @@ func TestFileStreamsRemainOwnedByCaller(t *testing.T) {
 	t.Cleanup(func() { _ = stderr.Close() })
 
 	script := "if [ -f /dev/stdout ]; then printf 'regular '; fi; cat"
-	command := runtime.Command{Name: "sh", Args: []string{"-c", script}}
-	process, err := local.New().Start(t.Context(), command, runtime.Options{Stdin: input, Stdout: output, Stderr: stderr})
+	command := runtime.Command{
+		Name: "sh",
+		Args: []string{"-c", script},
+	}
+	process, err := local.New().Start(t.Context(), command, runtime.Options{
+		Stdin:  input,
+		Stdout: output,
+		Stderr: stderr,
+	})
 	require.NoError(t, err)
 
 	result, err := process.Wait()
@@ -368,7 +442,11 @@ func TestLocalDebugLoggingOmitsSensitiveData(t *testing.T) {
 	cmd := helper(t, "payloads", argumentSecret)
 	cmd.Env["LOCAL_LOGGING_SECRET"] = environmentSecret
 
-	process, err := local.New().Start(ctx, cmd, runtime.Options{Stdout: failingWriter{err: failure}})
+	process, err := local.New().Start(ctx, cmd, runtime.Options{
+		Stdout: failingWriter{
+			err: failure,
+		},
+	})
 	require.NoError(t, err)
 
 	result, err := process.Wait()

@@ -48,7 +48,10 @@ type fakeHost struct {
 }
 
 func (h *fakeHost) Start(ctx context.Context, cmd runtime.Command, options runtime.Options) (runtime.Process, error) {
-	call := clientCall{name: cmd.Name, args: slices.Clone(cmd.Args)}
+	call := clientCall{
+		name: cmd.Name,
+		args: slices.Clone(cmd.Args),
+	}
 	if options.Stdin != nil && cmd.Args[0] == "create" {
 		input, _ := io.ReadAll(options.Stdin)
 		call.input = string(input)
@@ -101,7 +104,10 @@ func (h *fakeHost) Start(ctx context.Context, cmd runtime.Command, options runti
 		_, _ = io.WriteString(options.Stderr, answer.stderr)
 	}
 
-	return &clientProcess{ctx: ctx, answer: answer}, nil
+	return &clientProcess{
+		ctx:    ctx,
+		answer: answer,
+	}, nil
 }
 
 func (h *fakeHost) called(subcommand string) []clientCall {
@@ -126,10 +132,14 @@ type clientProcess struct {
 func (p *clientProcess) Wait() (runtime.Result, error) {
 	if p.answer.block {
 		<-p.ctx.Done()
-		return runtime.Result{ExitCode: -1}, p.ctx.Err()
+		return runtime.Result{
+			ExitCode: -1,
+		}, p.ctx.Err()
 	}
 
-	return runtime.Result{ExitCode: p.answer.exitCode}, nil
+	return runtime.Result{
+		ExitCode: p.answer.exitCode,
+	}, nil
 }
 
 func (*clientProcess) Stop(context.Context) error { return nil }

@@ -27,7 +27,9 @@ func TestCommandTags(t *testing.T) {
 	SetCommandTag(TagExtensionCount, "4")
 
 	tags := CommandTags()
-	assert.Equal(t, map[string]string{TagExtensionCount: "4"}, tags)
+	assert.Equal(t, map[string]string{
+		TagExtensionCount: "4",
+	}, tags)
 
 	tags[TagExtensionCount] = "5"
 	assert.Equal(t, "4", CommandTags()[TagExtensionCount], "callers get a copy")

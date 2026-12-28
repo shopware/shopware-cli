@@ -18,7 +18,9 @@ import (
 
 func TestNewAuthenticatedRequestWithOAuthToken(t *testing.T) {
 	client := &Client{
-		Token: &oauth2.Token{AccessToken: "access-token"},
+		Token: &oauth2.Token{
+			AccessToken: "access-token",
+		},
 	}
 
 	req, err := client.NewAuthenticatedRequest(t.Context(), http.MethodGet, "https://example.com/path", nil)
@@ -64,8 +66,16 @@ func TestDoRequestHTTPError(t *testing.T) {
 }
 
 func TestIsTokenValidOAuth(t *testing.T) {
-	assert.True(t, (&Client{Token: &oauth2.Token{Expiry: time.Now().Add(time.Hour)}}).isTokenValid())
-	assert.False(t, (&Client{Token: &oauth2.Token{Expiry: time.Now().Add(30 * time.Second)}}).isTokenValid())
+	assert.True(t, (&Client{
+		Token: &oauth2.Token{
+			Expiry: time.Now().Add(time.Hour),
+		},
+	}).isTokenValid())
+	assert.False(t, (&Client{
+		Token: &oauth2.Token{
+			Expiry: time.Now().Add(30 * time.Second),
+		},
+	}).isTokenValid())
 	assert.False(t, (&Client{}).isTokenValid())
 }
 
@@ -95,7 +105,12 @@ func TestCreateApiFromTokenCache(t *testing.T) {
 	})
 
 	t.Run("expired token", func(t *testing.T) {
-		client := &Client{Token: &oauth2.Token{AccessToken: "x", Expiry: time.Now().Add(-time.Hour)}}
+		client := &Client{
+			Token: &oauth2.Token{
+				AccessToken: "x",
+				Expiry:      time.Now().Add(-time.Hour),
+			},
+		}
 		content, err := json.Marshal(client)
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(getApiTokenCacheFilePath(), content, 0o600))
@@ -106,7 +121,12 @@ func TestCreateApiFromTokenCache(t *testing.T) {
 	})
 
 	t.Run("valid token", func(t *testing.T) {
-		client := &Client{Token: &oauth2.Token{AccessToken: "cached", Expiry: time.Now().Add(time.Hour)}}
+		client := &Client{
+			Token: &oauth2.Token{
+				AccessToken: "cached",
+				Expiry:      time.Now().Add(time.Hour),
+			},
+		}
 		content, err := json.Marshal(client)
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(getApiTokenCacheFilePath(), content, 0o600))
@@ -127,7 +147,12 @@ func TestSaveAndInvalidateTokenCache(t *testing.T) {
 	nested := filepath.Join(cacheDir, "nested")
 	t.Setenv("SHOPWARE_CLI_CACHE_DIR", nested)
 
-	client := &Client{Token: &oauth2.Token{AccessToken: "save-me", Expiry: time.Now().Add(time.Hour)}}
+	client := &Client{
+		Token: &oauth2.Token{
+			AccessToken: "save-me",
+			Expiry:      time.Now().Add(time.Hour),
+		},
+	}
 	require.NoError(t, saveApiTokenToTokenCache(client))
 
 	_, err := os.Stat(getApiTokenCacheFilePath())

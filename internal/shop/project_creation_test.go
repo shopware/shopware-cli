@@ -20,12 +20,24 @@ func TestFilterInstallVersions(t *testing.T) {
 	t.Parallel()
 
 	releases := []repository.Version{
-		{Version: "6.7.12.x-dev"},
-		{Version: "6.7.12.1"},
-		{Version: "v6.7.11.1"},
-		{Version: "dev-trunk"},
-		{Version: "invalid"},
-		{Version: "6.3.0.0"},
+		{
+			Version: "6.7.12.x-dev",
+		},
+		{
+			Version: "6.7.12.1",
+		},
+		{
+			Version: "v6.7.11.1",
+		},
+		{
+			Version: "dev-trunk",
+		},
+		{
+			Version: "invalid",
+		},
+		{
+			Version: "6.3.0.0",
+		},
 	}
 
 	filtered := FilterInstallVersions(releases)
@@ -53,7 +65,12 @@ func TestResolveInstallVersion(t *testing.T) {
 		want     string
 		wantErr  bool
 	}{
-		{name: "latest stable", selected: VersionLatest, versions: versions, want: "6.6.0.0"},
+		{
+			name:     "latest stable",
+			selected: VersionLatest,
+			versions: versions,
+			want:     "6.6.0.0",
+		},
 		{
 			name:     "latest falls back to RC",
 			selected: VersionLatest,
@@ -63,10 +80,29 @@ func TestResolveInstallVersion(t *testing.T) {
 			},
 			want: "6.7.0.0-rc2",
 		},
-		{name: "exact version", selected: "6.5.8.0", versions: versions, want: "6.5.8.0"},
-		{name: "dev branch", selected: "dev-trunk", versions: versions, want: "dev-trunk"},
-		{name: "missing latest", selected: VersionLatest, wantErr: true},
-		{name: "unknown version", selected: "6.4.0.0", versions: versions, wantErr: true},
+		{
+			name:     "exact version",
+			selected: "6.5.8.0",
+			versions: versions,
+			want:     "6.5.8.0",
+		},
+		{
+			name:     "dev branch",
+			selected: "dev-trunk",
+			versions: versions,
+			want:     "dev-trunk",
+		},
+		{
+			name:     "missing latest",
+			selected: VersionLatest,
+			wantErr:  true,
+		},
+		{
+			name:     "unknown version",
+			selected: "6.4.0.0",
+			versions: versions,
+			wantErr:  true,
+		},
 	}
 
 	for _, test := range tests {
@@ -179,7 +215,9 @@ func TestShopwareProjectScaffoldNormalize(t *testing.T) {
 
 	t.Run("enables Elasticsearch for Shopware PaaS", func(t *testing.T) {
 		t.Parallel()
-		scaffold := ShopwareProjectScaffold{DeploymentMethod: DeploymentShopwarePaaS}
+		scaffold := ShopwareProjectScaffold{
+			DeploymentMethod: DeploymentShopwarePaaS,
+		}
 
 		scaffold.Normalize()
 
@@ -188,7 +226,10 @@ func TestShopwareProjectScaffoldNormalize(t *testing.T) {
 
 	t.Run("keeps the requested PHP version for a container deployment", func(t *testing.T) {
 		t.Parallel()
-		scaffold := ShopwareProjectScaffold{DeploymentMethod: DeploymentContainer, PHPVersion: "8.3"}
+		scaffold := ShopwareProjectScaffold{
+			DeploymentMethod: DeploymentContainer,
+			PHPVersion:       "8.3",
+		}
 
 		scaffold.Normalize()
 
@@ -197,7 +238,9 @@ func TestShopwareProjectScaffoldNormalize(t *testing.T) {
 
 	t.Run("falls back to the highest supported PHP version", func(t *testing.T) {
 		t.Parallel()
-		scaffold := ShopwareProjectScaffold{DeploymentMethod: DeploymentContainer}
+		scaffold := ShopwareProjectScaffold{
+			DeploymentMethod: DeploymentContainer,
+		}
 
 		scaffold.Normalize()
 
@@ -206,7 +249,9 @@ func TestShopwareProjectScaffoldNormalize(t *testing.T) {
 
 	t.Run("does not pin a PHP version without a container deployment", func(t *testing.T) {
 		t.Parallel()
-		scaffold := ShopwareProjectScaffold{DeploymentMethod: DeploymentNone}
+		scaffold := ShopwareProjectScaffold{
+			DeploymentMethod: DeploymentNone,
+		}
 
 		scaffold.Normalize()
 
@@ -261,8 +306,13 @@ func TestProjectFolderRollback(t *testing.T) {
 		name     string
 		existing bool
 	}{
-		{name: "new folder"},
-		{name: "existing folder", existing: true},
+		{
+			name: "new folder",
+		},
+		{
+			name:     "existing folder",
+			existing: true,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

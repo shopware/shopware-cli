@@ -16,11 +16,18 @@ import (
 func TestWriteListJSON(t *testing.T) {
 	entries := []directory.Integration{
 		{
-			Name: "x", DisplayName: "X", Type: directory.TypeSkill,
-			Provider: "shopware", Description: "d", Status: directory.StatusActive,
+			Name:        "x",
+			DisplayName: "X",
+			Type:        directory.TypeSkill,
+			Provider:    "shopware",
+			Description: "d",
+			Status:      directory.StatusActive,
 			// fields below must not appear in the list shape
 			Documentation: "https://example.test/x",
-			Delivery:      directory.Delivery{Kind: directory.DeliveryGit, Repository: "shopware/x"},
+			Delivery: directory.Delivery{
+				Kind:       directory.DeliveryGit,
+				Repository: "shopware/x",
+			},
 		},
 	}
 
@@ -40,7 +47,13 @@ func TestWriteListJSONEmpty(t *testing.T) {
 func TestWriteInstalledJSON(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, writeInstalled(&buf, formatJSON, []installedRow{
-		{Name: "deployment-helper", Type: directory.TypeSkill, Scope: "project", Agents: []string{"Claude Code"}, Source: "shopware/deployment-helper"},
+		{
+			Name:   "deployment-helper",
+			Type:   directory.TypeSkill,
+			Scope:  "project",
+			Agents: []string{"Claude Code"},
+			Source: "shopware/deployment-helper",
+		},
 	}))
 	assert.JSONEq(t, `[{"name":"deployment-helper","type":"skill","scope":"project","agents":["Claude Code"],"source":"shopware/deployment-helper"}]`, buf.String())
 }
@@ -59,12 +72,23 @@ func TestInstalledRecordsFiltersToCatalog(t *testing.T) {
 	listSkills = func(_ context.Context, _ string, global bool) ([]skills.Installed, error) {
 		if global {
 			return []skills.Installed{
-				{Name: "shopware-cli", Scope: "global", Agents: []string{"Claude Code"}},
-				{Name: "some-other-skill", Scope: "global"}, // not in the directory
+				{
+					Name:   "shopware-cli",
+					Scope:  "global",
+					Agents: []string{"Claude Code"},
+				},
+				{
+					Name:  "some-other-skill",
+					Scope: "global",
+				}, // not in the directory
 			}, nil
 		}
 		return []skills.Installed{
-			{Name: "deployment-helper", Scope: "project", Agents: []string{"Codex"}},
+			{
+				Name:   "deployment-helper",
+				Scope:  "project",
+				Agents: []string{"Codex"},
+			},
 		}, nil
 	}
 	t.Cleanup(func() { listSkills = prev })
@@ -96,8 +120,14 @@ func TestInstalledRecordsIncludesMCP(t *testing.T) {
 	prevMCP := listMCP
 	listMCP = func(string) ([]mcp.Installed, error) {
 		return []mcp.Installed{
-			{Name: "meteor", Source: "https://meteor.shopware.com/mcp"},
-			{Name: "some-other-mcp", Source: "https://other/mcp"}, // not in the directory
+			{
+				Name:   "meteor",
+				Source: "https://meteor.shopware.com/mcp",
+			},
+			{
+				Name:   "some-other-mcp",
+				Source: "https://other/mcp",
+			}, // not in the directory
 		}, nil
 	}
 	t.Cleanup(func() { listMCP = prevMCP })

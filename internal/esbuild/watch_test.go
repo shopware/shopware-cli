@@ -32,7 +32,9 @@ func TestRebuildEntrypointsReturnsContentAddressedPaths(t *testing.T) {
 	require.Nil(t, err)
 	t.Cleanup(esbuildContext.Dispose)
 
-	watchServer, serveErr := esbuildContext.Serve(api.ServeOptions{Host: "127.0.0.1"})
+	watchServer, serveErr := esbuildContext.Serve(api.ServeOptions{
+		Host: "127.0.0.1",
+	})
 	require.NoError(t, serveErr)
 
 	entrypoints, entrypointErr := RebuildEntrypoints(esbuildContext)
@@ -50,8 +52,16 @@ func TestRebuildEntrypointsReturnsContentAddressedPaths(t *testing.T) {
 		path   string
 		marker string
 	}{
-		{name: "javascript", path: entrypoints.JavaScript, marker: "served-marker"},
-		{name: "css", path: entrypoints.CSS, marker: ".served-marker"},
+		{
+			name:   "javascript",
+			path:   entrypoints.JavaScript,
+			marker: "served-marker",
+		},
+		{
+			name:   "css",
+			path:   entrypoints.CSS,
+			marker: ".served-marker",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			body := readServeOutput(t, watchServer, test.path)
@@ -83,7 +93,9 @@ func TestFindEntrypointsUsesEntrypointInsteadOfChunk(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	entrypoints, err := findEntrypoints(api.BuildResult{Metafile: string(metafile)})
+	entrypoints, err := findEntrypoints(api.BuildResult{
+		Metafile: string(metafile),
+	})
 
 	require.NoError(t, err)
 	assert.Equal(t, "/my-plugin-ENTRY.js", entrypoints.JavaScript)
@@ -100,7 +112,9 @@ func TestFindEntrypointsAllowsMissingCSS(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	entrypoints, err := findEntrypoints(api.BuildResult{Metafile: string(metafile)})
+	entrypoints, err := findEntrypoints(api.BuildResult{
+		Metafile: string(metafile),
+	})
 
 	require.NoError(t, err)
 	assert.Equal(t, "/my-plugin-ENTRY.js", entrypoints.JavaScript)
@@ -110,7 +124,9 @@ func TestFindEntrypointsAllowsMissingCSS(t *testing.T) {
 func TestRebuildEntrypointsReturnsBuildError(t *testing.T) {
 	buildContext := staticBuildContext{
 		result: api.BuildResult{
-			Errors: []api.Message{{Text: "build failed"}},
+			Errors: []api.Message{{
+				Text: "build failed",
+			}},
 		},
 	}
 
@@ -121,7 +137,9 @@ func TestRebuildEntrypointsReturnsBuildError(t *testing.T) {
 
 func TestFindEntrypointsReturnsMetadataErrors(t *testing.T) {
 	t.Run("malformed metafile", func(t *testing.T) {
-		_, err := findEntrypoints(api.BuildResult{Metafile: `{"outputs":`})
+		_, err := findEntrypoints(api.BuildResult{
+			Metafile: `{"outputs":`,
+		})
 
 		assert.ErrorContains(t, err, "cannot decode esbuild metafile")
 	})
@@ -134,7 +152,9 @@ func TestFindEntrypointsReturnsMetadataErrors(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		_, err = findEntrypoints(api.BuildResult{Metafile: string(metafile)})
+		_, err = findEntrypoints(api.BuildResult{
+			Metafile: string(metafile),
+		})
 
 		assert.EqualError(t, err, "esbuild emitted no JavaScript entrypoint")
 	})
@@ -149,7 +169,9 @@ func TestFindEntrypointsReturnsMetadataErrors(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		_, err = findEntrypoints(api.BuildResult{Metafile: string(metafile)})
+		_, err = findEntrypoints(api.BuildResult{
+			Metafile: string(metafile),
+		})
 
 		assert.ErrorContains(t, err, "outside the serve directory")
 	})
@@ -165,7 +187,9 @@ func TestFindEntrypointsReturnsMetadataErrors(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		_, err = findEntrypoints(api.BuildResult{Metafile: string(metafile)})
+		_, err = findEntrypoints(api.BuildResult{
+			Metafile: string(metafile),
+		})
 
 		assert.ErrorContains(t, err, "outside the serve directory")
 	})

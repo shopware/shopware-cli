@@ -17,8 +17,16 @@ func TestUpdateLocalDockerPortsCreatesFile(t *testing.T) {
 	configPath := filepath.Join(dir, ".shopware-project.yml")
 
 	require.NoError(t, UpdateLocalDockerPorts(configPath, []docker.PortOverride{
-		{Service: docker.ServiceWeb, Endpoint: docker.PortHTTP, HostPort: 52341},
-		{Service: docker.ServiceMailer, Endpoint: docker.PortHTTP, HostPort: 52342},
+		{
+			Service:  docker.ServiceWeb,
+			Endpoint: docker.PortHTTP,
+			HostPort: 52341,
+		},
+		{
+			Service:  docker.ServiceMailer,
+			Endpoint: docker.PortHTTP,
+			HostPort: 52342,
+		},
 	}))
 
 	localFile := filepath.Join(dir, ".shopware-project.local.yml")
@@ -52,8 +60,16 @@ docker:
 	require.NoError(t, os.WriteFile(localFile, []byte(existing), 0o600))
 
 	require.NoError(t, UpdateLocalDockerPorts(configPath, []docker.PortOverride{
-		{Service: docker.ServiceWeb, Endpoint: docker.PortHTTP, HostPort: 52341},
-		{Service: docker.ServiceAdminer, Endpoint: docker.PortHTTP, HostPort: 52343},
+		{
+			Service:  docker.ServiceWeb,
+			Endpoint: docker.PortHTTP,
+			HostPort: 52341,
+		},
+		{
+			Service:  docker.ServiceAdminer,
+			Endpoint: docker.PortHTTP,
+			HostPort: 52343,
+		},
 	}))
 
 	content, err := os.ReadFile(localFile)
@@ -286,19 +302,33 @@ func TestWithDockerPortOverrides(t *testing.T) {
 	assert.Equal(t, docker.Port(52341), first.DockerPorts(docker.ServiceWeb)[docker.PortHTTP])
 	assert.Nil(t, base.Docker, "the receiver must not be mutated")
 
-	second := first.WithDockerPortOverrides([]docker.PortOverride{{Service: docker.ServiceMailer, Endpoint: docker.PortHTTP, HostPort: 52342}})
+	second := first.WithDockerPortOverrides([]docker.PortOverride{{
+		Service:  docker.ServiceMailer,
+		Endpoint: docker.PortHTTP,
+		HostPort: 52342,
+	}})
 	assert.Equal(t, docker.Port(52341), second.DockerPorts(docker.ServiceWeb)[docker.PortHTTP], "existing overrides must be kept")
 	assert.Equal(t, docker.Port(52342), second.DockerPorts(docker.ServiceMailer)[docker.PortHTTP])
 	assert.Nil(t, first.DockerPorts(docker.ServiceMailer), "the receiver's services map must not be shared")
 
-	third := second.WithDockerPortOverrides([]docker.PortOverride{{Service: docker.ServiceWeb, Endpoint: docker.PortHTTPAlt, HostPort: 52343}})
+	third := second.WithDockerPortOverrides([]docker.PortOverride{{
+		Service:  docker.ServiceWeb,
+		Endpoint: docker.PortHTTPAlt,
+		HostPort: 52343,
+	}})
 	assert.Equal(t, docker.Port(52343), third.DockerPorts(docker.ServiceWeb)[docker.PortHTTPAlt])
 	assert.NotContains(t, second.DockerPorts(docker.ServiceWeb), docker.PortHTTPAlt, "the receiver's ports map must not be shared")
 
-	withSettings := &Config{Docker: &ConfigDocker{
-		PHP:      &ConfigDockerPHP{Version: "8.3"},
-		Services: ConfigDockerServices{docker.ServiceDatabase: {Type: "mysql"}},
-	}}
+	withSettings := &Config{
+		Docker: &ConfigDocker{
+			PHP: &ConfigDockerPHP{
+				Version: "8.3",
+			},
+			Services: ConfigDockerServices{docker.ServiceDatabase: {
+				Type: "mysql",
+			}},
+		},
+	}
 	merged := withSettings.WithDockerPortOverrides(webOverride(1))
 	assert.Equal(t, "8.3", merged.Docker.PHP.Version, "other docker settings are carried over")
 	assert.Equal(t, "mysql", merged.DockerServices()[docker.ServiceDatabase].Type)
@@ -310,11 +340,18 @@ func TestWriteConfigOmitsPortOverrides(t *testing.T) {
 	cfg := &Config{
 		URL: "http://localhost:8000",
 		Docker: &ConfigDocker{
-			PHP: &ConfigDockerPHP{Version: "8.3"},
+			PHP: &ConfigDockerPHP{
+				Version: "8.3",
+			},
 			Services: ConfigDockerServices{
-				docker.ServiceWeb:      {Ports: docker.Ports{docker.PortHTTP: 52341}},
-				docker.ServiceDatabase: {Type: "mysql", Ports: docker.Ports{docker.PortMySQL: 3306}},
-				docker.ServiceAdminer:  nil, // "adminer:" without a value
+				docker.ServiceWeb: {
+					Ports: docker.Ports{docker.PortHTTP: 52341},
+				},
+				docker.ServiceDatabase: {
+					Type:  "mysql",
+					Ports: docker.Ports{docker.PortMySQL: 3306},
+				},
+				docker.ServiceAdminer: nil, // "adminer:" without a value
 			},
 		},
 	}
@@ -335,5 +372,9 @@ func TestWriteConfigOmitsPortOverrides(t *testing.T) {
 }
 
 func webOverride(port int) []docker.PortOverride {
-	return []docker.PortOverride{{Service: docker.ServiceWeb, Endpoint: docker.PortHTTP, HostPort: port}}
+	return []docker.PortOverride{{
+		Service:  docker.ServiceWeb,
+		Endpoint: docker.PortHTTP,
+		HostPort: port,
+	}}
 }

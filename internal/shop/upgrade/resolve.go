@@ -94,7 +94,10 @@ func (u *ProjectUpgrader) CheckComposerResolvable(ctx context.Context, target st
 		if ctx.Err() != nil {
 			return ResolveResult{}, ctx.Err()
 		}
-		return ResolveResult{OK: false, Report: string(output)}, nil
+		return ResolveResult{
+			OK:     false,
+			Report: string(output),
+		}, nil
 	}
 
 	return ResolveResult{
@@ -118,14 +121,27 @@ func diffLocks(currentPath, resolvedPath string) []PackageChange {
 		from, existed := current[name]
 		switch {
 		case !existed:
-			changes = append(changes, PackageChange{Name: name, To: to, Op: "install"})
+			changes = append(changes, PackageChange{
+				Name: name,
+				To:   to,
+				Op:   "install",
+			})
 		case from != to:
-			changes = append(changes, PackageChange{Name: name, From: from, To: to, Op: changeOp(from, to)})
+			changes = append(changes, PackageChange{
+				Name: name,
+				From: from,
+				To:   to,
+				Op:   changeOp(from, to),
+			})
 		}
 	}
 	for name, from := range current {
 		if _, kept := resolved[name]; !kept {
-			changes = append(changes, PackageChange{Name: name, From: from, Op: "remove"})
+			changes = append(changes, PackageChange{
+				Name: name,
+				From: from,
+				Op:   "remove",
+			})
 		}
 	}
 

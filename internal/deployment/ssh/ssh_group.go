@@ -39,7 +39,11 @@ func newSSHGroup(hosts []sshHost, migrationHost string, parallelism int) (*sshGr
 	if parallelism == 0 {
 		parallelism = 2
 	}
-	g := &sshGroup{hosts: slices.Clone(hosts), migration: -1, parallelism: parallelism}
+	g := &sshGroup{
+		hosts:       slices.Clone(hosts),
+		migration:   -1,
+		parallelism: parallelism,
+	}
 	slices.SortFunc(g.hosts, func(a, b sshHost) int { return strings.Compare(a.name, b.name) })
 	for i, host := range g.hosts {
 		if host.name == "" || host.backend == nil || (i > 0 && g.hosts[i-1].name == host.name) {
@@ -194,7 +198,9 @@ func (g *sshGroup) ActivateDeployment(ctx context.Context, deployment Deployment
 	for _, row := range rows {
 		if row.Deployment.Reference == deployment.Reference {
 			return g.coordinate(ctx, deployment, sshRolloutInput{
-				Action: sshDeploymentActivate, Release: deployment.Reference, SHA256: row.SHA256,
+				Action:  sshDeploymentActivate,
+				Release: deployment.Reference,
+				SHA256:  row.SHA256,
 			}, nil, output)
 		}
 	}
@@ -240,7 +246,11 @@ func (g *sshGroup) RolloutDeployment(ctx context.Context, deployment Deployment,
 		return result, err
 	}
 	return g.coordinate(ctx, deployment, sshRolloutInput{
-		Action: sshDeploymentRollout, Release: release, Archive: archive, SHA256: hex.EncodeToString(hash.Sum(nil)), Size: size,
+		Action:  sshDeploymentRollout,
+		Release: release,
+		Archive: archive,
+		SHA256:  hex.EncodeToString(hash.Sum(nil)),
+		Size:    size,
 	}, snapshot, output)
 }
 
@@ -316,7 +326,14 @@ func (s *SSH) openDeploymentSession(ctx context.Context, input sshRolloutInput, 
 		_ = stdout.Close()
 		return nil, fmt.Errorf("cannot send deployment PHP archive: %w", errors.Join(err, waitErr))
 	}
-	return &sshDeploymentSession{cmd: cmd, stdin: stdin, stdout: stdout, reader: bufio.NewReader(stdout), input: input, output: output}, nil
+	return &sshDeploymentSession{
+		cmd:    cmd,
+		stdin:  stdin,
+		stdout: stdout,
+		reader: bufio.NewReader(stdout),
+		input:  input,
+		output: output,
+	}, nil
 }
 
 func (s *sshDeploymentSession) close() error {
@@ -393,7 +410,10 @@ func (s *sshDeploymentSession) prepare(ctx context.Context) error {
 	// Use a separate prefix buffer: remote stderr may still be writing to s.output.
 	warningOutput := s.output
 	if host, ok := warningOutput.(*hostWriter); ok {
-		warningOutput = &hostWriter{output: host.output, name: host.name}
+		warningOutput = &hostWriter{
+			output: host.output,
+			name:   host.name,
+		}
 	}
 	return waitForSSHPreparation(ctx, s.reader, s.input.Reference, warningOutput)
 }
@@ -427,7 +447,9 @@ func (g *sshGroup) coordinate(
 	if output == nil {
 		output = io.Discard
 	}
-	output = &synchronizedWriter{output: output}
+	output = &synchronizedWriter{
+		output: output,
+	}
 	base.Coordinated = true
 	base.Reference = time.Now().UTC().Format("20060102T150405Z") + "-" + rand.Text()
 	base.Deployment = deployment.Reference
@@ -468,7 +490,12 @@ func (g *sshGroup) coordinate(
 		return sessions[g.migration].result, nil
 	}
 	now := time.Now().UTC()
-	return Rollout{Reference: base.Reference, Deployment: deployment, Active: true, DeployedAt: &now}, nil
+	return Rollout{
+		Reference:  base.Reference,
+		Deployment: deployment,
+		Active:     true,
+		DeployedAt: &now,
+	}, nil
 }
 
 func (g *sshGroup) stageSessions(
@@ -499,7 +526,10 @@ func (g *sshGroup) stageSessions(
 		if input.SharedFiles, input.SharedDirectories, err = config.SharedPaths(); err != nil {
 			return err
 		}
-		session, err := host.backend.openDeploymentSession(ctx, input, &hostWriter{output: output, name: host.name})
+		session, err := host.backend.openDeploymentSession(ctx, input, &hostWriter{
+			output: output,
+			name:   host.name,
+		})
 		if err != nil {
 			statuses[i] = "failed staging; state unknown"
 			return err

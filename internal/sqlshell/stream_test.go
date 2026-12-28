@@ -61,7 +61,9 @@ func TestExecuteStream(t *testing.T) {
 	db := &fakeExecer{}
 
 	var counts []int
-	count, err := ExecuteStream(t.Context(), db, &slowReader{data: script}, func(n int) {
+	count, err := ExecuteStream(t.Context(), db, &slowReader{
+		data: script,
+	}, func(n int) {
 		counts = append(counts, n)
 	})
 	require.NoError(t, err)
@@ -91,7 +93,9 @@ func TestExecuteStreamTriggerDump(t *testing.T) {
 
 	db := &fakeExecer{}
 
-	count, err := ExecuteStream(t.Context(), db, &slowReader{data: script}, nil)
+	count, err := ExecuteStream(t.Context(), db, &slowReader{
+		data: script,
+	}, nil)
 	require.NoError(t, err)
 
 	assert.Equal(t, 3, count)
@@ -118,7 +122,9 @@ func TestExecuteStreamTrailingDelimiterDirective(t *testing.T) {
 }
 
 func TestExecuteStreamStopsOnError(t *testing.T) {
-	db := &fakeExecer{failOn: "two"}
+	db := &fakeExecer{
+		failOn: "two",
+	}
 
 	count, err := ExecuteStream(t.Context(), db, strings.NewReader("SELECT one; SELECT two; SELECT three;"), nil)
 	require.Error(t, err)

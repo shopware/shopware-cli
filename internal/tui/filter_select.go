@@ -43,7 +43,9 @@ func FilterSelect(ctx context.Context, title, help string, items []FilterSelectI
 	m := &filterSelectModel{
 		title: title,
 		help:  help,
-		list:  NewFilterList(FilterListOptions{Items: filterItems}),
+		list: NewFilterList(FilterListOptions{
+			Items: filterItems,
+		}),
 	}
 
 	p := tea.NewProgram(m, tea.WithContext(ctx))
@@ -124,9 +126,18 @@ func (m *filterSelectModel) render() string {
 	b.WriteString(m.list.View(innerWidth))
 	b.WriteString("\n\n")
 	b.WriteString(ShortcutBar(
-		Shortcut{Key: "↑/↓", Label: "Choose"},
-		Shortcut{Key: "enter", Label: "Confirm"},
-		Shortcut{Key: "esc", Label: "Cancel"},
+		Shortcut{
+			Key:   "↑/↓",
+			Label: "Choose",
+		},
+		Shortcut{
+			Key:   "enter",
+			Label: "Confirm",
+		},
+		Shortcut{
+			Key:   "esc",
+			Label: "Cancel",
+		},
 	))
 
 	return b.String()

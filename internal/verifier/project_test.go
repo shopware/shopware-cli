@@ -174,8 +174,14 @@ func TestProjectBuiltinPHPVersion(t *testing.T) {
 		extensionVersion string
 		wantSyntaxError  bool
 	}{
-		{name: "project target"},
-		{name: "extension override", extensionVersion: "7.4", wantSyntaxError: true},
+		{
+			name: "project target",
+		},
+		{
+			name:             "extension override",
+			extensionVersion: "7.4",
+			wantSyntaxError:  true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plugin := testhelper.PluginComposer("test/plugin", "1.0.0", `TestPlugin\TestPlugin`)

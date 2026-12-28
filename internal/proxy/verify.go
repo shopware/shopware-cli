@@ -115,7 +115,10 @@ func runChecks(ctx context.Context, checks []verifyCheck) []CheckResult {
 	for _, check := range checks {
 		err := check.run(ctx)
 
-		result := CheckResult{Name: check.name, Err: err}
+		result := CheckResult{
+			Name: check.name,
+			Err:  err,
+		}
 		if err != nil {
 			result.Hint = check.hint
 			result.Pending = check.idle != nil && check.idle(ctx, err)
@@ -267,7 +270,9 @@ func checkTraefik(ctx context.Context) error {
 		return errors.New("the shared proxy container is not running")
 	}
 
-	conn, err := (&net.Dialer{Timeout: 2 * time.Second}).DialContext(ctx, "tcp", "127.0.0.1:443")
+	conn, err := (&net.Dialer{
+		Timeout: 2 * time.Second,
+	}).DialContext(ctx, "tcp", "127.0.0.1:443")
 	if err != nil {
 		return fmt.Errorf("port 443 is not reachable: %w", err)
 	}
@@ -288,7 +293,9 @@ func checkHTTPS(ctx context.Context, pingHostname string) error {
 		Timeout: 5 * time.Second,
 		Transport: &http.Transport{
 			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-				return (&net.Dialer{Timeout: 2 * time.Second}).DialContext(ctx, network, "127.0.0.1:443")
+				return (&net.Dialer{
+					Timeout: 2 * time.Second,
+				}).DialContext(ctx, network, "127.0.0.1:443")
 			},
 		},
 	}

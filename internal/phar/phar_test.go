@@ -66,7 +66,9 @@ func TestWriteInvalidInput(t *testing.T) {
 	for i, name := range []string{"", ".", "../escape", "/absolute", "a/../b", "a//b", "a\\b", "a\x00b", "C:/file", "dir/", strings.Repeat("a", 1024*1024)} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			var out bytes.Buffer
-			assert.Error(t, Write(&out, testStub, map[string][]byte{name: {}}))
+			assert.Error(t, Write(&out, testStub, map[string][]byte{
+				name: {},
+			}))
 			assert.Empty(t, out.Bytes())
 		})
 	}

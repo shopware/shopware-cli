@@ -71,9 +71,17 @@ func TestPHPConstraintCheck(t *testing.T) {
 
 func TestPHPConstraintForShopwareVersion(t *testing.T) {
 	releases := []repository.Version{
-		{Version: "v6.6.0.0", Require: map[string]string{"php": "~8.2.0 || ~8.3.0"}},
-		{Version: "dev-trunk", Require: map[string]string{"php": "~8.3.0 || ~8.4.0"}},
-		{Version: "6.5.0.0"},
+		{
+			Version: "v6.6.0.0",
+			Require: map[string]string{"php": "~8.2.0 || ~8.3.0"},
+		},
+		{
+			Version: "dev-trunk",
+			Require: map[string]string{"php": "~8.3.0 || ~8.4.0"},
+		},
+		{
+			Version: "6.5.0.0",
+		},
 	}
 
 	t.Run("looks up a released version ignoring the v prefix", func(t *testing.T) {

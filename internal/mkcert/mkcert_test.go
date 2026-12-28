@@ -71,7 +71,9 @@ func testMakeCert(t *testing.T, existingRSA bool) {
 		key, err := rsa.GenerateKey(rand.Reader, 3072)
 		require.NoError(t, err)
 		template := &x509.Certificate{
-			Subject:               pkix.Name{CommonName: "existing mkcert CA"},
+			Subject: pkix.Name{
+				CommonName: "existing mkcert CA",
+			},
 			SubjectKeyId:          []byte{1, 2, 3, 4},
 			NotBefore:             time.Now().Add(-time.Hour),
 			NotAfter:              time.Now().AddDate(10, 0, 0),
@@ -82,11 +84,17 @@ func testMakeCert(t *testing.T, existingRSA bool) {
 		}
 		der, err := x509.CreateCertificate(rand.Reader, template, template, key.Public(), key)
 		require.NoError(t, err)
-		originalCA = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+		originalCA = pem.EncodeToMemory(&pem.Block{
+			Type:  "CERTIFICATE",
+			Bytes: der,
+		})
 		require.NoError(t, os.WriteFile(filepath.Join(CAROOT(), rootName), originalCA, 0o644))
 		keyDER, err := x509.MarshalPKCS8PrivateKey(key)
 		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(filepath.Join(CAROOT(), rootKeyName), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o400))
+		require.NoError(t, os.WriteFile(filepath.Join(CAROOT(), rootKeyName), pem.EncodeToMemory(&pem.Block{
+			Type:  "PRIVATE KEY",
+			Bytes: keyDER,
+		}), 0o400))
 	}
 
 	ca, created, err := LoadOrCreateCA()
@@ -120,7 +128,10 @@ func testMakeCert(t *testing.T, existingRSA bool) {
 	roots := x509.NewCertPool()
 	roots.AddCert(ca.Cert)
 
-	_, err = cert.Verify(x509.VerifyOptions{Roots: roots, DNSName: "my-shop.127.0.0.1.sslip.io"})
+	_, err = cert.Verify(x509.VerifyOptions{
+		Roots:   roots,
+		DNSName: "my-shop.127.0.0.1.sslip.io",
+	})
 	assert.NoError(t, err)
 
 	// The key must be PKCS#8, the format mkcert writes and reads.
@@ -141,13 +152,25 @@ func testMakeCert(t *testing.T, existingRSA bool) {
 	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	server.TLS = &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}
+	server.TLS = &tls.Config{
+		Certificates: []tls.Certificate{pair},
+		MinVersion:   tls.VersionTLS12,
+	}
 	server.StartTLS()
 	t.Cleanup(server.Close)
 	for _, version := range []uint16{tls.VersionTLS12, tls.VersionTLS13} {
-		transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: version, MaxVersion: version}}
+		transport := &http.Transport{
+			TLSClientConfig: &tls.Config{
+				RootCAs:    roots,
+				MinVersion: version,
+				MaxVersion: version,
+			},
+		}
 		t.Cleanup(transport.CloseIdleConnections)
-		client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
+		client := &http.Client{
+			Transport: transport,
+			Timeout:   5 * time.Second,
+		}
 		request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL, nil)
 		require.NoError(t, err)
 		response, err := client.Do(request)

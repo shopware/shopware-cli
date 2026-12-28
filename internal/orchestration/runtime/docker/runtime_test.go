@@ -25,8 +25,15 @@ func TestCommandRunsInOwnContainer(t *testing.T) {
 		Image: "tools:1",
 		User:  "1000:1000",
 		Mounts: []runtime.ContainerMount{
-			{Source: "/home/dev/shop", Target: "/workspace"},
-			{Source: "/home/dev/cache", Target: "/cache", ReadOnly: true},
+			{
+				Source: "/home/dev/shop",
+				Target: "/workspace",
+			},
+			{
+				Source:   "/home/dev/cache",
+				Target:   "/cache",
+				ReadOnly: true,
+			},
 		},
 	}
 	cmd := runtime.Command{
@@ -64,7 +71,13 @@ func TestCommandRunsInOwnContainer(t *testing.T) {
 func TestInputKeepsContainerInputOpen(t *testing.T) {
 	host := &fakeHost{}
 
-	_, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "cat"}, runtime.Options{Stdin: strings.NewReader("input")})
+	_, err := run(t, host, docker.Options{
+		Image: "tools:1",
+	}, runtime.Command{
+		Name: "cat",
+	}, runtime.Options{
+		Stdin: strings.NewReader("input"),
+	})
 
 	require.NoError(t, err)
 	assert.Contains(t, host.called("create")[0].args, "--interactive")
@@ -73,9 +86,17 @@ func TestInputKeepsContainerInputOpen(t *testing.T) {
 
 func TestFailedAttachRemovesContainer(t *testing.T) {
 	failure := errors.New("cannot start client")
-	host := &fakeHost{replies: map[string]reply{"start": {startErr: failure}}}
+	host := &fakeHost{
+		replies: map[string]reply{"start": {
+			startErr: failure,
+		}},
+	}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.ErrorIs(t, err, failure)
 	assert.Len(t, host.called("rm"), 1)
@@ -84,7 +105,13 @@ func TestFailedAttachRemovesContainer(t *testing.T) {
 func TestTerminalAllocationIsUnsupported(t *testing.T) {
 	host := &fakeHost{}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{TTY: true})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "true",
+	}, runtime.Options{
+		TTY: true,
+	})
 
 	require.ErrorIs(t, err, runtime.ErrUnsupported)
 	assert.Empty(t, host.calls)
@@ -98,10 +125,22 @@ func TestDebugLoggingOmitsSensitiveData(t *testing.T) {
 
 	const environmentSecret = "environment-secret-not-for-logs"
 
-	host := &fakeHost{replies: map[string]reply{"start": {stdout: "stdout-payload-not-for-logs"}}}
-	command := runtime.Command{Name: "tool", Args: []string{argumentSecret}, Env: map[string]string{"TOKEN": environmentSecret}}
+	host := &fakeHost{
+		replies: map[string]reply{"start": {
+			stdout: "stdout-payload-not-for-logs",
+		}},
+	}
+	command := runtime.Command{
+		Name: "tool",
+		Args: []string{argumentSecret},
+		Env:  map[string]string{"TOKEN": environmentSecret},
+	}
 
-	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, command, runtime.Options{Stdout: io.Discard})
+	process, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(ctx, command, runtime.Options{
+		Stdout: io.Discard,
+	})
 	require.NoError(t, err)
 
 	_, err = process.Wait()
@@ -124,7 +163,11 @@ func TestCancelledCommandStartsNoEngineCall(t *testing.T) {
 
 	host := &fakeHost{}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(ctx, runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Empty(t, host.calls)
@@ -133,13 +176,18 @@ func TestCancelledCommandStartsNoEngineCall(t *testing.T) {
 func TestDerivedRuntimeOverridesOnlyWhatItNames(t *testing.T) {
 	host := &fakeHost{}
 	base := docker.New(host, docker.Options{
-		Image:  "php:1",
-		User:   "1000:1000",
-		Mounts: []runtime.ContainerMount{{Source: "/project", Target: "/project"}},
+		Image: "php:1",
+		User:  "1000:1000",
+		Mounts: []runtime.ContainerMount{{
+			Source: "/project",
+			Target: "/project",
+		}},
 	})
 
 	for _, target := range []*docker.Runtime{base.WithImage("node:1").WithUser("node"), base.WithImage("node:2"), base} {
-		process, err := target.Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+		process, err := target.Start(t.Context(), runtime.Command{
+			Name: "true",
+		}, runtime.Options{})
 		require.NoError(t, err)
 
 		_, err = process.Wait()
@@ -161,19 +209,42 @@ func TestDerivedRuntimeOverridesOnlyWhatItNames(t *testing.T) {
 
 func TestDerivedRuntimeAddsReplacesAndDropsMounts(t *testing.T) {
 	host := &fakeHost{}
-	base := docker.New(host, docker.Options{Image: "php:1", Mounts: []runtime.ContainerMount{
-		{Source: "/project", Target: "/project"},
-		{Type: runtime.MountVolume, Source: "tools", Target: "/tools"},
-	}})
+	base := docker.New(host, docker.Options{
+		Image: "php:1",
+		Mounts: []runtime.ContainerMount{
+			{
+				Source: "/project",
+				Target: "/project",
+			},
+			{
+				Type:   runtime.MountVolume,
+				Source: "tools",
+				Target: "/tools",
+			},
+		},
+	})
 	derived := base.WithMounts(
-		runtime.ContainerMount{Type: runtime.MountVolume, Source: "cache", Target: "/cache"},
-		runtime.ContainerMount{Source: "/other", Target: "/project", ReadOnly: true},
+		runtime.ContainerMount{
+			Type:   runtime.MountVolume,
+			Source: "cache",
+			Target: "/cache",
+		},
+		runtime.ContainerMount{
+			Source:   "/other",
+			Target:   "/project",
+			ReadOnly: true,
+		},
 	)
 
-	replaced := base.WithoutMounts().WithMounts(runtime.ContainerMount{Source: "/only", Target: "/only"})
+	replaced := base.WithoutMounts().WithMounts(runtime.ContainerMount{
+		Source: "/only",
+		Target: "/only",
+	})
 
 	for _, target := range []*docker.Runtime{derived, replaced, base} {
-		process, err := target.Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+		process, err := target.Start(t.Context(), runtime.Command{
+			Name: "true",
+		}, runtime.Options{})
 		require.NoError(t, err)
 
 		_, err = process.Wait()

@@ -233,16 +233,20 @@ func TestThemeJSON_UnmarshalJSON(t *testing.T) {
 		shouldError  bool
 	}{
 		{
-			name:         "valid theme.json",
-			jsonContent:  `{"previewMedia": "preview.png"}`,
-			expectedJSON: themeJSON{PreviewMedia: "preview.png"},
-			shouldError:  false,
+			name:        "valid theme.json",
+			jsonContent: `{"previewMedia": "preview.png"}`,
+			expectedJSON: themeJSON{
+				PreviewMedia: "preview.png",
+			},
+			shouldError: false,
 		},
 		{
-			name:         "theme.json with additional fields",
-			jsonContent:  `{"previewMedia": "test.jpg", "otherField": "value"}`,
-			expectedJSON: themeJSON{PreviewMedia: "test.jpg"},
-			shouldError:  false,
+			name:        "theme.json with additional fields",
+			jsonContent: `{"previewMedia": "test.jpg", "otherField": "value"}`,
+			expectedJSON: themeJSON{
+				PreviewMedia: "test.jpg",
+			},
+			shouldError: false,
 		},
 		{
 			name:        "invalid JSON",
@@ -250,10 +254,12 @@ func TestThemeJSON_UnmarshalJSON(t *testing.T) {
 			shouldError: true,
 		},
 		{
-			name:         "empty JSON object",
-			jsonContent:  `{}`,
-			expectedJSON: themeJSON{PreviewMedia: ""},
-			shouldError:  false,
+			name:        "empty JSON object",
+			jsonContent: `{}`,
+			expectedJSON: themeJSON{
+				PreviewMedia: "",
+			},
+			shouldError: false,
 		},
 	}
 

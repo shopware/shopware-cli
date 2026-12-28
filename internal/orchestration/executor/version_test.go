@@ -52,7 +52,11 @@ func TestVersionReportsProbeFailures(t *testing.T) {
 					return nil, err
 				}
 
-				return completedProcess{result: runtime.Result{ExitCode: 3}}, nil
+				return completedProcess{
+					result: runtime.Result{
+						ExitCode: 3,
+					},
+				}, nil
 			},
 			wantText: "broken installation",
 		},
@@ -86,7 +90,11 @@ func TestVersionReportsOnlyTheEndOfLongProbeOutput(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			target := runtimeFunc(func(_ context.Context, _ runtime.Command, options runtime.Options) (runtime.Process, error) {
-				return completedProcess{result: runtime.Result{ExitCode: write(options)}}, nil
+				return completedProcess{
+					result: runtime.Result{
+						ExitCode: write(options),
+					},
+				}, nil
 			})
 
 			_, err := executor.New(target).PHP().Version(t.Context())
@@ -106,14 +114,19 @@ type blockingProcess struct {
 
 func (p blockingProcess) Wait() (runtime.Result, error) {
 	<-p.done
-	return runtime.Result{ExitCode: -1}, p.err()
+	return runtime.Result{
+		ExitCode: -1,
+	}, p.err()
 }
 
 func TestVersionGivesUpOnHangingCommand(t *testing.T) {
 	// The bubble's fake clock lets the probe time out without waiting for it.
 	synctest.Test(t, func(t *testing.T) {
 		target := runtimeFunc(func(ctx context.Context, _ runtime.Command, _ runtime.Options) (runtime.Process, error) {
-			return blockingProcess{done: ctx.Done(), err: ctx.Err}, nil
+			return blockingProcess{
+				done: ctx.Done(),
+				err:  ctx.Err,
+			}, nil
 		})
 		start := time.Now()
 

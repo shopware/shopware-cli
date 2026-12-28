@@ -76,7 +76,9 @@ func TestIncludeFilters(t *testing.T) {
 func TestInvalidPattern(t *testing.T) {
 	t.Parallel()
 
-	_, err := renderChangelog(nil, Config{Pattern: "("})
+	_, err := renderChangelog(nil, Config{
+		Pattern: "(",
+	})
 
 	assert.ErrorContains(t, err, `cannot compile changelog pattern "("`)
 }
@@ -84,7 +86,9 @@ func TestInvalidPattern(t *testing.T) {
 func TestInvalidVariablePattern(t *testing.T) {
 	t.Parallel()
 
-	_, err := renderChangelog(nil, Config{Variables: map[string]string{"ticket": "["}})
+	_, err := renderChangelog(nil, Config{
+		Variables: map[string]string{"ticket": "["},
+	})
 
 	assert.ErrorContains(t, err, `cannot compile changelog variable ticket pattern "["`)
 }
@@ -92,7 +96,9 @@ func TestInvalidVariablePattern(t *testing.T) {
 func TestInvalidTemplate(t *testing.T) {
 	t.Parallel()
 
-	_, err := renderChangelog(nil, Config{Template: "{{ .Commits"})
+	_, err := renderChangelog(nil, Config{
+		Template: "{{ .Commits",
+	})
 
 	assert.ErrorContains(t, err, "cannot parse changelog template")
 }

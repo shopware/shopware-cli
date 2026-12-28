@@ -38,7 +38,10 @@ type ClientService struct {
 }
 
 func NewApiClient(ctx context.Context, shopUrl string, credentials OAuthCredentials, httpClient *http.Client) (*Client, error) {
-	shopClient := &Client{url: shopUrl, client: httpClient}
+	shopClient := &Client{
+		url:    shopUrl,
+		client: httpClient,
+	}
 	shopClient.common.Client = shopClient
 
 	shopClient.Info = (*InfoService)(&shopClient.common)
@@ -191,7 +194,9 @@ func checkResponse(r *http.Response) error {
 		return nil
 	}
 
-	errorResponse := &ResponseError{Response: r}
+	errorResponse := &ResponseError{
+		Response: r,
+	}
 
 	data, err := io.ReadAll(r.Body)
 	if err == nil && data != nil {

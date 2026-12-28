@@ -149,9 +149,17 @@ func TestCollectStoreLanguageInfo(t *testing.T) {
 		MetaDescription:    "Meta desc",
 		Highlights:         "h1\nh2",
 		Features:           "f1\nf2",
-		Tags:               []StoreTag{{Name: "tag1"}},
-		Videos:             []StoreVideo{{URL: "https://video"}},
-		Faqs:               []StoreFaq{{Question: "Q?", Answer: "A!", Position: 1}},
+		Tags: []StoreTag{{
+			Name: "tag1",
+		}},
+		Videos: []StoreVideo{{
+			URL: "https://video",
+		}},
+		Faqs: []StoreFaq{{
+			Question: "Q?",
+			Answer:   "A!",
+			Position: 1,
+		}},
 	}
 
 	require.NoError(t, collectStoreLanguageInfo(dir, lang, info))
@@ -193,30 +201,50 @@ func TestPullExtensionStoreInfo(t *testing.T) {
 	storeExt.Id = 42
 	storeExt.Name = "TestPlugin"
 	storeExt.IconURL = assetSrv.URL + "/icon.png"
-	storeExt.StandardLocale = Locale{Name: "en_GB"}
+	storeExt.StandardLocale = Locale{
+		Name: "en_GB",
+	}
 	storeExt.AutomaticBugfixVersionCompatibility = true
-	storeExt.ProductType = &StoreProductType{Name: "extension"}
-	storeExt.Localizations = []Locale{{Name: "de_DE"}, {Name: "en_GB"}}
-	storeExt.StoreAvailabilities = []StoreAvailablity{{Name: "global"}}
+	storeExt.ProductType = &StoreProductType{
+		Name: "extension",
+	}
+	storeExt.Localizations = []Locale{{
+		Name: "de_DE",
+	}, {
+		Name: "en_GB",
+	}}
+	storeExt.StoreAvailabilities = []StoreAvailablity{{
+		Name: "global",
+	}}
 	storeExt.Demos = []ExtensionDemo{{
-		Type:          StoreDemoType{Name: "frontend"},
-		Link:          "https://demo.example",
-		Localization:  Locale{Name: "de_DE"},
+		Type: StoreDemoType{
+			Name: "frontend",
+		},
+		Link: "https://demo.example",
+		Localization: Locale{
+			Name: "de_DE",
+		},
 		LoginName:     "demo",
 		LoginPassword: "secret",
 	}}
 	storeExt.Infos = []*ExtensionInfo{
 		{
-			Locale:             Locale{Name: "de_DE"},
+			Locale: Locale{
+				Name: "de_DE",
+			},
 			Name:               "DE Label",
 			ShortDescription:   "DE Short",
 			Description:        "DE Description",
 			InstallationManual: "DE Manual",
 			MetaTitle:          "DE Meta",
-			Tags:               []StoreTag{{Name: "zahlung"}},
+			Tags: []StoreTag{{
+				Name: "zahlung",
+			}},
 		},
 		{
-			Locale:             Locale{Name: "en_GB"},
+			Locale: Locale{
+				Name: "en_GB",
+			},
 			Name:               "EN Label",
 			ShortDescription:   "EN Short",
 			Description:        "EN Description",
@@ -244,7 +272,9 @@ func TestPullExtensionStoreInfo(t *testing.T) {
 		config: &extension.Config{},
 	}
 
-	require.NoError(t, PullExtensionStoreInfo(t.Context(), producer, zipExt, PullOptions{HTTPClient: assetSrv.Client()}))
+	require.NoError(t, PullExtensionStoreInfo(t.Context(), producer, zipExt, PullOptions{
+		HTTPClient: assetSrv.Client(),
+	}))
 
 	// assets downloaded
 	icon, err := os.ReadFile(filepath.Join(extDir, "src/Resources/store/icon.png"))

@@ -11,7 +11,10 @@ func FailedAt(step string, err error) error {
 	if err == nil {
 		return nil
 	}
-	return &FailedStepError{Step: step, Err: err}
+	return &FailedStepError{
+		Step: step,
+		Err:  err,
+	}
 }
 
 func (e *FailedStepError) Error() string { return e.Err.Error() }

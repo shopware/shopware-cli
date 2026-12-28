@@ -41,7 +41,9 @@ func newTestModel(t *testing.T) Model {
 		projectRoot: "/tmp/project",
 		config:      &shop.Config{},
 	}
-	m.host = app.New(app.Options{DisableDefaultKeys: true})
+	m.host = app.New(app.Options{
+		DisableDefaultKeys: true,
+	})
 	return m
 }
 
@@ -51,23 +53,36 @@ func topOverlay(m Model) app.Overlay {
 }
 
 func keyRune(r rune) tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)})
+	return tea.KeyPressMsg(tea.Key{
+		Code: r,
+		Text: string(r),
+	})
 }
 
 func keyCtrl(r rune) tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: r, Mod: tea.ModCtrl})
+	return tea.KeyPressMsg(tea.Key{
+		Code: r,
+		Mod:  tea.ModCtrl,
+	})
 }
 
 func keySpecial(code rune) tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: code})
+	return tea.KeyPressMsg(tea.Key{
+		Code: code,
+	})
 }
 
 func keyShiftTabMsg() tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: tea.KeyTab, Mod: tea.ModShift})
+	return tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyTab,
+		Mod:  tea.ModShift,
+	})
 }
 
 func TestNew_InitializesFields(t *testing.T) {
-	cfg := &shop.Config{URL: "http://example.test"}
+	cfg := &shop.Config{
+		URL: "http://example.test",
+	}
 	env := &shop.EnvironmentConfig{}
 	opts := Options{
 		ProjectRoot: "/tmp/x",
@@ -198,7 +213,10 @@ func TestHandleStopConfirmResult_FromInstallFailedScreen(t *testing.T) {
 	m := newTestModel(t)
 	m.phase = phaseInstallFailed
 	m.dockerMode = true
-	updated, cmd := m.handleStopConfirmResult(prompt.ResultMsg{ID: stopConfirmID, Choice: stopConfirmCancel})
+	updated, cmd := m.handleStopConfirmResult(prompt.ResultMsg{
+		ID:     stopConfirmID,
+		Choice: stopConfirmCancel,
+	})
 	assert.Equal(t, phaseInstallFailed, updated.(Model).phase)
 	assert.Nil(t, cmd)
 
@@ -206,7 +224,10 @@ func TestHandleStopConfirmResult_FromInstallFailedScreen(t *testing.T) {
 	m = newTestModel(t)
 	m.phase = phaseInstallFailed
 	m.dockerMode = true
-	_, cmd = m.handleStopConfirmResult(prompt.ResultMsg{ID: stopConfirmID, Choice: stopConfirmQuit})
+	_, cmd = m.handleStopConfirmResult(prompt.ResultMsg{
+		ID:     stopConfirmID,
+		Choice: stopConfirmQuit,
+	})
 	require.NotNil(t, cmd)
 	_, isQuit := cmd().(tea.QuitMsg)
 	assert.True(t, isQuit)
@@ -215,7 +236,10 @@ func TestHandleStopConfirmResult_FromInstallFailedScreen(t *testing.T) {
 	m = newTestModel(t)
 	m.phase = phaseInstallFailed
 	m.dockerMode = true
-	updated, cmd = m.handleStopConfirmResult(prompt.ResultMsg{ID: stopConfirmID, Choice: stopConfirmStop})
+	updated, cmd = m.handleStopConfirmResult(prompt.ResultMsg{
+		ID:     stopConfirmID,
+		Choice: stopConfirmStop,
+	})
 	assert.Equal(t, phaseStopping, updated.(Model).phase)
 	assert.NotNil(t, cmd)
 }
@@ -258,7 +282,9 @@ func TestUpdateKeyPress_PhaseInstallFailed_RestartRunsFullInstall(t *testing.T) 
 		currentStep: 4,
 		done:        true,
 		showLogs:    true,
-		failure:     &installFailure{category: installFailureMigration},
+		failure: &installFailure{
+			category: installFailureMigration,
+		},
 	}
 	m.install.language = "de-DE"
 	m.install.currency = "EUR"
@@ -289,8 +315,10 @@ func TestUpdateKeyPress_PhaseInstallFailed_CancelOpensDashboard(t *testing.T) {
 	m.overlayLines = []string{"output from failed attempt"}
 	m.installProg = installProgress{
 		showLogs: true,
-		failure:  &installFailure{category: installFailureMigration},
-		action:   installFailureActionCancel,
+		failure: &installFailure{
+			category: installFailureMigration,
+		},
+		action: installFailureActionCancel,
 	}
 
 	updated, cmd := m.updateInstallFailed(keySpecial(tea.KeyEnter))
@@ -455,7 +483,9 @@ func TestUpdateDashboardKeys_CtrlCDockerModeOpensConfirm(t *testing.T) {
 
 func TestUpdateConfigTab_EnterOnSaveWritesConfig(t *testing.T) {
 	dir := t.TempDir()
-	cfg := &shop.Config{URL: "http://localhost:8000"}
+	cfg := &shop.Config{
+		URL: "http://localhost:8000",
+	}
 	m := newTestModel(t)
 	m.config = cfg
 	m.projectRoot = dir
@@ -657,19 +687,33 @@ func TestStopWatcher_NoEntryStillEmitsMsg(t *testing.T) {
 }
 
 func TestMergeLocalProfilerSecrets_NilSrcIsNoOp(t *testing.T) {
-	dst := &shop.Config{Docker: &shop.ConfigDocker{PHP: &shop.ConfigDockerPHP{Version: "8.4"}}}
+	dst := &shop.Config{
+		Docker: &shop.ConfigDocker{
+			PHP: &shop.ConfigDockerPHP{
+				Version: "8.4",
+			},
+		},
+	}
 	mergeLocalProfilerSecrets(dst, nil)
 	assert.Equal(t, "8.4", dst.Docker.PHP.Version)
 }
 
 func TestMergeLocalProfilerSecrets_NilDockerOrPHPIsNoOp(t *testing.T) {
-	dst := &shop.Config{Docker: &shop.ConfigDocker{PHP: &shop.ConfigDockerPHP{Version: "8.4"}}}
+	dst := &shop.Config{
+		Docker: &shop.ConfigDocker{
+			PHP: &shop.ConfigDockerPHP{
+				Version: "8.4",
+			},
+		},
+	}
 
 	mergeLocalProfilerSecrets(dst, &shop.Config{})
 	assert.Equal(t, "8.4", dst.Docker.PHP.Version)
 	assert.Empty(t, dst.Docker.PHP.BlackfireServerID)
 
-	mergeLocalProfilerSecrets(dst, &shop.Config{Docker: &shop.ConfigDocker{}})
+	mergeLocalProfilerSecrets(dst, &shop.Config{
+		Docker: &shop.ConfigDocker{},
+	})
 	assert.Empty(t, dst.Docker.PHP.BlackfireServerID)
 }
 
@@ -714,7 +758,11 @@ func TestMergeLocalProfilerSecrets_EmptySrcValuesDoNotOverwriteDst(t *testing.T)
 }
 
 func TestView_DoesNotPanicForEachPhase(t *testing.T) {
-	ctx := app.Context{Width: 120, Height: 40, MainHeight: 36}
+	ctx := app.Context{
+		Width:      120,
+		Height:     40,
+		MainHeight: 36,
+	}
 	phases := []phase{
 		phaseDashboard,
 		phaseStarting,
@@ -743,7 +791,12 @@ func TestView_DoesNotPanicForEachPhase(t *testing.T) {
 		}
 		if p == phasePortConflict {
 			m.portConflicts = []dockerpkg.PortConflict{
-				{Service: dockerpkg.ServiceWeb, Endpoint: dockerpkg.PortHTTP, Label: "Shop (Caddy)", HostPort: 8000},
+				{
+					Service:  dockerpkg.ServiceWeb,
+					Endpoint: dockerpkg.PortHTTP,
+					Label:    "Shop (Caddy)",
+					HostPort: 8000,
+				},
 			}
 		}
 
@@ -791,7 +844,11 @@ func TestView_InstallFailedToggledLogsShowOverlay(t *testing.T) {
 	}
 	m.overlayLines = append(m.overlayLines, "SQLSTATE boom")
 
-	view := m.View(app.Context{Width: 100, Height: 30, MainHeight: 26})
+	view := m.View(app.Context{
+		Width:      100,
+		Height:     30,
+		MainHeight: 26,
+	})
 	assert.Contains(t, view, "SQLSTATE boom")
 	assert.Contains(t, view, "Installation failed")
 	assert.Contains(t, view, "Restart Installation")
@@ -949,7 +1006,10 @@ func captureDevEvents(t *testing.T) *[]devEvent {
 
 	events := &[]devEvent{}
 	record := func(name string, tags map[string]string) {
-		*events = append(*events, devEvent{name: name, tags: tags})
+		*events = append(*events, devEvent{
+			name: name,
+			tags: tags,
+		})
 	}
 	trackEvent, trackEventNow = record, record
 	return events
@@ -986,10 +1046,26 @@ func TestExitResultNamesHowTheProgramEnded(t *testing.T) {
 		runErr error
 		want   string
 	}{
-		{name: "sigterm", runErr: nil, want: "terminated"},
-		{name: "external sigint", runErr: fmt.Errorf("%w: %w", tea.ErrProgramKilled, tea.ErrInterrupted), want: "interrupted"},
-		{name: "recovered panic", runErr: fmt.Errorf("%w: %w", tea.ErrProgramKilled, tea.ErrProgramPanic), want: "panic"},
-		{name: "lost terminal", runErr: fmt.Errorf("%w: %w", tea.ErrProgramKilled, errors.New("read /dev/stdin: input/output error")), want: "error"},
+		{
+			name:   "sigterm",
+			runErr: nil,
+			want:   "terminated",
+		},
+		{
+			name:   "external sigint",
+			runErr: fmt.Errorf("%w: %w", tea.ErrProgramKilled, tea.ErrInterrupted),
+			want:   "interrupted",
+		},
+		{
+			name:   "recovered panic",
+			runErr: fmt.Errorf("%w: %w", tea.ErrProgramKilled, tea.ErrProgramPanic),
+			want:   "panic",
+		},
+		{
+			name:   "lost terminal",
+			runErr: fmt.Errorf("%w: %w", tea.ErrProgramKilled, errors.New("read /dev/stdin: input/output error")),
+			want:   "error",
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, exitResult(tt.runErr))
@@ -1035,7 +1111,10 @@ func TestPanicWhileStoppingContainersSendsOneEnd(t *testing.T) {
 	m.telemetry = newTelemetryState(true)
 
 	m.startDashboard()
-	updated, _ := m.handleStopConfirmResult(prompt.ResultMsg{ID: stopConfirmID, Choice: stopConfirmStop})
+	updated, _ := m.handleStopConfirmResult(prompt.ResultMsg{
+		ID:     stopConfirmID,
+		Choice: stopConfirmStop,
+	})
 	updated.(Model).reportExit(fmt.Errorf("%w: %w", tea.ErrProgramKilled, tea.ErrProgramPanic))
 
 	require.Len(t, *events, 2)
@@ -1073,10 +1152,20 @@ func TestWatcherPrepFailureReportsTheStep(t *testing.T) {
 	m := newTestModel(t)
 	m.telemetry = newTelemetryState(false)
 
-	updated, _ := m.updateWatcherMsg(watcherStartedMsg{name: watcherAdmin, handle: &watcherHandle{}, proxied: true})
+	updated, _ := m.updateWatcherMsg(watcherStartedMsg{
+		name:    watcherAdmin,
+		handle:  &watcherHandle{},
+		proxied: true,
+	})
 	m = updated.(Model)
-	stepErr := &extension.WatcherStepError{Step: extension.WatcherStepFeatureDump, Err: errors.New("exit status 1")}
-	updated, _ = m.updateWatcherMsg(watcherRunningMsg{name: watcherAdmin, err: fmt.Errorf("starting admin watcher: %w", stepErr)})
+	stepErr := &extension.WatcherStepError{
+		Step: extension.WatcherStepFeatureDump,
+		Err:  errors.New("exit status 1"),
+	}
+	updated, _ = m.updateWatcherMsg(watcherRunningMsg{
+		name: watcherAdmin,
+		err:  fmt.Errorf("starting admin watcher: %w", stepErr),
+	})
 	m = updated.(Model)
 
 	require.Len(t, *events, 1)
@@ -1094,15 +1183,26 @@ func TestWatcherPhasesFollowTheLifecycle(t *testing.T) {
 	m := newTestModel(t)
 	m.telemetry = newTelemetryState(false)
 
-	updated, _ := m.updateWatcherMsg(watcherStartedMsg{name: watcherAdmin, handle: &watcherHandle{}})
+	updated, _ := m.updateWatcherMsg(watcherStartedMsg{
+		name:   watcherAdmin,
+		handle: &watcherHandle{},
+	})
 	m = updated.(Model)
-	updated, _ = m.updateWatcherMsg(watcherRunningMsg{name: watcherAdmin})
+	updated, _ = m.updateWatcherMsg(watcherRunningMsg{
+		name: watcherAdmin,
+	})
 	m = updated.(Model)
 	assert.Equal(t, "starting", m.telemetry.watcherRuns[watcherAdmin].phase)
 
-	updated, _ = m.updateWatcherMsg(watcherProbeMsg{name: watcherAdmin, url: "http://127.0.0.1:1", ready: true})
+	updated, _ = m.updateWatcherMsg(watcherProbeMsg{
+		name:  watcherAdmin,
+		url:   "http://127.0.0.1:1",
+		ready: true,
+	})
 	m = updated.(Model)
-	updated, _ = m.updateWatcherMsg(logDoneMsg{source: watcherAdmin})
+	updated, _ = m.updateWatcherMsg(logDoneMsg{
+		source: watcherAdmin,
+	})
 	m = updated.(Model)
 
 	require.Len(t, *events, 1)
@@ -1116,7 +1216,10 @@ func TestStopWhilePreparingReportsUserStopped(t *testing.T) {
 	m := newTestModel(t)
 	m.telemetry = newTelemetryState(false)
 
-	updated, _ := m.updateWatcherMsg(watcherStartedMsg{name: watcherAdmin, handle: &watcherHandle{}})
+	updated, _ := m.updateWatcherMsg(watcherStartedMsg{
+		name:   watcherAdmin,
+		handle: &watcherHandle{},
+	})
 	m = updated.(Model)
 	m.overview.adminWatchStarting = true
 
@@ -1127,7 +1230,10 @@ func TestStopWhilePreparingReportsUserStopped(t *testing.T) {
 	assert.False(t, isTracked)
 
 	// The cancelled preparation reports back, but the run was already counted.
-	_, _ = m.updateWatcherMsg(watcherRunningMsg{name: watcherAdmin, err: context.Canceled})
+	_, _ = m.updateWatcherMsg(watcherRunningMsg{
+		name: watcherAdmin,
+		err:  context.Canceled,
+	})
 
 	require.Len(t, *events, 1)
 	assert.Equal(t, "user_stopped", (*events)[0].tags[tracking.TagResult])
@@ -1138,7 +1244,10 @@ func TestQuitDuringTaskReportsRunningWatchers(t *testing.T) {
 	events := captureDevEvents(t)
 	m := newTestModel(t)
 	m.telemetry = newTelemetryState(false)
-	updated, _ := m.updateWatcherMsg(watcherStartedMsg{name: watcherAdmin, handle: &watcherHandle{}})
+	updated, _ := m.updateWatcherMsg(watcherStartedMsg{
+		name:   watcherAdmin,
+		handle: &watcherHandle{},
+	})
 	m = updated.(Model)
 	m.phase = phaseTask
 	m.telemetry.beginTask("cache-clear")
@@ -1162,11 +1271,18 @@ func TestWatcherProbeStopsWithAReasonAfterTheDeadline(t *testing.T) {
 	m.watchers[watcherAdmin] = &watcherHandle{}
 	m.overview.adminWatchRunning = true
 
-	updated, cmd := m.updateWatcherMsg(watcherProbeMsg{name: watcherAdmin, url: "http://127.0.0.1:1"})
+	updated, cmd := m.updateWatcherMsg(watcherProbeMsg{
+		name: watcherAdmin,
+		url:  "http://127.0.0.1:1",
+	})
 	assert.NotNil(t, cmd, "an unanswered probe within the deadline keeps polling")
 	assert.NotContains(t, updated.(Model).overview.renderWatchers(), "not responding")
 
-	updated, cmd = m.updateWatcherMsg(watcherProbeMsg{name: watcherAdmin, url: "http://127.0.0.1:1", failure: "connection refused"})
+	updated, cmd = m.updateWatcherMsg(watcherProbeMsg{
+		name:    watcherAdmin,
+		url:     "http://127.0.0.1:1",
+		failure: "connection refused",
+	})
 	assert.Nil(t, cmd, "polling must stop once the deadline has passed")
 
 	view := updated.(Model).overview.renderWatchers()

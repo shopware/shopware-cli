@@ -7,9 +7,16 @@ import (
 )
 
 func psContainer(service, state string, ports map[int]int) composePSContainer {
-	c := composePSContainer{Name: "proj-" + service + "-1", Service: service, State: state}
+	c := composePSContainer{
+		Name:    "proj-" + service + "-1",
+		Service: service,
+		State:   state,
+	}
 	for target, published := range ports {
-		c.Publishers = append(c.Publishers, composePSPublisher{TargetPort: target, PublishedPort: published})
+		c.Publishers = append(c.Publishers, composePSPublisher{
+			TargetPort:    target,
+			PublishedPort: published,
+		})
 	}
 	return c
 }
@@ -32,14 +39,33 @@ func TestClassifyContainersPlainMode(t *testing.T) {
 	assert.Equal(t, 8002, env.WebPort, "the web container's published shop port")
 
 	assert.ElementsMatch(t, []DiscoveredService{
-		{Name: "Adminer", URL: "http://127.0.0.1:9080", Username: "root", Password: "root"},
-		{Name: "Mailpit", URL: "http://127.0.0.1:8025"},
-		{Name: "Queue", URL: "http://127.0.0.1:15672", Username: "guest", Password: "guest"},
+		{
+			Name:     "Adminer",
+			URL:      "http://127.0.0.1:9080",
+			Username: "root",
+			Password: "root",
+		},
+		{
+			Name: "Mailpit",
+			URL:  "http://127.0.0.1:8025",
+		},
+		{
+			Name:     "Queue",
+			URL:      "http://127.0.0.1:15672",
+			Username: "guest",
+			Password: "guest",
+		},
 	}, env.Services, "database is hidden, cache has no UI endpoint, unknown services are skipped")
 
 	assert.ElementsMatch(t, []BackgroundProcess{
-		{Name: "Queue worker", Running: true},
-		{Name: "Scheduled tasks", Running: false},
+		{
+			Name:    "Queue worker",
+			Running: true,
+		},
+		{
+			Name:    "Scheduled tasks",
+			Running: false,
+		},
 	}, env.Background)
 }
 
@@ -57,8 +83,18 @@ func TestClassifyContainersProxyMode(t *testing.T) {
 	assert.Zero(t, env.WebPort, "proxied web publishes no host port")
 
 	assert.ElementsMatch(t, []DiscoveredService{
-		{Name: "Adminer", URL: "https://adminer.my-shop.local", Username: "root", Password: "root"},
-		{Name: "Storage (S3)", URL: "https://storage.my-shop.local", Username: "shopware", Password: "shopware"},
+		{
+			Name:     "Adminer",
+			URL:      "https://adminer.my-shop.local",
+			Username: "root",
+			Password: "root",
+		},
+		{
+			Name:     "Storage (S3)",
+			URL:      "https://storage.my-shop.local",
+			Username: "shopware",
+			Password: "shopware",
+		},
 	}, env.Services, "proxied services resolve to their subdomain; storage-init is hidden; a stopped service is not reachable")
 }
 

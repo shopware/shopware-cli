@@ -25,7 +25,9 @@ func testCreds() CredentialStep {
 }
 
 func credKey(code rune) tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: code})
+	return tea.KeyPressMsg(tea.Key{
+		Code: code,
+	})
 }
 
 func TestCredentialStep_FocusMovesAndClamps(t *testing.T) {
@@ -77,7 +79,10 @@ func TestCredentialStep_ShortPasswordBlocksSubmit(t *testing.T) {
 	assert.NotEmpty(t, c.PasswordErr())
 
 	// Typing into the password clears the error.
-	c.HandleKey(tea.KeyPressMsg(tea.Key{Code: 'x', Text: "x"}))
+	c.HandleKey(tea.KeyPressMsg(tea.Key{
+		Code: 'x',
+		Text: "x",
+	}))
 	assert.Empty(t, c.PasswordErr())
 }
 
@@ -94,7 +99,10 @@ func TestCredentialStep_SwitchTogglesEcho(t *testing.T) {
 	assert.True(t, c.PasswordMasked())
 
 	// Typed keys are swallowed while the switch has focus.
-	c.HandleKey(tea.KeyPressMsg(tea.Key{Code: 'x', Text: "x"}))
+	c.HandleKey(tea.KeyPressMsg(tea.Key{
+		Code: 'x',
+		Text: "x",
+	}))
 	assert.Equal(t, "shopware", c.Password())
 }
 
@@ -114,10 +122,16 @@ func TestCredentialStep_ArrowsSetEcho(t *testing.T) {
 	assert.True(t, c.PasswordMasked())
 
 	// l and h mirror right and left, as in ConfirmNav.
-	c.HandleKey(tea.KeyPressMsg(tea.Key{Code: 'l', Text: "l"}))
+	c.HandleKey(tea.KeyPressMsg(tea.Key{
+		Code: 'l',
+		Text: "l",
+	}))
 	assert.False(t, c.PasswordMasked())
 
-	c.HandleKey(tea.KeyPressMsg(tea.Key{Code: 'h', Text: "h"}))
+	c.HandleKey(tea.KeyPressMsg(tea.Key{
+		Code: 'h',
+		Text: "h",
+	}))
 	assert.True(t, c.PasswordMasked())
 }
 
@@ -129,7 +143,10 @@ func TestCredentialStep_ArrowsInPasswordFieldKeepMask(t *testing.T) {
 	assert.True(t, c.PasswordMasked())
 
 	// h and l stay typeable outside the switch.
-	c.HandleKey(tea.KeyPressMsg(tea.Key{Code: 'l', Text: "l"}))
+	c.HandleKey(tea.KeyPressMsg(tea.Key{
+		Code: 'l',
+		Text: "l",
+	}))
 	assert.Equal(t, "shopwarel", c.Password())
 }
 
@@ -156,18 +173,25 @@ func TestCredentialStep_EnterOnSwitchWithBadPasswordRefocusesPassword(t *testing
 func TestCredentialStep_TypingReachesFocusedInput(t *testing.T) {
 	c := NewCredentialStep(CredentialStepOptions{})
 	c.Focus(CredFocusUsername)
-	c.HandleKey(tea.KeyPressMsg(tea.Key{Code: 'a', Text: "a"}))
+	c.HandleKey(tea.KeyPressMsg(tea.Key{
+		Code: 'a',
+		Text: "a",
+	}))
 	assert.Equal(t, "a", c.Username())
 }
 
 func TestCredentialStep_PasteReachesFocusedInput(t *testing.T) {
 	c := NewCredentialStep(CredentialStepOptions{})
 	c.Focus(CredFocusUsername)
-	c.HandlePaste(tea.PasteMsg{Content: "pasted-user"})
+	c.HandlePaste(tea.PasteMsg{
+		Content: "pasted-user",
+	})
 	assert.Equal(t, "pasted-user", c.Username())
 
 	c.Focus(CredFocusPassword)
-	c.HandlePaste(tea.PasteMsg{Content: "pasted-pass"})
+	c.HandlePaste(tea.PasteMsg{
+		Content: "pasted-pass",
+	})
 	assert.Equal(t, "pasted-pass", c.Password())
 }
 

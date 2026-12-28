@@ -44,16 +44,26 @@ func NewSystemConfigRule(key string, omit bool, hasValue bool, value any) (Syste
 		return SystemConfigRule{}, fmt.Errorf("system_config key %q sets omit and value", key)
 	}
 	if omit || !hasValue {
-		return SystemConfigRule{Key: key, Omit: true}, nil
+		return SystemConfigRule{
+			Key:  key,
+			Omit: true,
+		}, nil
 	}
 	if text, ok := value.(string); ok {
 		text = strings.TrimSpace(text)
 		if strings.HasPrefix(text, "faker.") {
-			return SystemConfigRule{Key: key, Faker: text}, nil
+			return SystemConfigRule{
+				Key:   key,
+				Faker: text,
+			}, nil
 		}
 	}
 
-	return SystemConfigRule{Key: key, HasValue: true, Value: value}, nil
+	return SystemConfigRule{
+		Key:      key,
+		HasValue: true,
+		Value:    value,
+	}, nil
 }
 
 // BuildSystemConfigAnonymization returns the configuration_value rewrite and

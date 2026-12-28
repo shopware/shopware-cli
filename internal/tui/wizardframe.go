@@ -33,7 +33,9 @@ type WizardFrame struct {
 
 // NewWizardFrame creates a wizard frame.
 func NewWizardFrame(opts WizardFrameOptions) WizardFrame {
-	return WizardFrame{opts: opts}
+	return WizardFrame{
+		opts: opts,
+	}
 }
 
 // Render implements the component contract.

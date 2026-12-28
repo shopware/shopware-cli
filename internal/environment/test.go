@@ -60,7 +60,11 @@ type SSHProber func(ctx context.Context, cfg *shop.EnvironmentSSHConfig) executo
 
 // Test checks connection, configuration and capabilities of one environment.
 func Test(ctx context.Context, name string, env *shop.EnvironmentConfig, probe SSHProber) Result {
-	result := Result{Name: name, Target: Target(env), TestedAt: time.Now()}
+	result := Result{
+		Name:     name,
+		Target:   Target(env),
+		TestedAt: time.Now(),
+	}
 
 	switch env.Type {
 	case executor.TypeSSH:
@@ -68,10 +72,21 @@ func Test(ctx context.Context, name string, env *shop.EnvironmentConfig, probe S
 	case "", executor.TypeLocal, executor.TypeDocker, executor.TypeSymfonyCLI:
 		testLocal(env, &result)
 	default:
-		notRun := func(checkName string) Check { return Check{Name: checkName, State: CheckSkipped, Summary: "not run"} }
+		notRun := func(checkName string) Check {
+			return Check{
+				Name:    checkName,
+				State:   CheckSkipped,
+				Summary: "not run",
+			}
+		}
 		result.Checks = []Check{
 			notRun(CheckConnection),
-			{Name: CheckConfiguration, State: CheckFail, Summary: "unsupported type", Detail: "unsupported environment type: " + env.Type},
+			{
+				Name:    CheckConfiguration,
+				State:   CheckFail,
+				Summary: "unsupported type",
+				Detail:  "unsupported environment type: " + env.Type,
+			},
 			notRun(CheckCapabilities),
 		}
 		result.Reason = "unsupported type"
@@ -112,29 +127,56 @@ func sshEndpoint(cfg *shop.EnvironmentSSHConfig) string {
 }
 
 func testLocal(env *shop.EnvironmentConfig, result *Result) {
-	configuration := Check{Name: CheckConfiguration, State: CheckOK, Summary: "url set"}
+	configuration := Check{
+		Name:    CheckConfiguration,
+		State:   CheckOK,
+		Summary: "url set",
+	}
 	if env.URL == "" {
-		configuration = Check{Name: CheckConfiguration, State: CheckFail, Summary: "url missing"}
+		configuration = Check{
+			Name:    CheckConfiguration,
+			State:   CheckFail,
+			Summary: "url missing",
+		}
 		result.Reason, result.Fix = "url missing", SettingURL
 		result.Hint = "Set the shop URL of this environment."
 	}
 
 	result.Checks = []Check{
-		{Name: CheckConnection, State: CheckSkipped, Summary: "runs on this machine"},
+		{
+			Name:    CheckConnection,
+			State:   CheckSkipped,
+			Summary: "runs on this machine",
+		},
 		configuration,
-		{Name: CheckCapabilities, State: CheckSkipped, Summary: "not checked for " + result.Target + " environments"},
+		{
+			Name:    CheckCapabilities,
+			State:   CheckSkipped,
+			Summary: "not checked for " + result.Target + " environments",
+		},
 	}
 	result.Ready = configuration.State == CheckOK
 }
 
 func testSSH(ctx context.Context, env *shop.EnvironmentConfig, probe SSHProber, result *Result) {
-	notRun := func(name string) Check { return Check{Name: name, State: CheckSkipped, Summary: "not run"} }
+	notRun := func(name string) Check {
+		return Check{
+			Name:    name,
+			State:   CheckSkipped,
+			Summary: "not run",
+		}
+	}
 
 	hosts, _, err := env.SSH.ResolveHosts()
 	if err != nil {
 		result.Checks = []Check{
 			notRun(CheckConnection),
-			{Name: CheckConfiguration, State: CheckFail, Summary: "incomplete", Detail: err.Error()},
+			{
+				Name:    CheckConfiguration,
+				State:   CheckFail,
+				Summary: "incomplete",
+				Detail:  err.Error(),
+			},
 			notRun(CheckCapabilities),
 		}
 		result.Reason = "configuration incomplete"
@@ -153,7 +195,12 @@ func testSSH(ctx context.Context, env *shop.EnvironmentConfig, probe SSHProber, 
 				detail = host.Name + ": " + reason
 			}
 			result.Checks = []Check{
-				{Name: CheckConnection, State: CheckFail, Summary: "unreachable", Detail: detail},
+				{
+					Name:    CheckConnection,
+					State:   CheckFail,
+					Summary: "unreachable",
+					Detail:  detail,
+				},
 				notRun(CheckConfiguration),
 				notRun(CheckCapabilities),
 			}
@@ -168,14 +215,22 @@ func testSSH(ctx context.Context, env *shop.EnvironmentConfig, probe SSHProber, 
 	if len(hosts) > 1 {
 		reachable = fmt.Sprintf("%d hosts reachable · %.1fs", len(hosts), slowest.Seconds())
 	}
-	connection := Check{Name: CheckConnection, State: CheckOK, Summary: reachable}
+	connection := Check{
+		Name:    CheckConnection,
+		State:   CheckOK,
+		Summary: reachable,
+	}
 
 	set := "host and directory set"
 	if env.URL != "" {
 		set = "url, host and directory set"
 	}
 
-	configuration := Check{Name: CheckConfiguration, State: CheckOK, Summary: set}
+	configuration := Check{
+		Name:    CheckConfiguration,
+		State:   CheckOK,
+		Summary: set,
+	}
 	var undeployed string
 	for i, found := range probes {
 		host := hosts[i]
@@ -202,8 +257,10 @@ func testSSH(ctx context.Context, env *shop.EnvironmentConfig, probe SSHProber, 
 	result.Ready = true
 	if undeployed != "" {
 		result.Checks = []Check{connection, configuration, {
-			Name: CheckCapabilities, State: CheckWarn, Summary: "deployment pending",
-			Detail: undeployed + " does not exist yet",
+			Name:    CheckCapabilities,
+			State:   CheckWarn,
+			Summary: "deployment pending",
+			Detail:  undeployed + " does not exist yet",
 		}}
 		result.Limited = true
 		result.Hint = "Deploy the project to initialize the missing directory."
@@ -213,8 +270,10 @@ func testSSH(ctx context.Context, env *shop.EnvironmentConfig, probe SSHProber, 
 	if len(env.SSH.Hosts) > 0 {
 		result.Limited = true
 		result.Checks = []Check{connection, configuration, {
-			Name: CheckCapabilities, State: CheckWarn, Summary: "deployments only",
-			Detail: "console, logs, dump and sql need a single-host environment (ssh.host)",
+			Name:    CheckCapabilities,
+			State:   CheckWarn,
+			Summary: "deployments only",
+			Detail:  "console, logs, dump and sql need a single-host environment (ssh.host)",
 		}}
 		return
 	}
@@ -233,7 +292,11 @@ func testSSH(ctx context.Context, env *shop.EnvironmentConfig, probe SSHProber, 
 		missing = append(missing, "logs: var/log not found")
 	}
 
-	capability := Check{Name: CheckCapabilities, State: CheckOK, Summary: strings.Join(capabilities, ", ")}
+	capability := Check{
+		Name:    CheckCapabilities,
+		State:   CheckOK,
+		Summary: strings.Join(capabilities, ", "),
+	}
 	if len(missing) > 0 {
 		result.Limited = true
 		capability.State = CheckWarn
@@ -250,24 +313,40 @@ func testSSH(ctx context.Context, env *shop.EnvironmentConfig, probe SSHProber, 
 func sshHostFailure(cfg *shop.EnvironmentSSHConfig, found executor.SSHProbe) (Check, string, Setting) {
 	switch {
 	case !found.Directory && !found.ParentDirectory:
-		return Check{Name: CheckConfiguration, State: CheckFail, Summary: "directory missing",
-				Detail: cfg.Directory + " and its parent do not exist on the remote host"},
+		return Check{
+				Name:    CheckConfiguration,
+				State:   CheckFail,
+				Summary: "directory missing",
+				Detail:  cfg.Directory + " and its parent do not exist on the remote host",
+			},
 			"Edit Directory, or create the parent directory on the remote host. The first deployment creates the directory itself.", SettingDirectory
 	case cfg.BecomeUser != "" && !found.DeploymentPHP:
-		return Check{Name: CheckCapabilities, State: CheckFail, Summary: "deployment PHP unavailable",
-				Detail: fmt.Sprintf("PHP could not run as %q through passwordless sudo", cfg.BecomeUser)},
+		return Check{
+				Name:    CheckCapabilities,
+				State:   CheckFail,
+				Summary: "deployment PHP unavailable",
+				Detail:  fmt.Sprintf("PHP could not run as %q through passwordless sudo", cfg.BecomeUser),
+			},
 			"Check ssh.become_user in the project config, the PHP binary, and the SSH login's sudo permissions.", ""
 	case (found.Directory || cfg.BecomeUser == "") && !found.PHP:
 		php := cfg.PHPBinary
 		if php == "" {
 			php = "php"
 		}
-		return Check{Name: CheckCapabilities, State: CheckFail, Summary: "php not found",
-				Detail: fmt.Sprintf("%q does not run as the SSH login", php)},
+		return Check{
+				Name:    CheckCapabilities,
+				State:   CheckFail,
+				Summary: "php not found",
+				Detail:  fmt.Sprintf("%q does not run as the SSH login", php),
+			},
 			"Edit PHP binary and point it at the PHP of the remote host, e.g. /usr/bin/php8.3.", SettingPHPBinary
 	case found.Directory && !found.Console:
-		return Check{Name: CheckConfiguration, State: CheckFail, Summary: "not a Shopware project",
-				Detail: "bin/console not found in " + cfg.Directory},
+		return Check{
+				Name:    CheckConfiguration,
+				State:   CheckFail,
+				Summary: "not a Shopware project",
+				Detail:  "bin/console not found in " + cfg.Directory,
+			},
 			"Edit Directory and point it at the project root on the remote host.", SettingDirectory
 	default:
 		return Check{}, "", ""

@@ -21,7 +21,11 @@ type extensionDetail struct {
 }
 
 func newExtensionDetail(result backend.ExtensionResult, targetLabel string, resolved bool) extensionDetail {
-	return extensionDetail{result: result, targetLabel: targetLabel, resolved: resolved}
+	return extensionDetail{
+		result:      result,
+		targetLabel: targetLabel,
+		resolved:    resolved,
+	}
 }
 
 func (d *extensionDetail) Init() tea.Cmd { return nil }
@@ -74,7 +78,11 @@ func (d *extensionDetail) headline() (title, badge string, kind tui.Variant, tex
 }
 
 func (d *extensionDetail) View(width, height int) string {
-	modal := tui.NewModal(tui.ModalOptions{MaxWidth: 100, AreaWidth: width, AreaHeight: height})
+	modal := tui.NewModal(tui.ModalOptions{
+		MaxWidth:   100,
+		AreaWidth:  width,
+		AreaHeight: height,
+	})
 	innerWidth := modal.ContentWidth()
 
 	title, badge, kind, text := d.headline()
@@ -85,13 +93,25 @@ func (d *extensionDetail) View(width, height int) string {
 		tui.DimStyle.Render(d.targetLabel),
 	))
 	b.WriteString("\n\n")
-	b.WriteString(tui.NewStatusStrip(tui.StatusStripOptions{Variant: kind, Label: badge, Message: text}).Render())
+	b.WriteString(tui.NewStatusStrip(tui.StatusStripOptions{
+		Variant: kind,
+		Label:   badge,
+		Message: text,
+	}).Render())
 	b.WriteString("\n\n")
 
-	b.WriteString(tui.NewTwoColumn(tui.TwoColumnOptions{Width: innerWidth, LeftWidth: innerWidth * 2 / 5, Left: d.viewLeft(), Right: d.viewRight()}).Render())
+	b.WriteString(tui.NewTwoColumn(tui.TwoColumnOptions{
+		Width:     innerWidth,
+		LeftWidth: innerWidth * 2 / 5,
+		Left:      d.viewLeft(),
+		Right:     d.viewRight(),
+	}).Render())
 	b.WriteString("\n\n")
 
-	b.WriteString(tui.ShortcutBar(tui.Shortcut{Key: "esc", Label: "Back"}))
+	b.WriteString(tui.ShortcutBar(tui.Shortcut{
+		Key:   "esc",
+		Label: "Back",
+	}))
 
 	return modal.Render(b.String())
 }

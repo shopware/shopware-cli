@@ -53,7 +53,9 @@ func recordedArgs(t *testing.T, argsFile string) []string {
 func TestDockerExecutorOmitsTWhenTTYRequested(t *testing.T) {
 	ctx, cancel := context.WithCancel(WithTTY(t.Context()))
 	t.Cleanup(cancel)
-	exec := &DockerExecutor{projectRoot: "/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/project",
+	}
 
 	for _, p := range []*Process{
 		exec.ConsoleCommand(ctx, "cache:clear"),
@@ -66,7 +68,9 @@ func TestDockerExecutorOmitsTWhenTTYRequested(t *testing.T) {
 }
 
 func TestDockerExecutorPassesTByDefault(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/project",
+	}
 
 	for _, p := range []*Process{
 		exec.ConsoleCommand(t.Context(), "cache:clear"),
@@ -92,7 +96,9 @@ func TestDockerStopEnvironment(t *testing.T) {
 		},
 		{
 			name: "down removes volumes",
-			opts: StopOptions{RemoveVolumes: true},
+			opts: StopOptions{
+				RemoveVolumes: true,
+			},
 			want: []string{"compose", "down", "--volumes"},
 		},
 		{
@@ -104,8 +110,10 @@ func TestDockerStopEnvironment(t *testing.T) {
 		{
 			name:        "pinned project with volumes",
 			projectName: "sw-shop-abc123",
-			opts:        StopOptions{RemoveVolumes: true},
-			want:        []string{"compose", "-p", "sw-shop-abc123", "down", "--volumes"},
+			opts: StopOptions{
+				RemoveVolumes: true,
+			},
+			want: []string{"compose", "-p", "sw-shop-abc123", "down", "--volumes"},
 		},
 	}
 
@@ -114,7 +122,10 @@ func TestDockerStopEnvironment(t *testing.T) {
 			argsFile := filepath.Join(t.TempDir(), "args.txt")
 			writeRecordingDocker(t, argsFile)
 
-			dockerExec := &DockerExecutor{projectRoot: t.TempDir(), composeProjectName: tc.projectName}
+			dockerExec := &DockerExecutor{
+				projectRoot:        t.TempDir(),
+				composeProjectName: tc.projectName,
+			}
 
 			require.NoError(t, dockerExec.StopEnvironment(t.Context(), tc.opts))
 
@@ -131,7 +142,11 @@ func TestDockerExecutorStopEnvironmentRemovesInstallLockWithData(t *testing.T) {
 		lock := filepath.Join(root, "install.lock")
 		require.NoError(t, os.WriteFile(lock, nil, 0o644))
 
-		err := (&DockerExecutor{projectRoot: root}).StopEnvironment(t.Context(), StopOptions{RemoveVolumes: true})
+		err := (&DockerExecutor{
+			projectRoot: root,
+		}).StopEnvironment(t.Context(), StopOptions{
+			RemoveVolumes: true,
+		})
 
 		require.NoError(t, err)
 		assert.NoFileExists(t, lock)
@@ -142,14 +157,20 @@ func TestDockerExecutorStopEnvironmentRemovesInstallLockWithData(t *testing.T) {
 		lock := filepath.Join(root, "install.lock")
 		require.NoError(t, os.WriteFile(lock, nil, 0o644))
 
-		err := (&DockerExecutor{projectRoot: root}).StopEnvironment(t.Context(), StopOptions{})
+		err := (&DockerExecutor{
+			projectRoot: root,
+		}).StopEnvironment(t.Context(), StopOptions{})
 
 		require.NoError(t, err)
 		assert.FileExists(t, lock)
 	})
 
 	t.Run("succeeds without install.lock", func(t *testing.T) {
-		err := (&DockerExecutor{projectRoot: t.TempDir()}).StopEnvironment(t.Context(), StopOptions{RemoveVolumes: true})
+		err := (&DockerExecutor{
+			projectRoot: t.TempDir(),
+		}).StopEnvironment(t.Context(), StopOptions{
+			RemoveVolumes: true,
+		})
 
 		assert.NoError(t, err)
 	})

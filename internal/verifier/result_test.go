@@ -66,7 +66,10 @@ func TestRemoveByIdentifierMatchesNormalizedIgnorePath(t *testing.T) {
 	})
 
 	check.RemoveByIdentifier([]validation.ToolConfigIgnore{
-		{Path: filepath.Join(root, "composer.json"), Identifier: "metadata.name"},
+		{
+			Path:       filepath.Join(root, "composer.json"),
+			Identifier: "metadata.name",
+		},
 	})
 
 	assert.Empty(t, check.GetResults())
@@ -87,17 +90,27 @@ func TestHasErrors(t *testing.T) {
 		{
 			name: "no errors",
 			results: []validation.CheckResult{
-				{Severity: validation.SeverityWarning},
-				{Severity: "info"},
+				{
+					Severity: validation.SeverityWarning,
+				},
+				{
+					Severity: "info",
+				},
 			},
 			expected: false,
 		},
 		{
 			name: "has errors",
 			results: []validation.CheckResult{
-				{Severity: validation.SeverityWarning},
-				{Severity: validation.SeverityError},
-				{Severity: "info"},
+				{
+					Severity: validation.SeverityWarning,
+				},
+				{
+					Severity: validation.SeverityError,
+				},
+				{
+					Severity: "info",
+				},
 			},
 			expected: true,
 		},
@@ -126,134 +139,281 @@ func TestRemoveByIdentifier(t *testing.T) {
 		{
 			name: "remove single result",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Identifier: "TEST001"},
-				{Path: "file2.go", Identifier: "TEST002"},
+				{
+					Path:       "file1.go",
+					Identifier: "TEST001",
+				},
+				{
+					Path:       "file2.go",
+					Identifier: "TEST002",
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Path: "file1.go", Identifier: "TEST001"},
+				{
+					Path:       "file1.go",
+					Identifier: "TEST001",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "file2.go", Identifier: "TEST002"},
+				{
+					Path:       "file2.go",
+					Identifier: "TEST002",
+				},
 			},
 		},
 		{
 			name: "remove by identifier only",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Identifier: "TEST001"},
-				{Path: "file2.go", Identifier: "TEST001"},
+				{
+					Path:       "file1.go",
+					Identifier: "TEST001",
+				},
+				{
+					Path:       "file2.go",
+					Identifier: "TEST001",
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Identifier: "TEST001"},
+				{
+					Identifier: "TEST001",
+				},
 			},
 			expectedResults: []validation.CheckResult{},
 		},
 		{
 			name: "no matches",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Identifier: "TEST001"},
-				{Path: "file2.go", Identifier: "TEST002"},
+				{
+					Path:       "file1.go",
+					Identifier: "TEST001",
+				},
+				{
+					Path:       "file2.go",
+					Identifier: "TEST002",
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Path: "file3.go", Identifier: "TEST003"},
+				{
+					Path:       "file3.go",
+					Identifier: "TEST003",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "file1.go", Identifier: "TEST001"},
-				{Path: "file2.go", Identifier: "TEST002"},
+				{
+					Path:       "file1.go",
+					Identifier: "TEST001",
+				},
+				{
+					Path:       "file2.go",
+					Identifier: "TEST002",
+				},
 			},
 		},
 		{
 			name: "identifier with message ignores only matching message",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Identifier: "TEST001", Message: "error 1"},
-				{Path: "file2.go", Identifier: "TEST001", Message: "error 2"},
+				{
+					Path:       "file1.go",
+					Identifier: "TEST001",
+					Message:    "error 1",
+				},
+				{
+					Path:       "file2.go",
+					Identifier: "TEST001",
+					Message:    "error 2",
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Identifier: "TEST001", Message: "error 1"},
+				{
+					Identifier: "TEST001",
+					Message:    "error 1",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "file2.go", Identifier: "TEST001", Message: "error 2"},
+				{
+					Path:       "file2.go",
+					Identifier: "TEST001",
+					Message:    "error 2",
+				},
 			},
 		},
 		{
 			name: "identifier with message and path respects path",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Identifier: "TEST001", Message: "error 1"},
-				{Path: "file2.go", Identifier: "TEST001", Message: "error 1"},
+				{
+					Path:       "file1.go",
+					Identifier: "TEST001",
+					Message:    "error 1",
+				},
+				{
+					Path:       "file2.go",
+					Identifier: "TEST001",
+					Message:    "error 1",
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Path: "file1.go", Identifier: "TEST001", Message: "error 1"},
+				{
+					Path:       "file1.go",
+					Identifier: "TEST001",
+					Message:    "error 1",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "file2.go", Identifier: "TEST001", Message: "error 1"},
+				{
+					Path:       "file2.go",
+					Identifier: "TEST001",
+					Message:    "error 1",
+				},
 			},
 		},
 		{
 			name: "identifier prefix with message ignores matching children",
 			initialResults: []validation.CheckResult{
-				{Path: "composer.json", Identifier: "metadata.description.length.de-DE", Message: "too long"},
-				{Path: "composer.json", Identifier: "metadata.description.translation.en-GB", Message: "missing"},
+				{
+					Path:       "composer.json",
+					Identifier: "metadata.description.length.de-DE",
+					Message:    "too long",
+				},
+				{
+					Path:       "composer.json",
+					Identifier: "metadata.description.translation.en-GB",
+					Message:    "missing",
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Identifier: "metadata.description", Message: "too long"},
+				{
+					Identifier: "metadata.description",
+					Message:    "too long",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "composer.json", Identifier: "metadata.description.translation.en-GB", Message: "missing"},
+				{
+					Path:       "composer.json",
+					Identifier: "metadata.description.translation.en-GB",
+					Message:    "missing",
+				},
 			},
 		},
 		{
 			name: "identifier only should ignore all matching errors",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Identifier: "TEST001", Message: "error 1"},
-				{Path: "file2.go", Identifier: "TEST001", Message: "error 2"},
-				{Path: "file3.go", Identifier: "TEST002", Message: "error 3"},
+				{
+					Path:       "file1.go",
+					Identifier: "TEST001",
+					Message:    "error 1",
+				},
+				{
+					Path:       "file2.go",
+					Identifier: "TEST001",
+					Message:    "error 2",
+				},
+				{
+					Path:       "file3.go",
+					Identifier: "TEST002",
+					Message:    "error 3",
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Identifier: "TEST001"},
+				{
+					Identifier: "TEST001",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "file3.go", Identifier: "TEST002", Message: "error 3"},
+				{
+					Path:       "file3.go",
+					Identifier: "TEST002",
+					Message:    "error 3",
+				},
 			},
 		},
 		{
 			name: "multiple ignores with different conditions",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Identifier: "TEST001", Message: "error 1"},
-				{Path: "file2.go", Identifier: "TEST001", Message: "error 2"},
-				{Path: "file3.go", Identifier: "TEST002", Message: "error 3"},
-				{Path: "file4.go", Identifier: "TEST003", Message: "error 4"},
+				{
+					Path:       "file1.go",
+					Identifier: "TEST001",
+					Message:    "error 1",
+				},
+				{
+					Path:       "file2.go",
+					Identifier: "TEST001",
+					Message:    "error 2",
+				},
+				{
+					Path:       "file3.go",
+					Identifier: "TEST002",
+					Message:    "error 3",
+				},
+				{
+					Path:       "file4.go",
+					Identifier: "TEST003",
+					Message:    "error 4",
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Identifier: "TEST001"},                   // Should remove all TEST001
-				{Path: "file3.go", Identifier: "TEST002"}, // Should remove only TEST002 in file3.go
-				{Message: "error 4"},                      // Should remove anything with this message
+				{
+					Identifier: "TEST001",
+				}, // Should remove all TEST001
+				{
+					Path:       "file3.go",
+					Identifier: "TEST002",
+				}, // Should remove only TEST002 in file3.go
+				{
+					Message: "error 4",
+				}, // Should remove anything with this message
 			},
 			expectedResults: []validation.CheckResult{},
 		},
 		{
 			name: "prefix identifier ignores more specific children",
 			initialResults: []validation.CheckResult{
-				{Path: "composer.json", Identifier: "metadata.description.length.de-DE"},
-				{Path: "composer.json", Identifier: "metadata.description.translation.en-GB"},
-				{Path: "composer.json", Identifier: "metadata.name"},
+				{
+					Path:       "composer.json",
+					Identifier: "metadata.description.length.de-DE",
+				},
+				{
+					Path:       "composer.json",
+					Identifier: "metadata.description.translation.en-GB",
+				},
+				{
+					Path:       "composer.json",
+					Identifier: "metadata.name",
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Identifier: "metadata.description"},
+				{
+					Identifier: "metadata.description",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "composer.json", Identifier: "metadata.name"},
+				{
+					Path:       "composer.json",
+					Identifier: "metadata.name",
+				},
 			},
 		},
 		{
 			name: "specific child identifier does not ignore siblings",
 			initialResults: []validation.CheckResult{
-				{Path: "composer.json", Identifier: "metadata.description.length.de-DE"},
-				{Path: "composer.json", Identifier: "metadata.description.translation.de-DE"},
+				{
+					Path:       "composer.json",
+					Identifier: "metadata.description.length.de-DE",
+				},
+				{
+					Path:       "composer.json",
+					Identifier: "metadata.description.translation.de-DE",
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Identifier: "metadata.description.length.de-DE"},
+				{
+					Identifier: "metadata.description.length.de-DE",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "composer.json", Identifier: "metadata.description.translation.de-DE"},
+				{
+					Path:       "composer.json",
+					Identifier: "metadata.description.translation.de-DE",
+				},
 			},
 		},
 	}
@@ -283,65 +443,152 @@ func TestRemoveByMessage(t *testing.T) {
 		{
 			name: "remove_single_result_by_exact_message",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Line: 1, Message: "test error message", Severity: validation.SeverityError},
-				{Path: "file2.go", Line: 2, Message: "another error message", Severity: validation.SeverityError},
+				{
+					Path:     "file1.go",
+					Line:     1,
+					Message:  "test error message",
+					Severity: validation.SeverityError,
+				},
+				{
+					Path:     "file2.go",
+					Line:     2,
+					Message:  "another error message",
+					Severity: validation.SeverityError,
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Path: "file1.go", Message: "test error message"},
+				{
+					Path:    "file1.go",
+					Message: "test error message",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "file2.go", Line: 2, Message: "another error message", Severity: validation.SeverityError},
+				{
+					Path:     "file2.go",
+					Line:     2,
+					Message:  "another error message",
+					Severity: validation.SeverityError,
+				},
 			},
 		},
 		{
 			name: "remove_by_message_only",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Line: 1, Message: "test error message", Severity: validation.SeverityError},
-				{Path: "file2.go", Line: 2, Message: "test error message", Severity: validation.SeverityError},
+				{
+					Path:     "file1.go",
+					Line:     1,
+					Message:  "test error message",
+					Severity: validation.SeverityError,
+				},
+				{
+					Path:     "file2.go",
+					Line:     2,
+					Message:  "test error message",
+					Severity: validation.SeverityError,
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Message: "test error message"},
+				{
+					Message: "test error message",
+				},
 			},
 			expectedResults: []validation.CheckResult{},
 		},
 		{
 			name: "remove_by_partial_message_match",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Line: 1, Message: "test error message", Severity: validation.SeverityError},
-				{Path: "file2.go", Line: 2, Message: "another error message", Severity: validation.SeverityError},
+				{
+					Path:     "file1.go",
+					Line:     1,
+					Message:  "test error message",
+					Severity: validation.SeverityError,
+				},
+				{
+					Path:     "file2.go",
+					Line:     2,
+					Message:  "another error message",
+					Severity: validation.SeverityError,
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Message: "test error"},
+				{
+					Message: "test error",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "file2.go", Line: 2, Message: "another error message", Severity: validation.SeverityError},
+				{
+					Path:     "file2.go",
+					Line:     2,
+					Message:  "another error message",
+					Severity: validation.SeverityError,
+				},
 			},
 		},
 		{
 			name: "no_matches",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Line: 1, Message: "test error message", Severity: validation.SeverityError},
-				{Path: "file2.go", Line: 2, Message: "another error message", Severity: validation.SeverityError},
+				{
+					Path:     "file1.go",
+					Line:     1,
+					Message:  "test error message",
+					Severity: validation.SeverityError,
+				},
+				{
+					Path:     "file2.go",
+					Line:     2,
+					Message:  "another error message",
+					Severity: validation.SeverityError,
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Message: "non-existent message"},
+				{
+					Message: "non-existent message",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "file1.go", Line: 1, Message: "test error message", Severity: validation.SeverityError},
-				{Path: "file2.go", Line: 2, Message: "another error message", Severity: validation.SeverityError},
+				{
+					Path:     "file1.go",
+					Line:     1,
+					Message:  "test error message",
+					Severity: validation.SeverityError,
+				},
+				{
+					Path:     "file2.go",
+					Line:     2,
+					Message:  "another error message",
+					Severity: validation.SeverityError,
+				},
 			},
 		},
 		{
 			name: "remove_by_path_and_partial_message",
 			initialResults: []validation.CheckResult{
-				{Path: "file1.go", Line: 1, Message: "test error message", Severity: validation.SeverityError},
-				{Path: "file2.go", Line: 2, Message: "test error message", Severity: validation.SeverityError},
+				{
+					Path:     "file1.go",
+					Line:     1,
+					Message:  "test error message",
+					Severity: validation.SeverityError,
+				},
+				{
+					Path:     "file2.go",
+					Line:     2,
+					Message:  "test error message",
+					Severity: validation.SeverityError,
+				},
 			},
 			ignores: []validation.ToolConfigIgnore{
-				{Path: "file1.go", Message: "test"},
+				{
+					Path:    "file1.go",
+					Message: "test",
+				},
 			},
 			expectedResults: []validation.CheckResult{
-				{Path: "file2.go", Line: 2, Message: "test error message", Severity: validation.SeverityError},
+				{
+					Path:     "file2.go",
+					Line:     2,
+					Message:  "test error message",
+					Severity: validation.SeverityError,
+				},
 			},
 		},
 	}

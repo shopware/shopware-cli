@@ -52,8 +52,15 @@ func TestComposerLock(t *testing.T) {
 		],
 		"packages-dev": []
 	}`, ComposerLock(
-		LockPackage{Name: "shopware/core", Version: "v6.6.10.3"},
-		LockPackage{Name: "swag/demo", Version: "2.0.0", Type: "shopware-platform-plugin"},
+		LockPackage{
+			Name:    "shopware/core",
+			Version: "v6.6.10.3",
+		},
+		LockPackage{
+			Name:    "swag/demo",
+			Version: "2.0.0",
+			Type:    "shopware-platform-plugin",
+		},
 	))
 
 	assert.JSONEq(t, `{
@@ -62,7 +69,11 @@ func TestComposerLock(t *testing.T) {
 		],
 		"packages-dev": []
 	}`, ComposerLock(
-		LockPackage{Name: "shopware/core", Version: "v6.6.10.3", Require: map[string]string{"php": ">=8.2"}},
+		LockPackage{
+			Name:    "shopware/core",
+			Version: "v6.6.10.3",
+			Require: map[string]string{"php": ">=8.2"},
+		},
 	))
 }
 
@@ -95,7 +106,10 @@ func TestComposerJSONExtendedFields(t *testing.T) {
 }
 
 func TestExtensionDirAndPluginHelpers(t *testing.T) {
-	dir := ExtensionDir(t, ComposerJSON{Name: "swag/demo", Type: "shopware-bundle"})
+	dir := ExtensionDir(t, ComposerJSON{
+		Name: "swag/demo",
+		Type: "shopware-bundle",
+	})
 	assert.FileExists(t, dir+"/composer.json")
 
 	pluginDir := NewPlugin(t, "FroshTools")
@@ -136,7 +150,9 @@ func TestComposerJSONRepositoriesAndLockDist(t *testing.T) {
 		],
 		"packages-dev": []
 	}`, ComposerLock(LockPackage{
-		Name: "acme/custom-plugin", Version: "1.0.0", Type: "shopware-platform-plugin",
-		Dist: map[string]string{"type": "path", "url": "custom/static-plugins/MyCustomPlugin"},
+		Name:    "acme/custom-plugin",
+		Version: "1.0.0",
+		Type:    "shopware-platform-plugin",
+		Dist:    map[string]string{"type": "path", "url": "custom/static-plugins/MyCustomPlugin"},
 	}))
 }

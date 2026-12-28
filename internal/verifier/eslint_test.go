@@ -171,9 +171,16 @@ func TestESLintReportsFindingsAndFailures(t *testing.T) {
 				require.NoError(t, err)
 				output := strings.ReplaceAll(scenario.output, `"file.js"`, string(filePath))
 				fake := newFakeRuntime(func(runtime.Command) runtimetest.Reply {
-					return runtimetest.Reply{Stdout: output, Stderr: scenario.stderr, ExitCode: scenario.code}
+					return runtimetest.Reply{
+						Stdout:   output,
+						Stderr:   scenario.stderr,
+						ExitCode: scenario.code,
+					}
 				})
-				config := ToolConfig{RootDir: root, AdminDirectories: []string{directory}}
+				config := ToolConfig{
+					RootDir:          root,
+					AdminDirectories: []string{directory},
+				}
 				var result validation.ToolReport
 				changed := 0
 				if fix {
@@ -202,7 +209,9 @@ func TestESLintReportsFindingsAndFailures(t *testing.T) {
 func TestESLintCheckReportsProblemsWithoutFixing(t *testing.T) {
 	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		if slices.Contains(command.Args, "--fix") {
-			return runtimetest.Reply{ExitCode: 2}
+			return runtimetest.Reply{
+				ExitCode: 2,
+			}
 		}
 		return runtimetest.Reply{
 			Stdout:   fmt.Sprintf(`[{"filePath":"%s/file.js","messages":[{"ruleId":"no-undef","severity":2,"message":"Unknown variable","line":2}]}]`, command.Dir),
@@ -210,20 +219,28 @@ func TestESLintCheckReportsProblemsWithoutFixing(t *testing.T) {
 		}
 	})
 	root := t.TempDir()
-	result := runCheckTool(t, fake, Eslint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
+	result := runCheckTool(t, fake, Eslint{}, ToolConfig{
+		RootDir:          root,
+		AdminDirectories: []string{root},
+	})
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Note)
 	assert.True(t, result.HasFindings)
 	assert.ElementsMatch(t, []validation.CheckResult{{
-		Path: "file.js", Line: 2, Message: "Unknown variable",
-		Severity: validation.SeverityError, Identifier: "eslint/no-undef",
+		Path:       "file.js",
+		Line:       2,
+		Message:    "Unknown variable",
+		Severity:   validation.SeverityError,
+		Identifier: "eslint/no-undef",
 	}}, result.Findings)
 }
 
 func TestESLintFixDryRunReportsFindingsWithoutWriting(t *testing.T) {
 	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		if slices.Contains(command.Args, "--fix") {
-			return runtimetest.Reply{ExitCode: 2}
+			return runtimetest.Reply{
+				ExitCode: 2,
+			}
 		}
 		return runtimetest.Reply{
 			Stdout:   fmt.Sprintf(`[{"filePath":"%s/file.js","messages":[{"ruleId":"no-var","severity":2,"message":"Unexpected var","line":1},{"ruleId":"no-undef","severity":2,"message":"Unknown variable","line":2}]}]`, command.Dir),
@@ -233,16 +250,25 @@ func TestESLintFixDryRunReportsFindingsWithoutWriting(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "file.js")
 	require.NoError(t, os.WriteFile(file, []byte("const value = 1;\n"), 0o600))
-	result := runFixToolWithDryRun(t, fake, Eslint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}}, true)
+	result := runFixToolWithDryRun(t, fake, Eslint{}, ToolConfig{
+		RootDir:          root,
+		AdminDirectories: []string{root},
+	}, true)
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Note)
 	assert.True(t, result.HasFindings)
 	assert.ElementsMatch(t, []validation.CheckResult{{
-		Path: "file.js", Line: 1, Message: "Unexpected var",
-		Severity: validation.SeverityError, Identifier: "eslint/no-var",
+		Path:       "file.js",
+		Line:       1,
+		Message:    "Unexpected var",
+		Severity:   validation.SeverityError,
+		Identifier: "eslint/no-var",
 	}, {
-		Path: "file.js", Line: 2, Message: "Unknown variable",
-		Severity: validation.SeverityError, Identifier: "eslint/no-undef",
+		Path:       "file.js",
+		Line:       2,
+		Message:    "Unknown variable",
+		Severity:   validation.SeverityError,
+		Identifier: "eslint/no-undef",
 	}}, result.Findings)
 	contents, err := os.ReadFile(file)
 	require.NoError(t, err)
@@ -255,8 +281,15 @@ func TestESLintFixDryRunCleanAndFatalResults(t *testing.T) {
 		code         int
 		failed       bool
 	}{
-		{name: "clean", output: `[{"filePath":"%s/file.js","messages":[]}]`},
-		{name: "fatal", output: "invalid report", failed: true},
+		{
+			name:   "clean",
+			output: `[{"filePath":"%s/file.js","messages":[]}]`,
+		},
+		{
+			name:   "fatal",
+			output: "invalid report",
+			failed: true,
+		},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -264,11 +297,19 @@ func TestESLintFixDryRunCleanAndFatalResults(t *testing.T) {
 			require.NoError(t, os.WriteFile(file, []byte("unchanged\n"), 0o600))
 			fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 				if slices.Contains(command.Args, "--fix") {
-					return runtimetest.Reply{ExitCode: 2}
+					return runtimetest.Reply{
+						ExitCode: 2,
+					}
 				}
-				return runtimetest.Reply{Stdout: strings.ReplaceAll(scenario.output, "%s", root), ExitCode: scenario.code}
+				return runtimetest.Reply{
+					Stdout:   strings.ReplaceAll(scenario.output, "%s", root),
+					ExitCode: scenario.code,
+				}
 			})
-			result := runFixToolWithDryRun(t, fake, Eslint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}}, true)
+			result := runFixToolWithDryRun(t, fake, Eslint{}, ToolConfig{
+				RootDir:          root,
+				AdminDirectories: []string{root},
+			}, true)
 			assert.Equal(t, scenario.failed, len(result.Errors) > 0)
 			assert.Empty(t, result.Findings)
 			assert.Empty(t, result.Note)
@@ -288,13 +329,18 @@ func TestESLintFixDryRunCleanAndFatalResults(t *testing.T) {
 
 // eslintChangedFile reports one fixed file in the working directory.
 func eslintChangedFile(command runtime.Command) runtimetest.Reply {
-	return runtimetest.Reply{Stdout: fmt.Sprintf(`[{"filePath":"%s/file.js","messages":[],"output":"changed"}]`, command.Dir)}
+	return runtimetest.Reply{
+		Stdout: fmt.Sprintf(`[{"filePath":"%s/file.js","messages":[],"output":"changed"}]`, command.Dir),
+	}
 }
 
 func TestESLintFixCountsOverlappingDirectoriesOnce(t *testing.T) {
 	fake := newFakeRuntime(eslintChangedFile)
 	root := t.TempDir()
-	result := runFixTool(t, fake, Eslint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root, root}})
+	result := runFixTool(t, fake, Eslint{}, ToolConfig{
+		RootDir:          root,
+		AdminDirectories: []string{root, root},
+	})
 	assert.Len(t, result.ChangedFiles, 1)
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Findings)
@@ -303,21 +349,30 @@ func TestESLintFixCountsOverlappingDirectoriesOnce(t *testing.T) {
 func TestESLintFixAppliesChangesAndBecomesClean(t *testing.T) {
 	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		if !slices.Contains(command.Args, "--format=json") {
-			return runtimetest.Reply{Stdout: "Human-readable output"}
+			return runtimetest.Reply{
+				Stdout: "Human-readable output",
+			}
 		}
 		file := filepath.Join(command.Dir, "file.js")
 		source, err := os.ReadFile(file)
 		assert.NoError(t, err)
 		if slices.Contains(command.Args, "--fix") && string(source) == "let value = 1;\n" {
 			writeTestFile(t, file, "const value = 1;\n")
-			return runtimetest.Reply{Stdout: fmt.Sprintf(`[{"filePath":"%s","messages":[],"output":"const value = 1;\n"}]`, file)}
+			return runtimetest.Reply{
+				Stdout: fmt.Sprintf(`[{"filePath":"%s","messages":[],"output":"const value = 1;\n"}]`, file),
+			}
 		}
-		return runtimetest.Reply{Stdout: fmt.Sprintf(`[{"filePath":"%s","messages":[]}]`, file)}
+		return runtimetest.Reply{
+			Stdout: fmt.Sprintf(`[{"filePath":"%s","messages":[]}]`, file),
+		}
 	})
 	root := t.TempDir()
 	file := filepath.Join(root, "file.js")
 	require.NoError(t, os.WriteFile(file, []byte("let value = 1;\n"), 0o600))
-	config := ToolConfig{RootDir: root, AdminDirectories: []string{root}}
+	config := ToolConfig{
+		RootDir:          root,
+		AdminDirectories: []string{root},
+	}
 
 	first := runFixTool(t, fake, Eslint{}, config)
 	assert.Empty(t, first.Errors)
@@ -343,7 +398,9 @@ func TestESLintFixCombinesAdministrationAndStorefrontChanges(t *testing.T) {
 	require.NoError(t, os.Mkdir(admin, 0o755))
 	require.NoError(t, os.Mkdir(storefront, 0o755))
 	result := runFixTool(t, fake, Eslint{}, ToolConfig{
-		RootDir: root, AdminDirectories: []string{admin}, StorefrontDirectories: []string{storefront},
+		RootDir:               root,
+		AdminDirectories:      []string{admin},
+		StorefrontDirectories: []string{storefront},
 	})
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Findings)
@@ -353,7 +410,11 @@ func TestESLintFixCombinesAdministrationAndStorefrontChanges(t *testing.T) {
 func TestESLintFixRetainsPartialFindings(t *testing.T) {
 	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		if filepath.Base(command.Dir) == "bad" {
-			return runtimetest.Reply{Stdout: "broken", Stderr: "diagnostic", ExitCode: 2}
+			return runtimetest.Reply{
+				Stdout:   "broken",
+				Stderr:   "diagnostic",
+				ExitCode: 2,
+			}
 		}
 		return runtimetest.Reply{
 			Stdout:   fmt.Sprintf(`[{"filePath":"%s/file.js","messages":[{"ruleId":"no-undef","severity":2,"message":"Unknown variable","line":2}],"output":"fixed code"}]`, command.Dir),
@@ -364,11 +425,17 @@ func TestESLintFixRetainsPartialFindings(t *testing.T) {
 	good, bad := filepath.Join(root, "good"), filepath.Join(root, "bad")
 	require.NoError(t, os.Mkdir(good, 0o755))
 	require.NoError(t, os.Mkdir(bad, 0o755))
-	result := runFixTool(t, fake, Eslint{}, ToolConfig{RootDir: root, AdminDirectories: []string{good, bad}})
+	result := runFixTool(t, fake, Eslint{}, ToolConfig{
+		RootDir:          root,
+		AdminDirectories: []string{good, bad},
+	})
 	require.Len(t, result.Errors, 1)
 	assert.ElementsMatch(t, []validation.CheckResult{{
-		Path: "good/file.js", Line: 2, Message: "Unknown variable",
-		Severity: validation.SeverityError, Identifier: "eslint/no-undef",
+		Path:       "good/file.js",
+		Line:       2,
+		Message:    "Unknown variable",
+		Severity:   validation.SeverityError,
+		Identifier: "eslint/no-undef",
 	}}, result.Findings)
 	assert.Equal(t, "broken", result.Errors[0].Stdout)
 	assert.Equal(t, "diagnostic", result.Errors[0].Stderr)
@@ -385,11 +452,17 @@ func TestESLintFixRetainsValidDiagnosticsInMalformedReport(t *testing.T) {
 		}
 	})
 	root := t.TempDir()
-	result := runFixTool(t, fake, Eslint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
+	result := runFixTool(t, fake, Eslint{}, ToolConfig{
+		RootDir:          root,
+		AdminDirectories: []string{root},
+	})
 	require.Len(t, result.Errors, 1)
 	assert.ElementsMatch(t, []validation.CheckResult{{
-		Path: "file.js", Line: 2, Message: "Unused variable",
-		Severity: validation.SeverityWarning, Identifier: "eslint/no-unused-vars",
+		Path:       "file.js",
+		Line:       2,
+		Message:    "Unused variable",
+		Severity:   validation.SeverityWarning,
+		Identifier: "eslint/no-unused-vars",
 	}}, result.Findings)
 	assert.True(t, result.HasFindings)
 	assert.Empty(t, result.Note)
@@ -403,11 +476,17 @@ func TestESLintFixRetainsValidFilesInMalformedReport(t *testing.T) {
 		}
 	})
 	root := t.TempDir()
-	result := runFixTool(t, fake, Eslint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
+	result := runFixTool(t, fake, Eslint{}, ToolConfig{
+		RootDir:          root,
+		AdminDirectories: []string{root},
+	})
 	require.Len(t, result.Errors, 1)
 	assert.ElementsMatch(t, []validation.CheckResult{{
-		Path: "file.js", Line: 2, Message: "Unknown variable",
-		Severity: validation.SeverityError, Identifier: "eslint/no-undef",
+		Path:       "file.js",
+		Line:       2,
+		Message:    "Unknown variable",
+		Severity:   validation.SeverityError,
+		Identifier: "eslint/no-undef",
 	}}, result.Findings)
 	assert.True(t, result.HasFindings)
 	assert.Len(t, result.ChangedFiles, 1)
@@ -417,7 +496,10 @@ func TestESLintFixRetainsValidFilesInMalformedReport(t *testing.T) {
 func TestESLintMissingExecutableReportsFailure(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	root := t.TempDir()
-	result := runFixTool(t, local.New(), Eslint{}, ToolConfig{RootDir: root, AdminDirectories: []string{root}})
+	result := runFixTool(t, local.New(), Eslint{}, ToolConfig{
+		RootDir:          root,
+		AdminDirectories: []string{root},
+	})
 	require.Len(t, result.Errors, 1)
 	assert.Error(t, result.Errors[0].Err)
 	assert.Equal(t, root, result.Errors[0].Dir)

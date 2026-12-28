@@ -189,7 +189,9 @@ func TestCompile(t *testing.T) {
 			t.Fatalf("failed to create temp file: %v", err)
 		}
 
-		if _, err := Compile(ctx, tmpFile.Name(), CompileOptions{AllowIncludes: true}); err != nil {
+		if _, err := Compile(ctx, tmpFile.Name(), CompileOptions{
+			AllowIncludes: true,
+		}); err != nil {
 			t.Fatalf("compile failed: %v", err)
 		}
 
@@ -208,7 +210,9 @@ func TestCompile(t *testing.T) {
 			t.Fatalf("failed to create temp file: %v", err)
 		}
 
-		opts := CompileOptions{IncludePaths: []string{"../_includes", "../_shared"}}
+		opts := CompileOptions{
+			IncludePaths: []string{"../_includes", "../_shared"},
+		}
 		if _, err := Compile(ctx, tmpFile.Name(), opts); err != nil {
 			t.Fatalf("compile failed: %v", err)
 		}
@@ -353,7 +357,10 @@ func TestProcessDirectory(t *testing.T) {
 			t.Fatalf("failed to write test file: %v", err)
 		}
 
-		opts := CompileOptions{AllowIncludes: true, IncludePaths: []string{"../_includes"}}
+		opts := CompileOptions{
+			AllowIncludes: true,
+			IncludePaths:  []string{"../_includes"},
+		}
 		if err := ProcessDirectory(ctx, tmpDir, opts); err != nil {
 			t.Fatalf("ProcessDirectory failed: %v", err)
 		}

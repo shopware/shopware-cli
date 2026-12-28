@@ -50,7 +50,9 @@ func TestColumnSchema_IsBinary(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.colType, func(t *testing.T) {
-			col := ColumnSchema{Type: tt.colType}
+			col := ColumnSchema{
+				Type: tt.colType,
+			}
 			assert.Equal(t, tt.expected, col.IsBinary())
 		})
 	}
@@ -59,21 +61,29 @@ func TestColumnSchema_IsBinary(t *testing.T) {
 func TestColumnSchema_IsGenerated(t *testing.T) {
 	t.Run("generated column", func(t *testing.T) {
 		col := ColumnSchema{
-			GenerationExpr: sql.NullString{String: "CONCAT(first_name, last_name)", Valid: true},
+			GenerationExpr: sql.NullString{
+				String: "CONCAT(first_name, last_name)",
+				Valid:  true,
+			},
 		}
 		assert.True(t, col.IsGenerated())
 	})
 
 	t.Run("regular column", func(t *testing.T) {
 		col := ColumnSchema{
-			GenerationExpr: sql.NullString{Valid: false},
+			GenerationExpr: sql.NullString{
+				Valid: false,
+			},
 		}
 		assert.False(t, col.IsGenerated())
 	})
 
 	t.Run("empty expression", func(t *testing.T) {
 		col := ColumnSchema{
-			GenerationExpr: sql.NullString{String: "", Valid: true},
+			GenerationExpr: sql.NullString{
+				String: "",
+				Valid:  true,
+			},
 		}
 		assert.False(t, col.IsGenerated())
 	})
@@ -82,10 +92,22 @@ func TestColumnSchema_IsGenerated(t *testing.T) {
 func TestTableSchema_GetBinaryColumns(t *testing.T) {
 	schema := &TableSchema{
 		Columns: []ColumnSchema{
-			{Name: "id", Type: "binary(16)"},
-			{Name: "name", Type: "varchar(255)"},
-			{Name: "data", Type: "blob"},
-			{Name: "count", Type: "int"},
+			{
+				Name: "id",
+				Type: "binary(16)",
+			},
+			{
+				Name: "name",
+				Type: "varchar(255)",
+			},
+			{
+				Name: "data",
+				Type: "blob",
+			},
+			{
+				Name: "count",
+				Type: "int",
+			},
 		},
 	}
 
@@ -96,10 +118,26 @@ func TestTableSchema_GetBinaryColumns(t *testing.T) {
 func TestTableSchema_GetGeneratedColumns(t *testing.T) {
 	schema := &TableSchema{
 		Columns: []ColumnSchema{
-			{Name: "id", Type: "int"},
-			{Name: "full_name", Type: "varchar(255)", GenerationExpr: sql.NullString{String: "CONCAT(first, last)", Valid: true}},
-			{Name: "first", Type: "varchar(100)"},
-			{Name: "last", Type: "varchar(100)"},
+			{
+				Name: "id",
+				Type: "int",
+			},
+			{
+				Name: "full_name",
+				Type: "varchar(255)",
+				GenerationExpr: sql.NullString{
+					String: "CONCAT(first, last)",
+					Valid:  true,
+				},
+			},
+			{
+				Name: "first",
+				Type: "varchar(100)",
+			},
+			{
+				Name: "last",
+				Type: "varchar(100)",
+			},
 		},
 	}
 
@@ -114,9 +152,26 @@ func TestTableSchema_BuildCreateTableSQL_Basic(t *testing.T) {
 		Charset:   "utf8mb4",
 		Collation: "utf8mb4_unicode_ci",
 		Columns: []ColumnSchema{
-			{Name: "id", Type: "bigint", Nullable: false, Extra: "AUTO_INCREMENT"},
-			{Name: "name", Type: "varchar(255)", Nullable: false},
-			{Name: "email", Type: "varchar(255)", Nullable: true, Default: sql.NullString{String: "NULL", Valid: true}},
+			{
+				Name:     "id",
+				Type:     "bigint",
+				Nullable: false,
+				Extra:    "AUTO_INCREMENT",
+			},
+			{
+				Name:     "name",
+				Type:     "varchar(255)",
+				Nullable: false,
+			},
+			{
+				Name:     "email",
+				Type:     "varchar(255)",
+				Nullable: true,
+				Default: sql.NullString{
+					String: "NULL",
+					Valid:  true,
+				},
+			},
 		},
 		PrimaryKey: []string{"id"},
 	}
@@ -141,39 +196,77 @@ func TestTableSchema_BuildCreateTableSQL_WithIndexes(t *testing.T) {
 		Charset:   "utf8mb4",
 		Collation: "utf8mb4_unicode_ci",
 		Columns: []ColumnSchema{
-			{Name: "id", Type: "binary(16)", Nullable: false},
-			{Name: "name", Type: "varchar(255)", Nullable: false},
-			{Name: "sku", Type: "varchar(64)", Nullable: false},
+			{
+				Name:     "id",
+				Type:     "binary(16)",
+				Nullable: false,
+			},
+			{
+				Name:     "name",
+				Type:     "varchar(255)",
+				Nullable: false,
+			},
+			{
+				Name:     "sku",
+				Type:     "varchar(64)",
+				Nullable: false,
+			},
 		},
 		PrimaryKey: []string{"id"},
 		Indexes: []IndexSchema{
 			{
-				Name:     "idx_name",
-				Columns:  []IndexColumnSchema{{Name: sql.NullString{String: "name", Valid: true}}},
+				Name: "idx_name",
+				Columns: []IndexColumnSchema{{
+					Name: sql.NullString{
+						String: "name",
+						Valid:  true,
+					},
+				}},
 				IsUnique: false,
 				Type:     "BTREE",
 			},
 			{
-				Name:     "idx_name_desc",
-				Columns:  []IndexColumnSchema{{Name: sql.NullString{String: "name", Valid: true}, Order: "DESC"}},
+				Name: "idx_name_desc",
+				Columns: []IndexColumnSchema{{
+					Name: sql.NullString{
+						String: "name",
+						Valid:  true,
+					},
+					Order: "DESC",
+				}},
 				IsUnique: false,
 				Type:     "BTREE",
 			},
 			{
-				Name:     "uniq_sku",
-				Columns:  []IndexColumnSchema{{Name: sql.NullString{String: "sku", Valid: true}}},
+				Name: "uniq_sku",
+				Columns: []IndexColumnSchema{{
+					Name: sql.NullString{
+						String: "sku",
+						Valid:  true,
+					},
+				}},
 				IsUnique: true,
 				Type:     "BTREE",
 			},
 			{
-				Name:     "idx_created_at_before_2026",
-				Columns:  []IndexColumnSchema{{Expression: sql.NullString{String: "(`created_at` < _utf8mb4'2026-01-01 00:00:00')", Valid: true}}},
+				Name: "idx_created_at_before_2026",
+				Columns: []IndexColumnSchema{{
+					Expression: sql.NullString{
+						String: "(`created_at` < _utf8mb4'2026-01-01 00:00:00')",
+						Valid:  true,
+					},
+				}},
 				IsUnique: false,
 				Type:     "BTREE",
 			},
 			{
-				Name:     "idx_id_string",
-				Columns:  []IndexColumnSchema{{Expression: sql.NullString{String: "hex(`id`)", Valid: true}}},
+				Name: "idx_id_string",
+				Columns: []IndexColumnSchema{{
+					Expression: sql.NullString{
+						String: "hex(`id`)",
+						Valid:  true,
+					},
+				}},
 				IsUnique: false,
 				Type:     "BTREE",
 			},
@@ -196,8 +289,16 @@ func TestTableSchema_BuildCreateTableSQL_WithForeignKeys(t *testing.T) {
 		Charset:   "utf8mb4",
 		Collation: "utf8mb4_unicode_ci",
 		Columns: []ColumnSchema{
-			{Name: "id", Type: "binary(16)", Nullable: false},
-			{Name: "customer_id", Type: "binary(16)", Nullable: false},
+			{
+				Name:     "id",
+				Type:     "binary(16)",
+				Nullable: false,
+			},
+			{
+				Name:     "customer_id",
+				Type:     "binary(16)",
+				Nullable: false,
+			},
 		},
 		PrimaryKey: []string{"id"},
 		ForeignKeys: []ForeignKeySchema{
@@ -225,15 +326,31 @@ func TestTableSchema_BuildCreateTableSQL_GeneratedColumn(t *testing.T) {
 		Charset:   "utf8mb4",
 		Collation: "utf8mb4_unicode_ci",
 		Columns: []ColumnSchema{
-			{Name: "id", Type: "int", Nullable: false, Extra: "AUTO_INCREMENT"},
-			{Name: "first_name", Type: "varchar(100)", Nullable: false},
-			{Name: "last_name", Type: "varchar(100)", Nullable: false},
 			{
-				Name:           "full_name",
-				Type:           "varchar(201)",
-				Nullable:       true,
-				GenerationExpr: sql.NullString{String: "CONCAT(first_name, ' ', last_name)", Valid: true},
-				IsVirtual:      true,
+				Name:     "id",
+				Type:     "int",
+				Nullable: false,
+				Extra:    "AUTO_INCREMENT",
+			},
+			{
+				Name:     "first_name",
+				Type:     "varchar(100)",
+				Nullable: false,
+			},
+			{
+				Name:     "last_name",
+				Type:     "varchar(100)",
+				Nullable: false,
+			},
+			{
+				Name:     "full_name",
+				Type:     "varchar(201)",
+				Nullable: true,
+				GenerationExpr: sql.NullString{
+					String: "CONCAT(first_name, ' ', last_name)",
+					Valid:  true,
+				},
+				IsVirtual: true,
 			},
 		},
 		PrimaryKey: []string{"id"},
@@ -253,15 +370,27 @@ func TestTableSchema_BuildCreateTableSQL_GeneratedColumn_WithEscapedQuotes(t *te
 		Charset:   "utf8mb4",
 		Collation: "utf8mb4_unicode_ci",
 		Columns: []ColumnSchema{
-			{Name: "id", Type: "int", Nullable: false, Extra: "AUTO_INCREMENT"},
-			{Name: "price", Type: "json", Nullable: false},
+			{
+				Name:     "id",
+				Type:     "int",
+				Nullable: false,
+				Extra:    "AUTO_INCREMENT",
+			},
+			{
+				Name:     "price",
+				Type:     "json",
+				Nullable: false,
+			},
 			{
 				Name:     "tax_status",
 				Type:     "varchar(255)",
 				Nullable: true,
 				// This simulates what MySQL's INFORMATION_SCHEMA.COLUMNS returns with escaped quotes
-				GenerationExpr: sql.NullString{String: "json_unquote(json_extract(`price`,_utf8mb4\\'$.taxStatus\\'))", Valid: true},
-				IsVirtual:      true,
+				GenerationExpr: sql.NullString{
+					String: "json_unquote(json_extract(`price`,_utf8mb4\\'$.taxStatus\\'))",
+					Valid:  true,
+				},
+				IsVirtual: true,
 			},
 		},
 		PrimaryKey: []string{"id"},
@@ -282,9 +411,29 @@ func TestTableSchema_BuildCreateTableSQL_ColumnCollation(t *testing.T) {
 		Charset:   "utf8mb4",
 		Collation: "utf8mb4_unicode_ci",
 		Columns: []ColumnSchema{
-			{Name: "id", Type: "int", Nullable: false},
-			{Name: "name", Type: "varchar(255)", Nullable: false, Collation: sql.NullString{String: "utf8mb4_unicode_ci", Valid: true}},
-			{Name: "case_sensitive", Type: "varchar(255)", Nullable: false, Collation: sql.NullString{String: "utf8mb4_bin", Valid: true}},
+			{
+				Name:     "id",
+				Type:     "int",
+				Nullable: false,
+			},
+			{
+				Name:     "name",
+				Type:     "varchar(255)",
+				Nullable: false,
+				Collation: sql.NullString{
+					String: "utf8mb4_unicode_ci",
+					Valid:  true,
+				},
+			},
+			{
+				Name:     "case_sensitive",
+				Type:     "varchar(255)",
+				Nullable: false,
+				Collation: sql.NullString{
+					String: "utf8mb4_bin",
+					Valid:  true,
+				},
+			},
 		},
 		PrimaryKey: []string{"id"},
 	}
@@ -302,12 +451,23 @@ func TestTableSchema_BuildCreateTableSQL_WithCheckConstraints(t *testing.T) {
 		Charset:   "utf8mb4",
 		Collation: "utf8mb4_unicode_ci",
 		Columns: []ColumnSchema{
-			{Name: "id", Type: "int", Nullable: false},
-			{Name: "data", Type: "longtext", Nullable: false},
+			{
+				Name:     "id",
+				Type:     "int",
+				Nullable: false,
+			},
+			{
+				Name:     "data",
+				Type:     "longtext",
+				Nullable: false,
+			},
 		},
 		PrimaryKey: []string{"id"},
 		CheckConstraints: []CheckConstraintSchema{
-			{Name: "json.products.data", Expression: "json_valid(`data`)"},
+			{
+				Name:       "json.products.data",
+				Expression: "json_valid(`data`)",
+			},
 		},
 	}
 
@@ -318,13 +478,21 @@ func TestTableSchema_BuildCreateTableSQL_WithCheckConstraints(t *testing.T) {
 
 func TestTableSchema_BuildCreateTableSQL_WithAutoIncrement(t *testing.T) {
 	schema := &TableSchema{
-		Name:          "users",
-		Engine:        "InnoDB",
-		Charset:       "utf8mb4",
-		Collation:     "utf8mb4_unicode_ci",
-		AutoIncrement: sql.NullInt64{Int64: 100, Valid: true},
+		Name:      "users",
+		Engine:    "InnoDB",
+		Charset:   "utf8mb4",
+		Collation: "utf8mb4_unicode_ci",
+		AutoIncrement: sql.NullInt64{
+			Int64: 100,
+			Valid: true,
+		},
 		Columns: []ColumnSchema{
-			{Name: "id", Type: "int", Nullable: false, Extra: "AUTO_INCREMENT"},
+			{
+				Name:     "id",
+				Type:     "int",
+				Nullable: false,
+				Extra:    "AUTO_INCREMENT",
+			},
 		},
 		PrimaryKey: []string{"id"},
 	}
@@ -341,8 +509,24 @@ func TestTableSchema_BuildCreateTableSQL_WithCharacterSet(t *testing.T) {
 		Charset:   "utf8mb4",
 		Collation: "utf8mb4_unicode_ci",
 		Columns: []ColumnSchema{
-			{Name: "id", Type: "int", Nullable: false},
-			{Name: "data", Type: "longtext", Nullable: false, CharacterSet: sql.NullString{String: "utf8mb4", Valid: true}, Collation: sql.NullString{String: "utf8mb4_bin", Valid: true}},
+			{
+				Name:     "id",
+				Type:     "int",
+				Nullable: false,
+			},
+			{
+				Name:     "data",
+				Type:     "longtext",
+				Nullable: false,
+				CharacterSet: sql.NullString{
+					String: "utf8mb4",
+					Valid:  true,
+				},
+				Collation: sql.NullString{
+					String: "utf8mb4_bin",
+					Valid:  true,
+				},
+			},
 		},
 		PrimaryKey: []string{"id"},
 	}
@@ -359,8 +543,16 @@ func TestTableSchema_BuildCreateTableSQL_NoSpacesInKeys(t *testing.T) {
 		Charset:   "utf8mb4",
 		Collation: "utf8mb4_unicode_ci",
 		Columns: []ColumnSchema{
-			{Name: "col1", Type: "int", Nullable: false},
-			{Name: "col2", Type: "int", Nullable: false},
+			{
+				Name:     "col1",
+				Type:     "int",
+				Nullable: false,
+			},
+			{
+				Name:     "col2",
+				Type:     "int",
+				Nullable: false,
+			},
 		},
 		PrimaryKey: []string{"col1", "col2"},
 	}
@@ -446,7 +638,10 @@ func TestFetchTableSchema(t *testing.T) {
 		Name: "idx_created_at",
 		Columns: []IndexColumnSchema{
 			{
-				Name:  sql.NullString{String: "created_at", Valid: true},
+				Name: sql.NullString{
+					String: "created_at",
+					Valid:  true,
+				},
 				Order: "ASC",
 			},
 		},
@@ -458,8 +653,11 @@ func TestFetchTableSchema(t *testing.T) {
 		Name: "idx_created_at_before_2026",
 		Columns: []IndexColumnSchema{
 			{
-				Expression: sql.NullString{String: "(`created_at` < _utf8mb4'2026-01-01 00:00:00')", Valid: true},
-				Order:      "ASC",
+				Expression: sql.NullString{
+					String: "(`created_at` < _utf8mb4'2026-01-01 00:00:00')",
+					Valid:  true,
+				},
+				Order: "ASC",
 			},
 		},
 		IsUnique:   false,
@@ -470,11 +668,17 @@ func TestFetchTableSchema(t *testing.T) {
 		Name: "idx_complex",
 		Columns: []IndexColumnSchema{
 			{
-				Expression: sql.NullString{String: "(LENGTH(`name`) < 5)", Valid: true},
-				Order:      "ASC",
+				Expression: sql.NullString{
+					String: "(LENGTH(`name`) < 5)",
+					Valid:  true,
+				},
+				Order: "ASC",
 			},
 			{
-				Name:  sql.NullString{String: "name", Valid: true},
+				Name: sql.NullString{
+					String: "name",
+					Valid:  true,
+				},
 				Order: "DESC",
 			},
 		},
@@ -487,9 +691,15 @@ func TestFetchTableSchema(t *testing.T) {
 		Name: "idx_prefix",
 		Columns: []IndexColumnSchema{
 			{
-				Name:    sql.NullString{String: "name", Valid: true},
-				Order:   "ASC",
-				SubPart: sql.NullInt64{Int64: 5, Valid: true},
+				Name: sql.NullString{
+					String: "name",
+					Valid:  true,
+				},
+				Order: "ASC",
+				SubPart: sql.NullInt64{
+					Int64: 5,
+					Valid: true,
+				},
 			},
 		},
 		IsUnique:   false,
@@ -500,7 +710,10 @@ func TestFetchTableSchema(t *testing.T) {
 		Name: "unq_name",
 		Columns: []IndexColumnSchema{
 			{
-				Name:  sql.NullString{String: "name", Valid: true},
+				Name: sql.NullString{
+					String: "name",
+					Valid:  true,
+				},
 				Order: "ASC",
 			},
 		},
@@ -584,7 +797,10 @@ func TestFetchTableSchemaMariaDB(t *testing.T) {
 		Name: "idx_created_at",
 		Columns: []IndexColumnSchema{
 			{
-				Name:  sql.NullString{String: "created_at", Valid: true},
+				Name: sql.NullString{
+					String: "created_at",
+					Valid:  true,
+				},
 				Order: "ASC",
 			},
 		},
@@ -596,9 +812,15 @@ func TestFetchTableSchemaMariaDB(t *testing.T) {
 		Name: "idx_prefix",
 		Columns: []IndexColumnSchema{
 			{
-				Name:    sql.NullString{String: "name", Valid: true},
-				Order:   "ASC",
-				SubPart: sql.NullInt64{Int64: 5, Valid: true},
+				Name: sql.NullString{
+					String: "name",
+					Valid:  true,
+				},
+				Order: "ASC",
+				SubPart: sql.NullInt64{
+					Int64: 5,
+					Valid: true,
+				},
 			},
 		},
 		IsUnique:   false,
@@ -609,7 +831,10 @@ func TestFetchTableSchemaMariaDB(t *testing.T) {
 		Name: "unq_name",
 		Columns: []IndexColumnSchema{
 			{
-				Name:  sql.NullString{String: "name", Valid: true},
+				Name: sql.NullString{
+					String: "name",
+					Valid:  true,
+				},
 				Order: "ASC",
 			},
 		},
@@ -821,7 +1046,9 @@ func TestFetchAllForeignKeys_NumericName(t *testing.T) {
 	dumper := getInternalMySQLInstance(db)
 
 	dumper.schemaCache = map[string]*TableSchema{
-		"product": {Name: "product"},
+		"product": {
+			Name: "product",
+		},
 	}
 
 	mock.ExpectQuery("SELECT COUNT.*KEY_COLUMN_USAGE.*").
@@ -848,8 +1075,13 @@ func TestFetchCheckConstraintsTableScope(t *testing.T) {
 		name               string
 		hasTableNameColumn bool
 	}{
-		{name: "MariaDB", hasTableNameColumn: true},
-		{name: "MySQL"},
+		{
+			name:               "MariaDB",
+			hasTableNameColumn: true,
+		},
+		{
+			name: "MySQL",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, mock := getDB(t)
@@ -857,12 +1089,20 @@ func TestFetchCheckConstraintsTableScope(t *testing.T) {
 			dumper := getInternalMySQLInstance(db)
 			dumper.schemaCache = map[string]*TableSchema{
 				"supplier_order": {
-					Name: "supplier_order", Engine: "InnoDB",
-					Columns: []ColumnSchema{{Name: "warehouse_snapshot", Type: "longtext"}},
+					Name:   "supplier_order",
+					Engine: "InnoDB",
+					Columns: []ColumnSchema{{
+						Name: "warehouse_snapshot",
+						Type: "longtext",
+					}},
 				},
 				"shipping_config": {
-					Name: "shipping_config", Engine: "InnoDB",
-					Columns: []ColumnSchema{{Name: "shipment_config", Type: "longtext"}},
+					Name:   "shipping_config",
+					Engine: "InnoDB",
+					Columns: []ColumnSchema{{
+						Name: "shipment_config",
+						Type: "longtext",
+					}},
 				},
 			}
 			mock.ExpectQuery("SELECT COUNT.*FROM INFORMATION_SCHEMA.COLUMNS.*TABLE_NAME = 'CHECK_CONSTRAINTS'.*COLUMN_NAME = 'TABLE_NAME'").
@@ -891,8 +1131,14 @@ func TestFetchCheckConstraintsTableScope(t *testing.T) {
 			require.NoError(t, mock.ExpectationsWereMet())
 			supplier := dumper.schemaCache["supplier_order"]
 			shipping := dumper.schemaCache["shipping_config"]
-			assert.Equal(t, []CheckConstraintSchema{{Name: "CONSTRAINT_2", Expression: "json_valid(`warehouse_snapshot`)"}}, supplier.CheckConstraints)
-			assert.Equal(t, []CheckConstraintSchema{{Name: shippingConstraint, Expression: "json_valid(`shipment_config`)"}}, shipping.CheckConstraints)
+			assert.Equal(t, []CheckConstraintSchema{{
+				Name:       "CONSTRAINT_2",
+				Expression: "json_valid(`warehouse_snapshot`)",
+			}}, supplier.CheckConstraints)
+			assert.Equal(t, []CheckConstraintSchema{{
+				Name:       shippingConstraint,
+				Expression: "json_valid(`shipment_config`)",
+			}}, shipping.CheckConstraints)
 			assert.Contains(t, supplier.BuildCreateTableSQL(), "CHECK (json_valid(`warehouse_snapshot`))")
 			assert.NotContains(t, supplier.BuildCreateTableSQL(), "shipment_config")
 			assert.NotContains(t, shipping.BuildCreateTableSQL(), "warehouse_snapshot")
@@ -930,23 +1176,72 @@ func TestFetchCheckConstraintsMariaDBJSONColumns(t *testing.T) {
 	defer func() { _ = db.Close() }()
 	dumper := getInternalMySQLInstance(db)
 	table := "pickware_erp_free_goods_receipt_stock_movement_process_mapping"
-	utf8mb4 := sql.NullString{String: "utf8mb4", Valid: true}
-	bin := sql.NullString{String: "utf8mb4_bin", Valid: true}
+	utf8mb4 := sql.NullString{
+		String: "utf8mb4",
+		Valid:  true,
+	}
+	bin := sql.NullString{
+		String: "utf8mb4_bin",
+		Valid:  true,
+	}
 	dumper.schemaCache = map[string]*TableSchema{
 		table: {
-			Name: table, Engine: "InnoDB", Charset: "utf8mb4", Collation: "utf8mb4_unicode_ci",
+			Name:      table,
+			Engine:    "InnoDB",
+			Charset:   "utf8mb4",
+			Collation: "utf8mb4_unicode_ci",
 			Columns: []ColumnSchema{
-				{Name: "id", Type: "int(11)"},
-				{Name: "payload", Type: "longtext", Nullable: true, CharacterSet: utf8mb4, Collation: bin},
-				{Name: "config", Type: "longtext", CharacterSet: utf8mb4, Collation: bin, Default: sql.NullString{String: "json_object()", Valid: true}},
-				{Name: "indexed", Type: "longtext", Nullable: true, CharacterSet: utf8mb4, Collation: bin},
-				{Name: "amount", Type: "int(11)"},
-				{Name: "other", Type: "longtext", Nullable: true},
+				{
+					Name: "id",
+					Type: "int(11)",
+				},
+				{
+					Name:         "payload",
+					Type:         "longtext",
+					Nullable:     true,
+					CharacterSet: utf8mb4,
+					Collation:    bin,
+				},
+				{
+					Name:         "config",
+					Type:         "longtext",
+					CharacterSet: utf8mb4,
+					Collation:    bin,
+					Default: sql.NullString{
+						String: "json_object()",
+						Valid:  true,
+					},
+				},
+				{
+					Name:         "indexed",
+					Type:         "longtext",
+					Nullable:     true,
+					CharacterSet: utf8mb4,
+					Collation:    bin,
+				},
+				{
+					Name: "amount",
+					Type: "int(11)",
+				},
+				{
+					Name:     "other",
+					Type:     "longtext",
+					Nullable: true,
+				},
 			},
 			PrimaryKey: []string{"id"},
 			Indexes: []IndexSchema{{
-				Name:    "idx.indexed",
-				Columns: []IndexColumnSchema{{Name: sql.NullString{String: "indexed", Valid: true}, SubPart: sql.NullInt64{Int64: 255, Valid: true}}},
+				Name: "idx.indexed",
+				Columns: []IndexColumnSchema{{
+					Name: sql.NullString{
+						String: "indexed",
+						Valid:  true,
+					},
+					SubPart: sql.NullInt64{
+						Int64: 255,
+						Valid: true,
+					},
+				}},
 			}},
 		},
 	}
@@ -982,22 +1277,73 @@ func TestFetchCheckConstraintsMariaDBJSONColumns(t *testing.T) {
 
 func TestIsMariaDBJSONColumn(t *testing.T) {
 	schema := &TableSchema{}
-	utf8mb4 := sql.NullString{String: "utf8mb4", Valid: true}
-	bin := sql.NullString{String: "utf8mb4_bin", Valid: true}
+	utf8mb4 := sql.NullString{
+		String: "utf8mb4",
+		Valid:  true,
+	}
+	bin := sql.NullString{
+		String: "utf8mb4_bin",
+		Valid:  true,
+	}
 	tests := []struct {
 		name     string
 		col      ColumnSchema
 		expr     string
 		expected bool
 	}{
-		{"json column", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: bin}, "json_valid(`data`)", true},
-		{"upper case function", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: bin}, "JSON_VALID(`data`)", true},
-		{"check on other column", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: bin}, "json_valid(`other`)", false},
-		{"not longtext", ColumnSchema{Name: "data", Type: "text", CharacterSet: utf8mb4, Collation: bin}, "json_valid(`data`)", false},
-		{"combined expression", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: bin}, "json_valid(`data`) and `data` <> ''", false},
-		{"other collation", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: sql.NullString{String: "utf8mb4_general_ci", Valid: true}}, "json_valid(`data`)", false},
-		{"no collation", ColumnSchema{Name: "data", Type: "longtext"}, "json_valid(`data`)", false},
-		{"generated column", ColumnSchema{Name: "data", Type: "longtext", CharacterSet: utf8mb4, Collation: bin, GenerationExpr: sql.NullString{String: "json_object()", Valid: true}}, "json_valid(`data`)", false},
+		{"json column", ColumnSchema{
+			Name:         "data",
+			Type:         "longtext",
+			CharacterSet: utf8mb4,
+			Collation:    bin,
+		}, "json_valid(`data`)", true},
+		{"upper case function", ColumnSchema{
+			Name:         "data",
+			Type:         "longtext",
+			CharacterSet: utf8mb4,
+			Collation:    bin,
+		}, "JSON_VALID(`data`)", true},
+		{"check on other column", ColumnSchema{
+			Name:         "data",
+			Type:         "longtext",
+			CharacterSet: utf8mb4,
+			Collation:    bin,
+		}, "json_valid(`other`)", false},
+		{"not longtext", ColumnSchema{
+			Name:         "data",
+			Type:         "text",
+			CharacterSet: utf8mb4,
+			Collation:    bin,
+		}, "json_valid(`data`)", false},
+		{"combined expression", ColumnSchema{
+			Name:         "data",
+			Type:         "longtext",
+			CharacterSet: utf8mb4,
+			Collation:    bin,
+		}, "json_valid(`data`) and `data` <> ''", false},
+		{"other collation", ColumnSchema{
+			Name:         "data",
+			Type:         "longtext",
+			CharacterSet: utf8mb4,
+			Collation: sql.NullString{
+				String: "utf8mb4_general_ci",
+				Valid:  true,
+			},
+		}, "json_valid(`data`)", false},
+		{"no collation", ColumnSchema{
+			Name: "data",
+			Type: "longtext",
+		}, "json_valid(`data`)", false},
+		{"generated column", ColumnSchema{
+			Name:         "data",
+			Type:         "longtext",
+			CharacterSet: utf8mb4,
+			Collation:    bin,
+			GenerationExpr: sql.NullString{
+				String: "json_object()",
+				Valid:  true,
+			},
+		}, "json_valid(`data`)", false},
 	}
 
 	for _, tt := range tests {

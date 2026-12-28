@@ -124,7 +124,10 @@ func dumpDataOptions(cmd *cobra.Command) (shop.DumpDatabaseOptions, error) {
 func assembleConnectionURI(cmd *cobra.Command) (*mysql.Config, error) {
 	host, _ := cmd.Flags().GetString("host")
 	port, _ := cmd.Flags().GetString("port")
-	dbConn, err := resolveDumpDatabaseConnection(cmd, executor.DatabaseEndpoint{Host: host, Port: port})
+	dbConn, err := resolveDumpDatabaseConnection(cmd, executor.DatabaseEndpoint{
+		Host: host,
+		Port: port,
+	})
 	if err != nil {
 		return nil, err
 	}

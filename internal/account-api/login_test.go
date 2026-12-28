@@ -66,7 +66,12 @@ func TestNewApiUsesValidTokenCache(t *testing.T) {
 	t.Setenv("SHOPWARE_CLI_ACCOUNT_CLIENT_ID", "")
 	t.Setenv("SHOPWARE_CLI_ACCOUNT_CLIENT_SECRET", "")
 
-	cached := &Client{Token: &oauth2.Token{AccessToken: "from-cache", Expiry: time.Now().Add(time.Hour)}}
+	cached := &Client{
+		Token: &oauth2.Token{
+			AccessToken: "from-cache",
+			Expiry:      time.Now().Add(time.Hour),
+		},
+	}
 	require.NoError(t, saveApiTokenToTokenCache(cached))
 
 	client, err := NewApi(t.Context())

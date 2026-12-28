@@ -25,7 +25,9 @@ func (s StorefrontTwigLinter) Name() string {
 func (s StorefrontTwigLinter) Check(ctx context.Context, config ToolConfig, execution *ToolExecution) ToolSummary {
 	shopwareVersion, err := version.NewVersion(config.MinShopwareVersion)
 	if err != nil {
-		execution.Fail(&ToolError{Err: fmt.Errorf("cannot parse Shopware version: %w", err)})
+		execution.Fail(&ToolError{
+			Err: fmt.Errorf("cannot parse Shopware version: %w", err),
+		})
 		return ToolSummary{}
 	}
 	fixers := twiglinter.GetStorefrontFixers(shopwareVersion)
@@ -41,7 +43,9 @@ func (s StorefrontTwigLinter) Check(ctx context.Context, config ToolConfig, exec
 			if errors.Is(err, os.ErrNotExist) {
 				continue
 			}
-			execution.Fail(&ToolError{Err: fmt.Errorf("cannot read template directory: %w", err)})
+			execution.Fail(&ToolError{
+				Err: fmt.Errorf("cannot read template directory: %w", err),
+			})
 			continue
 		}
 
@@ -104,12 +108,16 @@ func (s StorefrontTwigLinter) Check(ctx context.Context, config ToolConfig, exec
 			return nil
 		})
 		if err != nil {
-			execution.Fail(&ToolError{Err: fmt.Errorf("cannot check Twig templates: %w", err)})
+			execution.Fail(&ToolError{
+				Err: fmt.Errorf("cannot check Twig templates: %w", err),
+			})
 		}
 	}
 
 	if !found {
-		return ToolSummary{SkipReason: "no storefront Twig templates"}
+		return ToolSummary{
+			SkipReason: "no storefront Twig templates",
+		}
 	}
 	return ToolSummary{}
 }

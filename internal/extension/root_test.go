@@ -294,7 +294,11 @@ func mustConstraint(t *testing.T, s string) *version.Constraints {
 func TestGetShopwareVersionConstraintForBuild(t *testing.T) {
 	t.Run("uses build override when set", func(t *testing.T) {
 		ext := &mockExtension{
-			config:     &Config{Build: ConfigBuild{ShopwareVersionConstraint: "~6.5.0"}},
+			config: &Config{
+				Build: ConfigBuild{
+					ShopwareVersionConstraint: "~6.5.0",
+				},
+			},
 			constraint: mustConstraint(t, "~6.4.0"),
 		}
 
@@ -349,7 +353,9 @@ func TestGetExtensionByZip(t *testing.T) {
 	_, err = GetExtensionByZip(t.Context(), empty)
 	assert.Error(t, err)
 	for _, name := range []string{"./manifest.xml", "/manifest.xml"} {
-		archive := create("root-layout.zip", map[string]string{name: exampleManifest})
+		archive := create("root-layout.zip", map[string]string{
+			name: exampleManifest,
+		})
 		_, err = GetExtensionByZip(t.Context(), archive)
 		assert.Error(t, err, "entry %s", name)
 	}

@@ -19,21 +19,66 @@ func TestWriteReport(t *testing.T) {
 		Target:      "6.7.11.0",
 		GeneratedAt: time.Date(2026, 7, 20, 12, 0, 0, 0, time.UTC),
 		Checks: []ReadinessCheck{
-			{Label: "Git working tree clean", Value: "yes", State: StateOK},
+			{
+				Label: "Git working tree clean",
+				Value: "yes",
+				State: StateOK,
+			},
 		},
 		PlannedChanges: []string{"shopware/core: 6.6.10.3 -> 6.7.11.0"},
 		PHPRequirement: ">=8.2",
 		PHPInstalled:   "8.3.6",
 		Extensions: []ExtensionResult{
-			{Extension: InstalledExtension{Name: "SwagOk", Package: "swag/ok", Version: "2.0.0"}, Status: ExtOK, Available: "2.0.0"},
-			{Extension: InstalledExtension{Name: "LocalPlugin", Version: "1.0.0"}, Status: ExtReview, Detail: "Local extension"},
-			{Extension: InstalledExtension{Name: "SwagUpdate", Package: "swag/update", Version: "1.0.0"}, Status: ExtNeedsUpdate, Available: "1.2.0", Detail: "Composer resolution determined the final compatibility result."},
-			{Extension: InstalledExtension{Name: "AcmeBlocked", Package: "acme/blocked", Version: "3.0.0"}, Status: ExtBlocked, Detail: "No compatible release"},
+			{
+				Extension: InstalledExtension{
+					Name:    "SwagOk",
+					Package: "swag/ok",
+					Version: "2.0.0",
+				},
+				Status:    ExtOK,
+				Available: "2.0.0",
+			},
+			{
+				Extension: InstalledExtension{
+					Name:    "LocalPlugin",
+					Version: "1.0.0",
+				},
+				Status: ExtReview,
+				Detail: "Local extension",
+			},
+			{
+				Extension: InstalledExtension{
+					Name:    "SwagUpdate",
+					Package: "swag/update",
+					Version: "1.0.0",
+				},
+				Status:    ExtNeedsUpdate,
+				Available: "1.2.0",
+				Detail:    "Composer resolution determined the final compatibility result.",
+			},
+			{
+				Extension: InstalledExtension{
+					Name:    "AcmeBlocked",
+					Package: "acme/blocked",
+					Version: "3.0.0",
+				},
+				Status: ExtBlocked,
+				Detail: "No compatible release",
+			},
 		},
 		ComposerReport: "Your requirements could not be resolved.",
 		ResolvedChanges: []PackageChange{
-			{Name: "shopware/core", From: "6.6.10.3", To: "6.7.11.0", Op: "upgrade"},
-			{Name: "shopware/deployment-helper", To: "0.5.1", Op: "install"},
+			{
+				Name: "shopware/core",
+				From: "6.6.10.3",
+				To:   "6.7.11.0",
+				Op:   "upgrade",
+			},
+			{
+				Name: "shopware/deployment-helper",
+				To:   "0.5.1",
+				Op:   "install",
+			},
 		},
 	})
 	require.NoError(t, err)
@@ -82,18 +127,30 @@ func TestWriteReportIncludesDowngradeGroup(t *testing.T) {
 		Target:      "6.7.17.0",
 		Extensions: []ExtensionResult{
 			{
-				Extension: InstalledExtension{Name: "RedMagnalisterSW6", Package: "store.shopware.com/redmagnalistersw6", Version: "3.3.139"},
+				Extension: InstalledExtension{
+					Name:    "RedMagnalisterSW6",
+					Package: "store.shopware.com/redmagnalistersw6",
+					Version: "3.3.139",
+				},
 				Status:    ExtDowngrade,
 				Available: "3.3.100",
 				Detail:    "Composer resolved this upgrade only by downgrading from 3.3.139 to 3.3.100.",
 			},
 			{
-				Extension: InstalledExtension{Name: "AcmeBlocked", Package: "acme/blocked", Version: "3.0.0"},
-				Status:    ExtBlocked,
-				Detail:    "No compatible release",
+				Extension: InstalledExtension{
+					Name:    "AcmeBlocked",
+					Package: "acme/blocked",
+					Version: "3.0.0",
+				},
+				Status: ExtBlocked,
+				Detail: "No compatible release",
 			},
 			{
-				Extension: InstalledExtension{Name: "TcinnAdvancedCheckoutPlugin", Package: "store.shopware.com/tcinnadvancedcheckoutplugin", Version: "2.5.1"},
+				Extension: InstalledExtension{
+					Name:    "TcinnAdvancedCheckoutPlugin",
+					Package: "store.shopware.com/tcinnadvancedcheckoutplugin",
+					Version: "2.5.1",
+				},
 				Status:    ExtNeedsUpdate,
 				Available: "2.6.0",
 				Detail:    "Composer resolution updates this extension from 2.5.1 to 2.6.0.",
@@ -121,7 +178,12 @@ func TestWriteReportSkipsEmptyGroups(t *testing.T) {
 		Current:     "6.6.10.3",
 		Target:      "6.7.11.0",
 		Extensions: []ExtensionResult{
-			{Extension: InstalledExtension{Name: "SwagOk"}, Status: ExtOK},
+			{
+				Extension: InstalledExtension{
+					Name: "SwagOk",
+				},
+				Status: ExtOK,
+			},
 		},
 	})
 	require.NoError(t, err)

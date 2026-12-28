@@ -41,9 +41,17 @@ func TestGetComposerScripts(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.Equal(t, []ComposerScript{
-			{Name: "ecs"},
-			{Name: "phpstan", Description: "Run PHPStan", Aliases: []string{"stan"}},
-			{Name: "setup"},
+			{
+				Name: "ecs",
+			},
+			{
+				Name:        "phpstan",
+				Description: "Run PHPStan",
+				Aliases:     []string{"stan"},
+			},
+			{
+				Name: "setup",
+			},
 		}, scripts)
 	})
 
@@ -59,8 +67,13 @@ func TestGetComposerScripts(t *testing.T) {
 
 func TestFindComposerScript(t *testing.T) {
 	scripts := []ComposerScript{
-		{Name: "phpstan", Aliases: []string{"stan"}},
-		{Name: "stan"},
+		{
+			Name:    "phpstan",
+			Aliases: []string{"stan"},
+		},
+		{
+			Name: "stan",
+		},
 	}
 
 	found, ok := FindComposerScript(scripts, "stan")

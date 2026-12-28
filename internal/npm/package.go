@@ -41,7 +41,9 @@ func ReadPackage(dir string) (*Package, error) {
 
 // NonEmptyPackage returns a Package with a dummy dependency.
 // This is useful when you need to run npm install but don't have a package.json to read.
-var NonEmptyPackage = &Package{Dependencies: map[string]string{"not-empty": "not-empty"}}
+var NonEmptyPackage = &Package{
+	Dependencies: map[string]string{"not-empty": "not-empty"},
+}
 
 // NodeModulesExists checks if a node_modules directory exists in the given root.
 func NodeModulesExists(root string) bool {

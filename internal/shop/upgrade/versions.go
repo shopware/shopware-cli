@@ -15,7 +15,9 @@ import (
 	"github.com/shopware/shopware-cli/logging"
 )
 
-var httpClient = &http.Client{Timeout: 30 * time.Second}
+var httpClient = &http.Client{
+	Timeout: 30 * time.Second,
+}
 
 // releaseCycle mirrors one entry of the endoflife.date API response. The
 // support and eol fields are either an ISO date string or a boolean.
@@ -62,7 +64,11 @@ func (u *ProjectUpgrader) LoadCatalog(ctx context.Context, current *version.Vers
 		return a.Equal(b)
 	})
 
-	catalog := &Catalog{Current: current, Recommended: -1, LatestPatch: -1}
+	catalog := &Catalog{
+		Current:     current,
+		Recommended: -1,
+		LatestPatch: -1,
+	}
 	now := time.Now()
 
 	currentCycle := cycleOf(current)

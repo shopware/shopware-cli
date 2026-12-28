@@ -51,7 +51,9 @@ func setup(t *testing.T) *call {
 	t.Setenv("PROJECT_ROOT", tmp)
 	t.Chdir(tmp)
 
-	rec := &call{root: tmp}
+	rec := &call{
+		root: tmp,
+	}
 	prevRun := runSkills
 	runSkills = func(_ context.Context, argv []string, dir string, _ io.Writer) error {
 		rec.calls++
@@ -88,7 +90,11 @@ func runRemove(t *testing.T, o RemoveOptions) (RemoveResult, error) {
 func TestAddWithTagIsVerbatim(t *testing.T) {
 	rec := setup(t)
 
-	res, err := runAdd(t, Options{Name: "deployment-helper@v0.1.9", Agent: "claude-code", Global: true})
+	res, err := runAdd(t, Options{
+		Name:   "deployment-helper@v0.1.9",
+		Agent:  "claude-code",
+		Global: true,
+	})
 	require.NoError(t, err)
 	assert.Equal(t, "v0.1.9", res.ResolvedRevision)
 	assert.Contains(t, strings.Join(rec.lastArgv, " "), "github.com/shopware/deployment-helper/tree/v0.1.9/skills/deployment-helper")
@@ -97,7 +103,11 @@ func TestAddWithTagIsVerbatim(t *testing.T) {
 func TestAddNoTagInstallsDefaultBranch(t *testing.T) {
 	rec := setup(t)
 
-	res, err := runAdd(t, Options{Name: "shopware-cli", Agent: "claude-code", Global: true})
+	res, err := runAdd(t, Options{
+		Name:   "shopware-cli",
+		Agent:  "claude-code",
+		Global: true,
+	})
 	require.NoError(t, err)
 	assert.Equal(t, "", res.ResolvedRevision)
 
@@ -109,7 +119,12 @@ func TestAddNoTagInstallsDefaultBranch(t *testing.T) {
 func TestAddDryRunDoesNotRun(t *testing.T) {
 	rec := setup(t)
 
-	res, err := runAdd(t, Options{Name: "shopware-cli", Agent: "claude-code", Global: true, DryRun: true})
+	res, err := runAdd(t, Options{
+		Name:   "shopware-cli",
+		Agent:  "claude-code",
+		Global: true,
+		DryRun: true,
+	})
 	require.NoError(t, err)
 	assert.True(t, res.DryRun)
 	assert.Equal(t, 0, rec.calls, "dry-run must not run skills")
@@ -119,7 +134,10 @@ func TestAddDryRunDoesNotRun(t *testing.T) {
 func TestAddProjectScopeRunsInProjectRoot(t *testing.T) {
 	rec := setup(t)
 
-	res, err := runAdd(t, Options{Name: "shopware-cli", Agent: "claude-code"})
+	res, err := runAdd(t, Options{
+		Name:  "shopware-cli",
+		Agent: "claude-code",
+	})
 	require.NoError(t, err)
 	assert.Equal(t, ScopeProject, res.Scope)
 	assert.NotEmpty(t, res.Dir)
@@ -129,7 +147,11 @@ func TestAddProjectScopeRunsInProjectRoot(t *testing.T) {
 func TestAddRejectsEmptyTag(t *testing.T) {
 	rec := setup(t)
 
-	_, err := runAdd(t, Options{Name: "deployment-helper@", Agent: "claude-code", Global: true})
+	_, err := runAdd(t, Options{
+		Name:   "deployment-helper@",
+		Agent:  "claude-code",
+		Global: true,
+	})
 	assert.ErrorContains(t, err, "empty version")
 	assert.Equal(t, 0, rec.calls)
 }
@@ -137,13 +159,24 @@ func TestAddRejectsEmptyTag(t *testing.T) {
 func TestAddGuards(t *testing.T) {
 	rec := setup(t)
 
-	_, err := runAdd(t, Options{Name: "does-not-exist", Agent: "claude-code", Global: true})
+	_, err := runAdd(t, Options{
+		Name:   "does-not-exist",
+		Agent:  "claude-code",
+		Global: true,
+	})
 	assert.ErrorContains(t, err, "unknown integration")
 
-	_, err = runAdd(t, Options{Name: "shopware-cli", Global: true})
+	_, err = runAdd(t, Options{
+		Name:   "shopware-cli",
+		Global: true,
+	})
 	assert.ErrorContains(t, err, "--agent")
 
-	_, err = runAdd(t, Options{Name: "shopware-cli", Agent: "*", Global: true})
+	_, err = runAdd(t, Options{
+		Name:   "shopware-cli",
+		Agent:  "*",
+		Global: true,
+	})
 	assert.ErrorContains(t, err, "single agent")
 
 	assert.Equal(t, 0, rec.calls)
@@ -153,7 +186,9 @@ func TestAddMCPWritesProjectConfig(t *testing.T) {
 	rec := setup(t)
 
 	// An MCP install is project-scoped and needs no --agent.
-	res, err := runAdd(t, Options{Name: "meteor"})
+	res, err := runAdd(t, Options{
+		Name: "meteor",
+	})
 	require.NoError(t, err)
 	assert.Equal(t, ScopeProject, res.Scope)
 	assert.Equal(t, rec.root, res.Dir, "writes into the resolved project root")
@@ -169,21 +204,29 @@ func TestAddMCPWritesProjectConfig(t *testing.T) {
 func TestAddMCPRejectsTag(t *testing.T) {
 	setup(t)
 
-	_, err := runAdd(t, Options{Name: "meteor@1.0"})
+	_, err := runAdd(t, Options{
+		Name: "meteor@1.0",
+	})
 	assert.ErrorContains(t, err, "cannot be pinned")
 }
 
 func TestAddMCPRejectsGlobal(t *testing.T) {
 	setup(t)
 
-	_, err := runAdd(t, Options{Name: "meteor", Global: true})
+	_, err := runAdd(t, Options{
+		Name:   "meteor",
+		Global: true,
+	})
 	assert.ErrorContains(t, err, "--global is not supported")
 }
 
 func TestAddMCPRejectsAgent(t *testing.T) {
 	rec := setup(t)
 
-	_, err := runAdd(t, Options{Name: "meteor", Agent: "claude-code"})
+	_, err := runAdd(t, Options{
+		Name:  "meteor",
+		Agent: "claude-code",
+	})
 	assert.ErrorContains(t, err, "--agent does not apply")
 
 	servers, err := mcp.List(rec.root)
@@ -194,7 +237,10 @@ func TestAddMCPRejectsAgent(t *testing.T) {
 func TestRemoveMCPRejectsAgent(t *testing.T) {
 	setup(t)
 
-	_, err := runRemove(t, RemoveOptions{Name: "meteor", Agent: "claude-code"})
+	_, err := runRemove(t, RemoveOptions{
+		Name:  "meteor",
+		Agent: "claude-code",
+	})
 	assert.ErrorContains(t, err, "--agent does not apply")
 }
 
@@ -202,15 +248,21 @@ func TestRemoveMCPReportsWhetherPresent(t *testing.T) {
 	rec := setup(t)
 
 	// Nothing installed yet → reports not removed.
-	res, err := runRemove(t, RemoveOptions{Name: "meteor"})
+	res, err := runRemove(t, RemoveOptions{
+		Name: "meteor",
+	})
 	require.NoError(t, err)
 	assert.False(t, res.Removed)
 	assert.Equal(t, ScopeProject, res.Scope)
 
 	// Install then remove → reports removed.
-	_, err = runAdd(t, Options{Name: "meteor"})
+	_, err = runAdd(t, Options{
+		Name: "meteor",
+	})
 	require.NoError(t, err)
-	res, err = runRemove(t, RemoveOptions{Name: "meteor"})
+	res, err = runRemove(t, RemoveOptions{
+		Name: "meteor",
+	})
 	require.NoError(t, err)
 	assert.True(t, res.Removed)
 
@@ -223,7 +275,10 @@ func TestRemoveMCPDryRunReportsPresenceWithoutWriting(t *testing.T) {
 	rec := setup(t)
 
 	// Dry run with nothing installed must not claim a removal.
-	res, err := runRemove(t, RemoveOptions{Name: "meteor", DryRun: true})
+	res, err := runRemove(t, RemoveOptions{
+		Name:   "meteor",
+		DryRun: true,
+	})
 	require.NoError(t, err)
 	assert.True(t, res.DryRun)
 	assert.False(t, res.Removed, "dry-run must not report a removal when nothing is configured")
@@ -233,9 +288,14 @@ func TestRemoveMCPDryRunReportsPresenceWithoutWriting(t *testing.T) {
 	assert.Empty(t, servers, "dry-run must not write the config")
 
 	// Dry run after an install reports it would remove, still without writing.
-	_, err = runAdd(t, Options{Name: "meteor"})
+	_, err = runAdd(t, Options{
+		Name: "meteor",
+	})
 	require.NoError(t, err)
-	res, err = runRemove(t, RemoveOptions{Name: "meteor", DryRun: true})
+	res, err = runRemove(t, RemoveOptions{
+		Name:   "meteor",
+		DryRun: true,
+	})
 	require.NoError(t, err)
 	assert.True(t, res.Removed)
 
@@ -246,9 +306,16 @@ func TestRemoveMCPDryRunReportsPresenceWithoutWriting(t *testing.T) {
 
 func TestRemoveInstalledRunsSkills(t *testing.T) {
 	rec := setup(t)
-	rec.installed = []skills.Installed{{Name: "shopware-cli", Agents: []string{"Claude Code"}}}
+	rec.installed = []skills.Installed{{
+		Name:   "shopware-cli",
+		Agents: []string{"Claude Code"},
+	}}
 
-	res, err := runRemove(t, RemoveOptions{Name: "shopware-cli", Agent: "claude-code", Global: true})
+	res, err := runRemove(t, RemoveOptions{
+		Name:   "shopware-cli",
+		Agent:  "claude-code",
+		Global: true,
+	})
 	require.NoError(t, err)
 	assert.True(t, res.Removed)
 	assert.Equal(t, ScopeGlobal, res.Scope)
@@ -259,7 +326,11 @@ func TestRemoveInstalledRunsSkills(t *testing.T) {
 func TestRemoveNothingInstalledIsNoOp(t *testing.T) {
 	rec := setup(t) // nothing installed
 
-	res, err := runRemove(t, RemoveOptions{Name: "shopware-cli", Agent: "claude-code", Global: true})
+	res, err := runRemove(t, RemoveOptions{
+		Name:   "shopware-cli",
+		Agent:  "claude-code",
+		Global: true,
+	})
 	require.NoError(t, err)
 	assert.False(t, res.Removed)
 	assert.Equal(t, 0, rec.calls, "must not run skills when nothing is installed")
@@ -268,9 +339,16 @@ func TestRemoveNothingInstalledIsNoOp(t *testing.T) {
 func TestRemoveWrongAgentIsNoOp(t *testing.T) {
 	rec := setup(t)
 	// Installed for Claude Code only; removing for cursor must be a no-op.
-	rec.installed = []skills.Installed{{Name: "shopware-cli", Agents: []string{"Claude Code"}}}
+	rec.installed = []skills.Installed{{
+		Name:   "shopware-cli",
+		Agents: []string{"Claude Code"},
+	}}
 
-	res, err := runRemove(t, RemoveOptions{Name: "shopware-cli", Agent: "cursor", Global: true})
+	res, err := runRemove(t, RemoveOptions{
+		Name:   "shopware-cli",
+		Agent:  "cursor",
+		Global: true,
+	})
 	require.NoError(t, err)
 	assert.False(t, res.Removed)
 	assert.Equal(t, 0, rec.calls)
@@ -285,10 +363,17 @@ func TestHasAgentMatchesDisplayNames(t *testing.T) {
 func TestRemoveGuards(t *testing.T) {
 	rec := setup(t)
 
-	_, err := runRemove(t, RemoveOptions{Name: "does-not-exist", Agent: "claude-code", Global: true})
+	_, err := runRemove(t, RemoveOptions{
+		Name:   "does-not-exist",
+		Agent:  "claude-code",
+		Global: true,
+	})
 	assert.ErrorContains(t, err, "unknown integration")
 
-	_, err = runRemove(t, RemoveOptions{Name: "shopware-cli", Global: true})
+	_, err = runRemove(t, RemoveOptions{
+		Name:   "shopware-cli",
+		Global: true,
+	})
 	assert.ErrorContains(t, err, "--agent")
 
 	assert.Equal(t, 0, rec.calls)

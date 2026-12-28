@@ -35,7 +35,10 @@ func serviceRoutes(svc service, e *Environment) []proxyRoute {
 	var routes []proxyRoute
 	for _, ep := range svc.Endpoints {
 		if ep.Subdomain != "" {
-			routes = append(routes, proxyRoute{subdomain: ep.Subdomain, containerPort: ep.ContainerPort})
+			routes = append(routes, proxyRoute{
+				subdomain:     ep.Subdomain,
+				containerPort: ep.ContainerPort,
+			})
 		}
 	}
 

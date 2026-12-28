@@ -24,9 +24,18 @@ func TestGenerateComposeFileProxyMode(t *testing.T) {
 
 	lock := &composer.Lock{
 		Packages: []composer.LockPackage{
-			{Name: "shopware/core", Version: "6.6.0.0"},
-			{Name: "symfony/amqp-messenger", Version: "v7.0.0"},
-			{Name: "shopware/elasticsearch", Version: "6.6.0.0"},
+			{
+				Name:    "shopware/core",
+				Version: "6.6.0.0",
+			},
+			{
+				Name:    "symfony/amqp-messenger",
+				Version: "v7.0.0",
+			},
+			{
+				Name:    "shopware/elasticsearch",
+				Version: "6.6.0.0",
+			},
 		},
 	}
 
@@ -86,7 +95,12 @@ func TestGenerateComposeFileProxyMode(t *testing.T) {
 
 func TestGenerateComposeFileProxyStorefrontVite(t *testing.T) {
 	t.Parallel()
-	lock := &composer.Lock{Packages: []composer.LockPackage{{Name: "shopware/core", Version: "6.7.17.0"}}}
+	lock := &composer.Lock{
+		Packages: []composer.LockPackage{{
+			Name:    "shopware/core",
+			Version: "6.7.17.0",
+		}},
+	}
 	opts := proxyComposeOptions()
 	opts.storefrontUsesVite = true
 
@@ -101,8 +115,15 @@ func TestGenerateComposeFileProxyStorefrontVite(t *testing.T) {
 
 func TestGenerateComposeFilePlainModeStorefrontViteUsesFixedPort(t *testing.T) {
 	t.Parallel()
-	lock := &composer.Lock{Packages: []composer.LockPackage{{Name: "shopware/core", Version: "6.7.17.0"}}}
-	opts := Environment{storefrontUsesVite: true}
+	lock := &composer.Lock{
+		Packages: []composer.LockPackage{{
+			Name:    "shopware/core",
+			Version: "6.7.17.0",
+		}},
+	}
+	opts := Environment{
+		storefrontUsesVite: true,
+	}
 
 	result, err := envFor(lock, opts).composeYAML()
 	require.NoError(t, err)
@@ -114,7 +135,12 @@ func TestGenerateComposeFilePlainModeStorefrontViteUsesFixedPort(t *testing.T) {
 func TestGenerateComposeFileProxyAdminWatchPort(t *testing.T) {
 	t.Parallel()
 
-	lock := &composer.Lock{Packages: []composer.LockPackage{{Name: "shopware/core", Version: "6.6.10.2"}}}
+	lock := &composer.Lock{
+		Packages: []composer.LockPackage{{
+			Name:    "shopware/core",
+			Version: "6.6.10.2",
+		}},
+	}
 
 	opts := proxyComposeOptions()
 	opts.proxy.AdminWatchPort = 8080
@@ -132,9 +158,19 @@ func TestGenerateComposeFileProxyAdminWatchPort(t *testing.T) {
 func TestGenerateComposeFileProxyWithoutCA(t *testing.T) {
 	t.Parallel()
 
-	lock := &composer.Lock{Packages: []composer.LockPackage{{Name: "shopware/core", Version: "6.6.0.0"}}}
+	lock := &composer.Lock{
+		Packages: []composer.LockPackage{{
+			Name:    "shopware/core",
+			Version: "6.6.0.0",
+		}},
+	}
 
-	opts := Environment{proxy: &Proxy{Hostname: "my-shop.shopware.local", NetworkName: "shopware-cli-proxy"}}
+	opts := Environment{
+		proxy: &Proxy{
+			Hostname:    "my-shop.shopware.local",
+			NetworkName: "shopware-cli-proxy",
+		},
+	}
 	result, err := envFor(lock, opts).composeYAML()
 	require.NoError(t, err)
 
@@ -145,7 +181,12 @@ func TestGenerateComposeFileProxyWithoutCA(t *testing.T) {
 func TestGenerateComposeFileProxySkipsAbsentServices(t *testing.T) {
 	t.Parallel()
 
-	lock := &composer.Lock{Packages: []composer.LockPackage{{Name: "shopware/core", Version: "6.6.0.0"}}}
+	lock := &composer.Lock{
+		Packages: []composer.LockPackage{{
+			Name:    "shopware/core",
+			Version: "6.6.0.0",
+		}},
+	}
 
 	result, err := envFor(lock, proxyComposeOptions()).composeYAML()
 	require.NoError(t, err)
@@ -161,9 +202,18 @@ func TestGenerateComposeFileProxyRoutesRustfs(t *testing.T) {
 
 	lock := &composer.Lock{
 		Packages: []composer.LockPackage{
-			{Name: "shopware/core", Version: "6.6.0.0"},
-			{Name: "shopware/k8s-meta", Version: "1.0.0"},
-			{Name: "symfony/redis-messenger", Version: "v7.0.0"},
+			{
+				Name:    "shopware/core",
+				Version: "6.6.0.0",
+			},
+			{
+				Name:    "shopware/k8s-meta",
+				Version: "1.0.0",
+			},
+			{
+				Name:    "symfony/redis-messenger",
+				Version: "v7.0.0",
+			},
 		},
 	}
 
@@ -186,7 +236,12 @@ func TestGenerateComposeFileProxyRoutesRustfs(t *testing.T) {
 func TestGenerateComposeFilePlainModeHasPorts(t *testing.T) {
 	t.Parallel()
 
-	lock := &composer.Lock{Packages: []composer.LockPackage{{Name: "shopware/core", Version: "6.6.0.0"}}}
+	lock := &composer.Lock{
+		Packages: []composer.LockPackage{{
+			Name:    "shopware/core",
+			Version: "6.6.0.0",
+		}},
+	}
 
 	result, err := envFor(lock, Environment{}).composeYAML()
 	require.NoError(t, err)
@@ -210,9 +265,18 @@ func TestGenerateComposeFileProxyInternalAliases(t *testing.T) {
 
 	lock := &composer.Lock{
 		Packages: []composer.LockPackage{
-			{Name: "shopware/core", Version: "6.6.0.0"},
-			{Name: "symfony/amqp-messenger", Version: "v7.0.0"},
-			{Name: "shopware/elasticsearch", Version: "6.6.0.0"},
+			{
+				Name:    "shopware/core",
+				Version: "6.6.0.0",
+			},
+			{
+				Name:    "symfony/amqp-messenger",
+				Version: "v7.0.0",
+			},
+			{
+				Name:    "shopware/elasticsearch",
+				Version: "6.6.0.0",
+			},
 		},
 	}
 
@@ -253,9 +317,18 @@ func TestGenerateComposeFilePlainModeKeepsBareServiceHosts(t *testing.T) {
 
 	lock := &composer.Lock{
 		Packages: []composer.LockPackage{
-			{Name: "shopware/core", Version: "6.6.0.0"},
-			{Name: "symfony/amqp-messenger", Version: "v7.0.0"},
-			{Name: "shopware/elasticsearch", Version: "6.6.0.0"},
+			{
+				Name:    "shopware/core",
+				Version: "6.6.0.0",
+			},
+			{
+				Name:    "symfony/amqp-messenger",
+				Version: "v7.0.0",
+			},
+			{
+				Name:    "shopware/elasticsearch",
+				Version: "6.6.0.0",
+			},
 		},
 	}
 

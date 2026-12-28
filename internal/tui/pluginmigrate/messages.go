@@ -29,14 +29,20 @@ type runClosedMsg struct{}
 
 func scanCmd(m *migrate.PluginMigrator) tea.Cmd {
 	return func() tea.Msg {
-		return scanDoneMsg{extensions: m.Scan(context.Background())}
+		return scanDoneMsg{
+			extensions: m.Scan(context.Background()),
+		}
 	}
 }
 
 func fetchAvailabilityCmd(m *migrate.PluginMigrator, token string, extensions []migrate.ScannedExtension) tea.Cmd {
 	return func() tea.Msg {
 		avail, err := m.FetchAvailability(context.Background(), token, extensions)
-		return availabilityMsg{token: token, avail: avail, err: err}
+		return availabilityMsg{
+			token: token,
+			avail: avail,
+			err:   err,
+		}
 	}
 }
 

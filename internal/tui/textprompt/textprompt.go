@@ -110,9 +110,15 @@ func (o *Overlay) Update(msg tea.Msg) (app.Overlay, tea.Cmd) {
 	}
 	switch app.KeyString(key) {
 	case tui.KeyEsc:
-		return nil, app.Emit(ResultMsg{Key: o.key, Cancelled: true})
+		return nil, app.Emit(ResultMsg{
+			Key:       o.key,
+			Cancelled: true,
+		})
 	case tui.KeyEnter:
-		return nil, app.Emit(ResultMsg{Key: o.key, Value: o.input.Value()})
+		return nil, app.Emit(ResultMsg{
+			Key:   o.key,
+			Value: o.input.Value(),
+		})
 	}
 	var cmd tea.Cmd
 	o.input, cmd = o.input.Update(msg)
@@ -121,7 +127,11 @@ func (o *Overlay) Update(msg tea.Msg) (app.Overlay, tea.Cmd) {
 
 // View implements app.Overlay.
 func (o *Overlay) View(width, height int) string {
-	modal := tui.NewModal(tui.ModalOptions{MaxWidth: o.maxWidth, AreaWidth: width, AreaHeight: height})
+	modal := tui.NewModal(tui.ModalOptions{
+		MaxWidth:   o.maxWidth,
+		AreaWidth:  width,
+		AreaHeight: height,
+	})
 	contentWidth := modal.ContentWidth()
 
 	var b strings.Builder
@@ -134,8 +144,14 @@ func (o *Overlay) View(width, height int) string {
 	b.WriteString(o.input.View())
 	b.WriteString("\n\n")
 	b.WriteString(tui.ShortcutBar(
-		tui.Shortcut{Key: "enter", Label: "Confirm"},
-		tui.Shortcut{Key: "esc", Label: "Cancel"},
+		tui.Shortcut{
+			Key:   "enter",
+			Label: "Confirm",
+		},
+		tui.Shortcut{
+			Key:   "esc",
+			Label: "Cancel",
+		},
 	))
 
 	return modal.Render(b.String())

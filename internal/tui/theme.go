@@ -106,7 +106,10 @@ func VariantColor(v Variant) color.Color {
 }
 
 func adaptiveColor(dark, light string) color.Color {
-	return AdaptiveColor{Dark: lipgloss.Color(dark), Light: lipgloss.Color(light)}
+	return AdaptiveColor{
+		Dark:  lipgloss.Color(dark),
+		Light: lipgloss.Color(light),
+	}
 }
 
 func adaptiveMuted() color.Color {

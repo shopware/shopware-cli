@@ -63,7 +63,9 @@ func (r Rector) Fix(ctx context.Context, config ToolConfig, execution *ToolExecu
 
 	configFile, err := r.getConfigPath(config)
 	if err != nil {
-		execution.Fail(&ToolError{Err: err})
+		execution.Fail(&ToolError{
+			Err: err,
+		})
 		return ToolSummary{}
 	}
 
@@ -134,7 +136,9 @@ func (r Rector) fixSources(
 	}
 
 	if !dryRun {
-		return ToolSummary{ChangeAction: ChangeActionFixed}
+		return ToolSummary{
+			ChangeAction: ChangeActionFixed,
+		}
 	}
 
 	return ToolSummary{}
@@ -244,7 +248,9 @@ func parseRectorOutput(output string) (rectorOutput, error) {
 			if strings.TrimSpace(file) == "" {
 				return rectorOutput{}, errors.New("missing changed file path")
 			}
-			report.FileDiffs = append(report.FileDiffs, rectorFileDiff{File: file})
+			report.FileDiffs = append(report.FileDiffs, rectorFileDiff{
+				File: file,
+			})
 		}
 	}
 

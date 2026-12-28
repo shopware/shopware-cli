@@ -47,7 +47,13 @@ func ComputeRegion(width, height int, header, footer string) Region {
 	if main < 0 {
 		main = 0
 	}
-	return Region{Header: hh, Main: main, Footer: fh, Width: width, Height: height}
+	return Region{
+		Header: hh,
+		Main:   main,
+		Footer: fh,
+		Width:  width,
+		Height: height,
+	}
 }
 
 // Frame stacks header, main, and footer into a fixed terminal height. Main is

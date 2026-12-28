@@ -11,19 +11,36 @@ import (
 
 func sampleFilterItems() []FilterItem {
 	return []FilterItem{
-		{Label: "Alpha", Detail: "first", Value: "a"},
-		{Label: "Beta", Detail: "second", Value: "b"},
-		{Label: "Gamma", Detail: "third", Value: "g"},
+		{
+			Label:  "Alpha",
+			Detail: "first",
+			Value:  "a",
+		},
+		{
+			Label:  "Beta",
+			Detail: "second",
+			Value:  "b",
+		},
+		{
+			Label:  "Gamma",
+			Detail: "third",
+			Value:  "g",
+		},
 	}
 }
 
 func pressKey(l FilterList, code rune, text string) FilterList {
-	next, _ := l.Update(tea.KeyPressMsg(tea.Key{Code: code, Text: text}))
+	next, _ := l.Update(tea.KeyPressMsg(tea.Key{
+		Code: code,
+		Text: text,
+	}))
 	return next
 }
 
 func TestFilterListCursorMovement(t *testing.T) {
-	l := NewFilterList(FilterListOptions{Items: sampleFilterItems()})
+	l := NewFilterList(FilterListOptions{
+		Items: sampleFilterItems(),
+	})
 
 	item, index, ok := l.Selected()
 	require.True(t, ok)
@@ -48,20 +65,29 @@ func TestFilterListCursorMovement(t *testing.T) {
 }
 
 func TestFilterListInitialIndex(t *testing.T) {
-	l := NewFilterList(FilterListOptions{Items: sampleFilterItems(), InitialIndex: 2})
+	l := NewFilterList(FilterListOptions{
+		Items:        sampleFilterItems(),
+		InitialIndex: 2,
+	})
 	item, index, ok := l.Selected()
 	require.True(t, ok)
 	assert.Equal(t, 2, index)
 	assert.Equal(t, "Gamma", item.Label)
 
 	// Out-of-range preselection falls back to the first row.
-	l = NewFilterList(FilterListOptions{Items: sampleFilterItems(), InitialIndex: 99})
+	l = NewFilterList(FilterListOptions{
+		Items:        sampleFilterItems(),
+		InitialIndex: 99,
+	})
 	_, index, _ = l.Selected()
 	assert.Equal(t, 0, index)
 }
 
 func TestFilterListFiltering(t *testing.T) {
-	l := NewFilterList(FilterListOptions{Items: sampleFilterItems(), InitialIndex: 2})
+	l := NewFilterList(FilterListOptions{
+		Items:        sampleFilterItems(),
+		InitialIndex: 2,
+	})
 	for _, r := range "be" {
 		l = pressKey(l, r, string(r))
 	}
@@ -73,7 +99,9 @@ func TestFilterListFiltering(t *testing.T) {
 	assert.Equal(t, "b", item.Value)
 
 	// Details are searchable too.
-	l = NewFilterList(FilterListOptions{Items: sampleFilterItems()})
+	l = NewFilterList(FilterListOptions{
+		Items: sampleFilterItems(),
+	})
 	for _, r := range "third" {
 		l = pressKey(l, r, string(r))
 	}
@@ -90,7 +118,10 @@ func TestFilterListFiltering(t *testing.T) {
 }
 
 func TestFilterListView(t *testing.T) {
-	l := NewFilterList(FilterListOptions{Items: sampleFilterItems(), Header: "Name"})
+	l := NewFilterList(FilterListOptions{
+		Items:  sampleFilterItems(),
+		Header: "Name",
+	})
 	view := ansi.Strip(l.View(40))
 
 	assert.Contains(t, view, "Name")
@@ -102,12 +133,19 @@ func TestFilterListView(t *testing.T) {
 	// Windowing kicks in past the page size.
 	many := make([]FilterItem, 30)
 	for i := range many {
-		many[i] = FilterItem{Label: string(rune('A' + i))}
+		many[i] = FilterItem{
+			Label: string(rune('A' + i)),
+		}
 	}
-	l = NewFilterList(FilterListOptions{Items: many, PageSize: 5})
+	l = NewFilterList(FilterListOptions{
+		Items:    many,
+		PageSize: 5,
+	})
 	view = ansi.Strip(l.View(40))
 	assert.Contains(t, view, "Showing 1–5 of 30")
 
-	empty := NewFilterList(FilterListOptions{Items: nil})
+	empty := NewFilterList(FilterListOptions{
+		Items: nil,
+	})
 	assert.Contains(t, ansi.Strip(empty.View(40)), "No matching items")
 }

@@ -41,7 +41,9 @@ func NewApi(ctx context.Context) (*Client, error) {
 		return nil, fmt.Errorf("login: %w", err)
 	}
 
-	client = &Client{Token: token}
+	client = &Client{
+		Token: token,
+	}
 
 	if err := saveApiTokenToTokenCache(client); err != nil {
 		logging.FromContext(ctx).Errorf("Cannot save token cache: %v", err)
@@ -64,7 +66,9 @@ func loginWithClientCredentials(ctx context.Context, clientID, clientSecret stri
 		return nil, fmt.Errorf("client credentials login: %w", err)
 	}
 
-	client := &Client{Token: token}
+	client := &Client{
+		Token: token,
+	}
 
 	if err := saveApiTokenToTokenCache(client); err != nil {
 		logging.FromContext(ctx).Errorf("Cannot save token cache: %v", err)

@@ -31,7 +31,11 @@ func ReadProject(ctx context.Context, path string) (*Project, error) {
 		}
 		cfg.Environments["local"] = local
 	}
-	return &Project{Path: path, Config: cfg, Store: OpenStore(path)}, nil
+	return &Project{
+		Path:   path,
+		Config: cfg,
+		Store:  OpenStore(path),
+	}, nil
 }
 
 // Names lists configured targets in a stable order for batch tests.

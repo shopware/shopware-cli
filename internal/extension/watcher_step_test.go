@@ -12,7 +12,11 @@ import (
 )
 
 func TestPrepareAdminWatcherReportsTheFailingStep(t *testing.T) {
-	e := &storefrontWatchExecutor{process: &executor.Process{Cmd: exec.CommandContext(t.Context(), "sh", "-c", "exit 1")}}
+	e := &storefrontWatchExecutor{
+		process: &executor.Process{
+			Cmd: exec.CommandContext(t.Context(), "sh", "-c", "exit 1"),
+		},
+	}
 
 	_, err := PrepareAdminWatcher(t.Context(), t.TempDir(), e, nil)
 
@@ -40,9 +44,15 @@ func TestPrepareStorefrontWatcherReportsTheFailingStep(t *testing.T) {
 	})
 
 	t.Run("feature dump", func(t *testing.T) {
-		e := &storefrontWatchExecutor{process: &executor.Process{Cmd: exec.CommandContext(t.Context(), "sh", "-c", "exit 1")}}
+		e := &storefrontWatchExecutor{
+			process: &executor.Process{
+				Cmd: exec.CommandContext(t.Context(), "sh", "-c", "exit 1"),
+			},
+		}
 
-		_, err := PrepareStorefrontWatcher(t.Context(), t.TempDir(), e, StorefrontWatcherOptions{ThemeID: "theme-id"}, nil, nil)
+		_, err := PrepareStorefrontWatcher(t.Context(), t.TempDir(), e, StorefrontWatcherOptions{
+			ThemeID: "theme-id",
+		}, nil, nil)
 
 		var stepErr *WatcherStepError
 		require.ErrorAs(t, err, &stepErr)

@@ -152,17 +152,25 @@ func TestInstallProgressModelInitWaitsForCommand(t *testing.T) {
 func TestInstallProgressModelUpdate(t *testing.T) {
 	model := newProgressModel(exec.CommandContext(t.Context(), "false"))
 
-	updated, cmd := model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	updated, cmd := model.Update(tea.WindowSizeMsg{
+		Width:  80,
+		Height: 24,
+	})
 	assert.Same(t, model, updated)
 	assert.Nil(t, cmd)
 	assert.Equal(t, 80, model.width)
 	assert.Equal(t, 24, model.height)
 
-	_, cmd = model.Update(tea.KeyPressMsg(tea.Key{Code: 'l', Mod: tea.ModCtrl}))
+	_, cmd = model.Update(tea.KeyPressMsg(tea.Key{
+		Code: 'l',
+		Mod:  tea.ModCtrl,
+	}))
 	assert.Nil(t, cmd)
 	assert.True(t, model.showLogs)
 
-	_, cmd = model.Update(tea.KeyPressMsg(tea.Key{Code: 'x'}))
+	_, cmd = model.Update(tea.KeyPressMsg(tea.Key{
+		Code: 'x',
+	}))
 	assert.Nil(t, cmd)
 
 	tick := model.spinner.Tick()
@@ -170,7 +178,9 @@ func TestInstallProgressModelUpdate(t *testing.T) {
 	assert.NotNil(t, cmd)
 
 	wantErr := errors.New("install failed")
-	_, cmd = model.Update(installFinishedMsg{err: wantErr})
+	_, cmd = model.Update(installFinishedMsg{
+		err: wantErr,
+	})
 	assert.True(t, model.done)
 	assert.ErrorIs(t, model.err, wantErr)
 	_, ok := cmd().(tea.QuitMsg)
@@ -182,7 +192,10 @@ func TestInstallProgressModelCancels(t *testing.T) {
 	model := newProgressModel(exec.CommandContext(t.Context(), "false"))
 	model.cancel = cancel
 
-	_, cmd := model.Update(tea.KeyPressMsg(tea.Key{Code: 'c', Mod: tea.ModCtrl}))
+	_, cmd := model.Update(tea.KeyPressMsg(tea.Key{
+		Code: 'c',
+		Mod:  tea.ModCtrl,
+	}))
 	assert.True(t, model.cancelled)
 	assert.ErrorIs(t, ctx.Err(), context.Canceled)
 	_, ok := cmd().(tea.QuitMsg)

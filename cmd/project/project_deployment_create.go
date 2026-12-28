@@ -50,7 +50,9 @@ Pass --rollout to roll it out immediately instead.`,
 		}
 
 		return runProjectDeploymentCreate(cmd, backend, projectRoot, deployment.CreateOptions{
-			OutputPath: output, WithDevDependencies: withDev, ToolVersion: cliversion.Version,
+			OutputPath:          output,
+			WithDevDependencies: withDev,
+			ToolVersion:         cliversion.Version,
 		})
 	},
 }

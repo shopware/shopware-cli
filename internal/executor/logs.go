@@ -42,7 +42,11 @@ func parseLogFiles(out []byte) ([]LogFile, error) {
 
 	files := make([]LogFile, 0, len(entries))
 	for _, e := range entries {
-		files = append(files, LogFile{Name: e.Name, Size: e.Size, ModTime: time.Unix(e.Mtime, 0)})
+		files = append(files, LogFile{
+			Name:    e.Name,
+			Size:    e.Size,
+			ModTime: time.Unix(e.Mtime, 0),
+		})
 	}
 
 	sortLogFiles(files)
@@ -68,7 +72,11 @@ func localLogFiles(dir string) ([]LogFile, error) {
 			continue
 		}
 
-		files = append(files, LogFile{Name: entry.Name(), Size: info.Size(), ModTime: info.ModTime()})
+		files = append(files, LogFile{
+			Name:    entry.Name(),
+			Size:    info.Size(),
+			ModTime: info.ModTime(),
+		})
 	}
 
 	sortLogFiles(files)

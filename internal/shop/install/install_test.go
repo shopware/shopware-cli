@@ -33,7 +33,9 @@ type fakeExecutor struct {
 }
 
 func shellProcess(ctx context.Context, script string) *executor.Process {
-	return &executor.Process{Cmd: exec.CommandContext(ctx, "sh", "-c", script)}
+	return &executor.Process{
+		Cmd: exec.CommandContext(ctx, "sh", "-c", script),
+	}
 }
 
 func (f *fakeExecutor) ConsoleCommand(ctx context.Context, args ...string) *executor.Process {
@@ -101,7 +103,12 @@ func TestApplyDefaults(t *testing.T) {
 		AdminPassword: "shopware",
 	}, opts)
 
-	opts = Options{Locale: "de-DE", Currency: "CHF", AdminUsername: "boss", AdminPassword: "secret123"}
+	opts = Options{
+		Locale:        "de-DE",
+		Currency:      "CHF",
+		AdminUsername: "boss",
+		AdminPassword: "secret123",
+	}
 	opts.ApplyDefaults()
 	assert.Equal(t, "de-DE", opts.Locale)
 	assert.Equal(t, "CHF", opts.Currency)
@@ -110,7 +117,12 @@ func TestApplyDefaults(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
-	valid := Options{Locale: "de-DE", Currency: "EUR", AdminUsername: "admin", AdminPassword: "shopware"}
+	valid := Options{
+		Locale:        "de-DE",
+		Currency:      "EUR",
+		AdminUsername: "admin",
+		AdminPassword: "shopware",
+	}
 
 	cases := []struct {
 		name    string
@@ -156,13 +168,19 @@ func TestValidateErrorListsValidValues(t *testing.T) {
 }
 
 func TestCustomCredentials(t *testing.T) {
-	opts := Options{AdminUsername: "admin", AdminPassword: "shopware"}
+	opts := Options{
+		AdminUsername: "admin",
+		AdminPassword: "shopware",
+	}
 	assert.False(t, opts.CustomCredentials())
 
 	opts.AdminPassword = "different1"
 	assert.True(t, opts.CustomCredentials())
 
-	opts = Options{AdminUsername: "boss", AdminPassword: "shopware"}
+	opts = Options{
+		AdminUsername: "boss",
+		AdminPassword: "shopware",
+	}
 	assert.True(t, opts.CustomCredentials())
 }
 
@@ -297,7 +315,9 @@ func TestRunPassesEnvAndStreamsLines(t *testing.T) {
 	}, fake.env, "no force reinstall without ForceReinstall")
 	assert.ElementsMatch(t, []string{"one", "two"}, lines, "stdout and stderr are both streamed")
 
-	err = Run(t.Context(), fake, Options{ForceReinstall: true}, func(string) {})
+	err = Run(t.Context(), fake, Options{
+		ForceReinstall: true,
+	}, func(string) {})
 	require.NoError(t, err)
 	assert.Equal(t, "1", fake.env[ForceReinstallEnv])
 }
@@ -317,10 +337,18 @@ func TestRunReturnsHelperError(t *testing.T) {
 
 func TestPersistCredentialsStoredEnvironment(t *testing.T) {
 	dir := t.TempDir()
-	envCfg := &shop.EnvironmentConfig{Type: "docker", URL: "http://localhost:8000"}
-	cfg := &shop.Config{Environments: map[string]*shop.EnvironmentConfig{"local": envCfg}}
+	envCfg := &shop.EnvironmentConfig{
+		Type: "docker",
+		URL:  "http://localhost:8000",
+	}
+	cfg := &shop.Config{
+		Environments: map[string]*shop.EnvironmentConfig{"local": envCfg},
+	}
 
-	opts := Options{AdminUsername: "boss", AdminPassword: "secret123"}
+	opts := Options{
+		AdminUsername: "boss",
+		AdminPassword: "secret123",
+	}
 	require.NoError(t, PersistCredentials(cfg, envCfg, dir, opts))
 
 	assert.Nil(t, cfg.AdminApi, "a stored environment does not touch the deprecated top-level admin_api")
@@ -336,11 +364,16 @@ func TestPersistCredentialsTopLevelCopy(t *testing.T) {
 
 	// A config in the deprecated top-level form: ResolveEnvironment returns a
 	// copy that is not stored in cfg.Environments.
-	cfg := &shop.Config{URL: "http://localhost:8000"}
+	cfg := &shop.Config{
+		URL: "http://localhost:8000",
+	}
 	envCfg, err := cfg.ResolveEnvironment("")
 	require.NoError(t, err)
 
-	opts := Options{AdminUsername: "boss", AdminPassword: "secret123"}
+	opts := Options{
+		AdminUsername: "boss",
+		AdminPassword: "secret123",
+	}
 	require.NoError(t, PersistCredentials(cfg, envCfg, dir, opts))
 
 	require.NotNil(t, cfg.AdminApi, "credentials must land on the config that gets written, not only the copy")
@@ -381,7 +414,9 @@ func TestIsInstalledCreatesInstallLockForDocker(t *testing.T) {
 	t.Run("creates install.lock for an installed Docker shop", func(t *testing.T) {
 		root := t.TempDir()
 
-		assert.True(t, IsInstalled(t.Context(), &fakeExecutor{executorType: executor.TypeDocker}, root))
+		assert.True(t, IsInstalled(t.Context(), &fakeExecutor{
+			executorType: executor.TypeDocker,
+		}, root))
 		assert.FileExists(t, filepath.Join(root, "install.lock"))
 	})
 
@@ -390,7 +425,9 @@ func TestIsInstalledCreatesInstallLockForDocker(t *testing.T) {
 		lock := filepath.Join(root, "install.lock")
 		require.NoError(t, os.WriteFile(lock, []byte("2026-11-25"), 0o644))
 
-		assert.True(t, IsInstalled(t.Context(), &fakeExecutor{executorType: executor.TypeDocker}, root))
+		assert.True(t, IsInstalled(t.Context(), &fakeExecutor{
+			executorType: executor.TypeDocker,
+		}, root))
 		content, err := os.ReadFile(lock)
 		require.NoError(t, err)
 		assert.Equal(t, "2026-11-25", string(content))
@@ -399,7 +436,10 @@ func TestIsInstalledCreatesInstallLockForDocker(t *testing.T) {
 	t.Run("leaves a shop that is not installed alone", func(t *testing.T) {
 		root := t.TempDir()
 
-		assert.False(t, IsInstalled(t.Context(), &fakeExecutor{executorType: executor.TypeDocker, console: notInstalled}, root))
+		assert.False(t, IsInstalled(t.Context(), &fakeExecutor{
+			executorType: executor.TypeDocker,
+			console:      notInstalled,
+		}, root))
 		assert.NoFileExists(t, filepath.Join(root, "install.lock"))
 	})
 

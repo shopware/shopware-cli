@@ -68,7 +68,9 @@ Node.js/npx on PATH.`,
 
 		// List validates the type filter (for both branches) and yields the
 		// type-filtered catalog.
-		entries, err := directory.Load().List(directory.ListOptions{Type: typeFilter})
+		entries, err := directory.Load().List(directory.ListOptions{
+			Type: typeFilter,
+		})
 		if err != nil {
 			return err
 		}
@@ -88,11 +90,26 @@ Node.js/npx on PATH.`,
 
 func writeList(w io.Writer, format string, entries []directory.Integration) error {
 	t := tui.NewTable(
-		tui.TableColumn{Title: "Name", JSONKey: "name"},
-		tui.TableColumn{Title: "Type", JSONKey: "type"},
-		tui.TableColumn{Title: "Provider", JSONKey: "provider"},
-		tui.TableColumn{Title: "Status", JSONKey: "status"},
-		tui.TableColumn{Title: "Description", JSONKey: "description"},
+		tui.TableColumn{
+			Title:   "Name",
+			JSONKey: "name",
+		},
+		tui.TableColumn{
+			Title:   "Type",
+			JSONKey: "type",
+		},
+		tui.TableColumn{
+			Title:   "Provider",
+			JSONKey: "provider",
+		},
+		tui.TableColumn{
+			Title:   "Status",
+			JSONKey: "status",
+		},
+		tui.TableColumn{
+			Title:   "Description",
+			JSONKey: "description",
+		},
 	)
 	for _, e := range entries {
 		t.AddRowWithJSON(listItem{
@@ -110,11 +127,26 @@ func writeList(w io.Writer, format string, entries []directory.Integration) erro
 
 func writeInstalled(w io.Writer, format string, records []installedRow) error {
 	t := tui.NewTable(
-		tui.TableColumn{Title: "Name", JSONKey: "name"},
-		tui.TableColumn{Title: "Type", JSONKey: "type"},
-		tui.TableColumn{Title: "Agents", JSONKey: "agents"},
-		tui.TableColumn{Title: "Scope", JSONKey: "scope"},
-		tui.TableColumn{Title: "Source", JSONKey: "source"},
+		tui.TableColumn{
+			Title:   "Name",
+			JSONKey: "name",
+		},
+		tui.TableColumn{
+			Title:   "Type",
+			JSONKey: "type",
+		},
+		tui.TableColumn{
+			Title:   "Agents",
+			JSONKey: "agents",
+		},
+		tui.TableColumn{
+			Title:   "Scope",
+			JSONKey: "scope",
+		},
+		tui.TableColumn{
+			Title:   "Source",
+			JSONKey: "source",
+		},
 	)
 	for _, e := range records {
 		t.AddRowWithJSON(e, e.Name, e.Type.String(), strings.Join(e.Agents, ", "), e.Scope, e.Source)

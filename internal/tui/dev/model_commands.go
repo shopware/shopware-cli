@@ -56,7 +56,9 @@ func (m *Model) checkPorts() tea.Cmd {
 func (m *Model) needStartMsg() tea.Msg {
 	if env := m.dockerEnvironment(); env != nil {
 		if conflicts := env.PortConflicts(m.commandContext()); len(conflicts) > 0 {
-			return portConflictMsg{conflicts: conflicts}
+			return portConflictMsg{
+				conflicts: conflicts,
+			}
 		}
 	}
 
@@ -124,7 +126,10 @@ func (m *Model) runShopwareInstall() tea.Cmd {
 		resume, err := install.MarkPending(projectRoot)
 		if err != nil {
 			close(ch)
-			return shopwareInstallDoneMsg{source: ch, err: err}
+			return shopwareInstallDoneMsg{
+				source: ch,
+				err:    err,
+			}
 		}
 
 		env := map[string]string{
@@ -137,7 +142,11 @@ func (m *Model) runShopwareInstall() tea.Cmd {
 			env[install.ForceReinstallEnv] = "1"
 		}
 		output, err := streamInstall(ctx, e.WithEnv(env), ch)
-		msg := shopwareInstallDoneMsg{source: ch, output: output, err: err}
+		msg := shopwareInstallDoneMsg{
+			source: ch,
+			output: output,
+			err:    err,
+		}
 		if err == nil {
 			msg.clearErr = install.ClearPending(projectRoot)
 		}
@@ -164,8 +173,15 @@ func (m *Model) readNextDockerOutput() tea.Cmd {
 
 func readFromChan(ch <-chan string) tea.Cmd {
 	return tui.ReadLineCmd(ch,
-		func(line string) tea.Msg { return dockerOutputLineMsg{source: ch, line: line} },
-		dockerOutputDoneMsg{source: ch},
+		func(line string) tea.Msg {
+			return dockerOutputLineMsg{
+				source: ch,
+				line:   line,
+			}
+		},
+		dockerOutputDoneMsg{
+			source: ch,
+		},
 	)
 }
 
@@ -188,7 +204,12 @@ func (m *Model) startContainers() tea.Cmd {
 		m.commandContext(),
 		m.projectRoot,
 		[]string{"up", "-d"},
-		func(output []string, err error) tea.Msg { return dockerStartedMsg{err: err, output: output} },
+		func(output []string, err error) tea.Msg {
+			return dockerStartedMsg{
+				err:    err,
+				output: output,
+			}
+		},
 	)
 	m.dockerOutChan = ch
 	return tea.Batch(outputCmd, doneCmd)
@@ -209,10 +230,15 @@ func (m *Model) fixPortConflicts() tea.Cmd {
 	return func() tea.Msg {
 		updated, overrides, err := proxy.ApplyRandomPorts(ctx, projectRoot, configPath, cfg, proxyFallback, conflicts)
 		if err != nil {
-			return portFixDoneMsg{err: err}
+			return portFixDoneMsg{
+				err: err,
+			}
 		}
 
-		return portFixDoneMsg{config: updated, overrides: overrides}
+		return portFixDoneMsg{
+			config:    updated,
+			overrides: overrides,
+		}
 	}
 }
 
@@ -233,10 +259,15 @@ func (m *Model) restartContainersForConfig() tea.Cmd {
 			err = ensureCABundle(ctx, env.WebImage())
 		}
 		if err != nil {
-			return configRestartDoneMsg{err: err}
+			return configRestartDoneMsg{
+				err: err,
+			}
 		}
 		output, err := composeCommand(ctx, projectRoot, "up", "-d").CombinedOutput()
-		return configRestartDoneMsg{err: err, output: strings.Split(string(output), "\n")}
+		return configRestartDoneMsg{
+			err:    err,
+			output: strings.Split(string(output), "\n"),
+		}
 	}
 }
 
@@ -258,7 +289,11 @@ func (m *Model) stopContainers() tea.Cmd {
 		m.cleanupContext(),
 		m.projectRoot,
 		[]string{"down"},
-		func(_ []string, err error) tea.Msg { return dockerStoppedMsg{err: err} },
+		func(_ []string, err error) tea.Msg {
+			return dockerStoppedMsg{
+				err: err,
+			}
+		},
 	)
 	m.dockerOutChan = ch
 	return tea.Batch(outputCmd, doneCmd)

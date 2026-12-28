@@ -22,7 +22,9 @@ const (
 // configureProcess starts the command as leader of its own process group, so
 // termination also reaches the workers it starts.
 func configureProcess(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		Setpgid: true,
+	}
 }
 
 // terminateGroup asks the group to terminate and resumes stopped members, so

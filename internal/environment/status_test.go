@@ -19,7 +19,10 @@ func TestStoreCanRecordAfterLoadingNull(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte("null"), 0o600))
 
 	env := sshEnv()
-	require.NoError(t, OpenStore(configPath).Record(env, Result{Name: "production", Ready: true}))
+	require.NoError(t, OpenStore(configPath).Record(env, Result{
+		Name:  "production",
+		Ready: true,
+	}))
 	status, tested, _ := OpenStore(configPath).Lookup("production", env)
 	assert.True(t, tested)
 	assert.True(t, status.Ready)
@@ -35,7 +38,12 @@ func TestStoreRemembersResultsPerConfigFile(t *testing.T) {
 	assert.False(t, tested)
 	assert.False(t, changed)
 
-	require.NoError(t, OpenStore(configPath).Record(env, Result{Name: "production", Ready: true, Limited: true, TestedAt: testedAt}))
+	require.NoError(t, OpenStore(configPath).Record(env, Result{
+		Name:     "production",
+		Ready:    true,
+		Limited:  true,
+		TestedAt: testedAt,
+	}))
 
 	status, tested, _ := OpenStore(configPath).Lookup("production", env)
 	assert.True(t, tested)
@@ -52,7 +60,11 @@ func TestStoreTreatsEditedEnvironmentAsUntested(t *testing.T) {
 	store := OpenStore(filepath.Join(t.TempDir(), "shopware-project.yml"))
 	env := sshEnv()
 	now := time.Now()
-	require.NoError(t, store.Record(env, Result{Name: "production", Ready: true, TestedAt: now}))
+	require.NoError(t, store.Record(env, Result{
+		Name:     "production",
+		Ready:    true,
+		TestedAt: now,
+	}))
 
 	assert.True(t, store.Describe("production", env, now).Ready)
 
@@ -70,7 +82,11 @@ func TestStoreDescribesFailureWithItsReason(t *testing.T) {
 
 	assert.Equal(t, "not tested yet", store.Describe("production", env, now).LastTest)
 
-	require.NoError(t, store.Record(env, Result{Name: "production", Reason: "directory missing", TestedAt: now}))
+	require.NoError(t, store.Record(env, Result{
+		Name:     "production",
+		Reason:   "directory missing",
+		TestedAt: now,
+	}))
 	overview := store.Describe("production", env, now)
 	assert.False(t, overview.Ready)
 	assert.Equal(t, "directory missing", overview.LastTest)
@@ -82,7 +98,11 @@ func TestStoreFollowsRenameAndRemoval(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "shopware-project.yml")
 	store := OpenStore(configPath)
 	env := sshEnv()
-	require.NoError(t, store.Record(env, Result{Name: "staging", Ready: true, TestedAt: time.Now()}))
+	require.NoError(t, store.Record(env, Result{
+		Name:     "staging",
+		Ready:    true,
+		TestedAt: time.Now(),
+	}))
 
 	require.NoError(t, store.Rename("staging", "preprod"))
 	reopened := OpenStore(configPath)
@@ -101,8 +121,14 @@ func TestStoreUpdatesLatestSnapshot(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yml")
 	a, b := OpenStore(path), OpenStore(path)
 	env := sshEnv()
-	require.NoError(t, a.Record(env, Result{Name: "first", Ready: true}))
-	require.NoError(t, b.Record(env, Result{Name: "second", Ready: true}))
+	require.NoError(t, a.Record(env, Result{
+		Name:  "first",
+		Ready: true,
+	}))
+	require.NoError(t, b.Record(env, Result{
+		Name:  "second",
+		Ready: true,
+	}))
 	require.NoError(t, a.Rename("second", "renamed"))
 	require.NoError(t, b.Forget("first"))
 	stored := OpenStore(path).statuses
@@ -117,7 +143,12 @@ func TestConcurrentStoresPreserveResults(t *testing.T) {
 	errs := make(chan error, workers)
 	for i := range workers {
 		store := OpenStore(path)
-		go func() { errs <- store.Record(sshEnv(), Result{Name: strconv.Itoa(i), Ready: true}) }()
+		go func() {
+			errs <- store.Record(sshEnv(), Result{
+				Name:  strconv.Itoa(i),
+				Ready: true,
+			})
+		}()
 	}
 	for range workers {
 		require.NoError(t, <-errs)

@@ -17,7 +17,10 @@ func SupportsWildcardDNS(ctx context.Context) bool {
 }
 
 func CheckResolverConfigured(baseDomain string) ResolverStatus {
-	return ResolverStatus{Configured: false, Detail: "the shared proxy DNS setup is not supported on Windows"}
+	return ResolverStatus{
+		Configured: false,
+		Detail:     "the shared proxy DNS setup is not supported on Windows",
+	}
 }
 
 func ConfigureResolver(ctx context.Context, baseDomain string) error {

@@ -226,17 +226,34 @@ func (m ConfigModel) PickerForCursor() app.Overlay {
 	if def, ok := envFieldByConfigField(m.cursor); ok {
 		items := make([]picker.Item, len(def.choices))
 		for i, v := range def.choices {
-			items[i] = picker.Item{Label: def.choiceLabel(i), Value: v}
+			items[i] = picker.Item{
+				Label: def.choiceLabel(i),
+				Value: v,
+			}
 		}
-		return picker.New(picker.Options{Key: def.field, Title: def.title, Help: def.help, Items: items, InitialIndex: m.envSelections[def.key]})
+		return picker.New(picker.Options{
+			Key:          def.field,
+			Title:        def.title,
+			Help:         def.help,
+			Items:        items,
+			InitialIndex: m.envSelections[def.key],
+		})
 	}
 	switch m.cursor { //nolint:exhaustive
 	case fieldPHPVersion:
 		items := make([]picker.Item, len(phpVersions))
 		for i, v := range phpVersions {
-			items[i] = picker.Item{Label: v, Value: v}
+			items[i] = picker.Item{
+				Label: v,
+				Value: v,
+			}
 		}
-		return picker.New(picker.Options{Key: fieldPHPVersion, Title: "PHP Version", Items: items, InitialIndex: m.phpVersion})
+		return picker.New(picker.Options{
+			Key:          fieldPHPVersion,
+			Title:        "PHP Version",
+			Items:        items,
+			InitialIndex: m.phpVersion,
+		})
 	case fieldProfiler:
 		items := make([]picker.Item, len(profilers))
 		for i, p := range profilers {
@@ -249,15 +266,42 @@ func (m ConfigModel) PickerForCursor() app.Overlay {
 			case docker.ProfilerIsPaid(p):
 				detail = "paid"
 			}
-			items[i] = picker.Item{Label: label, Detail: detail, Value: p}
+			items[i] = picker.Item{
+				Label:  label,
+				Detail: detail,
+				Value:  p,
+			}
 		}
-		return picker.New(picker.Options{Key: fieldProfiler, Title: "PHP Profiler", Items: items, InitialIndex: m.profiler})
+		return picker.New(picker.Options{
+			Key:          fieldProfiler,
+			Title:        "PHP Profiler",
+			Items:        items,
+			InitialIndex: m.profiler,
+		})
 	case fieldBlackfireServerID:
-		return textprompt.New(textprompt.Options{Key: fieldBlackfireServerID, Title: "Blackfire Server ID", Help: "Server ID for the Blackfire profiler", Value: m.blackfireServerID.Value(), Secret: true})
+		return textprompt.New(textprompt.Options{
+			Key:    fieldBlackfireServerID,
+			Title:  "Blackfire Server ID",
+			Help:   "Server ID for the Blackfire profiler",
+			Value:  m.blackfireServerID.Value(),
+			Secret: true,
+		})
 	case fieldBlackfireServerToken:
-		return textprompt.New(textprompt.Options{Key: fieldBlackfireServerToken, Title: "Blackfire Server Token", Help: "Server token for the Blackfire profiler", Value: m.blackfireServerToken.Value(), Secret: true})
+		return textprompt.New(textprompt.Options{
+			Key:    fieldBlackfireServerToken,
+			Title:  "Blackfire Server Token",
+			Help:   "Server token for the Blackfire profiler",
+			Value:  m.blackfireServerToken.Value(),
+			Secret: true,
+		})
 	case fieldTidewaysAPIKey:
-		return textprompt.New(textprompt.Options{Key: fieldTidewaysAPIKey, Title: "Tideways API Key", Help: "API key for Tideways", Value: m.tidewaysAPIKey.Value(), Secret: true})
+		return textprompt.New(textprompt.Options{
+			Key:    fieldTidewaysAPIKey,
+			Title:  "Tideways API Key",
+			Help:   "API key for Tideways",
+			Value:  m.tidewaysAPIKey.Value(),
+			Secret: true,
+		})
 	}
 	return nil
 }

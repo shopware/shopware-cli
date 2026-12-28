@@ -86,7 +86,9 @@ func (sg migrationWizard) viewDockerPHP() string {
 		if i == len(sg.phpVersions)-1 {
 			label += " " + tui.DimStyle.Render("(Recommended)")
 		}
-		opts[i] = tui.SelectOption{Label: label}
+		opts[i] = tui.SelectOption{
+			Label: label,
+		}
 	}
 	b.WriteString(tui.RenderSelectList("PHP Version", "", opts, sg.phpCursor))
 	b.WriteString("\n")
@@ -174,23 +176,44 @@ func (sg migrationWizard) footerHint() string {
 	switch sg.step {
 	case migrationStepWelcome:
 		return tui.ShortcutBar(
-			tui.Shortcut{Key: "←/→", Label: "Select"},
-			tui.Shortcut{Key: "enter", Label: "Confirm"},
+			tui.Shortcut{
+				Key:   "←/→",
+				Label: "Select",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Confirm",
+			},
 		)
 	case migrationStepAdminUser:
 		return sg.FooterHint("Continue")
 	case migrationStepDockerPHP:
 		return tui.ShortcutBar(
-			tui.Shortcut{Key: "↑/↓", Label: "Select"},
-			tui.Shortcut{Key: "enter", Label: "Continue"},
+			tui.Shortcut{
+				Key:   "↑/↓",
+				Label: "Select",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Continue",
+			},
 		)
 	case migrationStepReview:
 		return tui.ShortcutBar(
-			tui.Shortcut{Key: "←/→", Label: "Select"},
-			tui.Shortcut{Key: "enter", Label: "Confirm"},
+			tui.Shortcut{
+				Key:   "←/→",
+				Label: "Select",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Confirm",
+			},
 		)
 	case migrationStepDone:
-		return tui.ShortcutBar(tui.Shortcut{Key: "enter", Label: "Continue"})
+		return tui.ShortcutBar(tui.Shortcut{
+			Key:   "enter",
+			Label: "Continue",
+		})
 	}
 	return ""
 }

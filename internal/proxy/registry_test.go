@@ -25,7 +25,10 @@ func TestRegistryRoundTrip(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Empty(t, reg.Projects)
 
-	reg.Upsert(ProjectEntry{ProjectRoot: "/shops/one", Hostname: "one.shopware.local"})
+	reg.Upsert(ProjectEntry{
+		ProjectRoot: "/shops/one",
+		Hostname:    "one.shopware.local",
+	})
 	assert.NoError(t, reg.Save())
 
 	loaded, err := LoadRegistry()
@@ -38,8 +41,14 @@ func TestRegistryUpsertReplacesByProjectRoot(t *testing.T) {
 	withTempStateDir(t)
 
 	var reg Registry
-	reg.Upsert(ProjectEntry{ProjectRoot: "/shops/one", Hostname: "one.shopware.local"})
-	reg.Upsert(ProjectEntry{ProjectRoot: "/shops/one", Hostname: "renamed.shopware.local"})
+	reg.Upsert(ProjectEntry{
+		ProjectRoot: "/shops/one",
+		Hostname:    "one.shopware.local",
+	})
+	reg.Upsert(ProjectEntry{
+		ProjectRoot: "/shops/one",
+		Hostname:    "renamed.shopware.local",
+	})
 
 	assert.Len(t, reg.Projects, 1)
 	assert.Equal(t, "renamed.shopware.local", reg.Projects[0].Hostname)
@@ -49,7 +58,10 @@ func TestRegistryRemove(t *testing.T) {
 	withTempStateDir(t)
 
 	var reg Registry
-	reg.Upsert(ProjectEntry{ProjectRoot: "/shops/one", Hostname: "one.shopware.local"})
+	reg.Upsert(ProjectEntry{
+		ProjectRoot: "/shops/one",
+		Hostname:    "one.shopware.local",
+	})
 
 	assert.True(t, reg.Remove("/shops/one"))
 	assert.Empty(t, reg.Projects)
@@ -60,7 +72,10 @@ func TestRegistryFindByHostname(t *testing.T) {
 	withTempStateDir(t)
 
 	var reg Registry
-	reg.Upsert(ProjectEntry{ProjectRoot: "/shops/one", Hostname: "shared.shopware.local"})
+	reg.Upsert(ProjectEntry{
+		ProjectRoot: "/shops/one",
+		Hostname:    "shared.shopware.local",
+	})
 
 	_, found := reg.FindByHostname("shared.shopware.local", "/shops/one")
 	assert.False(t, found, "should not collide with itself")
@@ -73,7 +88,12 @@ func TestRegistryFindByHostname(t *testing.T) {
 func TestRegistryFind(t *testing.T) {
 	withTempStateDir(t)
 
-	reg := Registry{Projects: []ProjectEntry{{ProjectRoot: "/shops/one", Hostname: "one.shopware.local"}}}
+	reg := Registry{
+		Projects: []ProjectEntry{{
+			ProjectRoot: "/shops/one",
+			Hostname:    "one.shopware.local",
+		}},
+	}
 
 	entry, found := reg.Find("/shops/one")
 	assert.True(t, found)
@@ -91,7 +111,10 @@ func TestRegistryRoundTripKeepsPreviousConfig(t *testing.T) {
 		ProjectRoot:    "/shops/one",
 		Hostname:       "one.shopware.local",
 		PreviousAppURL: "http://127.0.0.1:8000",
-		PreviousConfig: &shop.ConfigURLState{RootURL: "http://127.0.0.1:8000", HasRoot: true},
+		PreviousConfig: &shop.ConfigURLState{
+			RootURL: "http://127.0.0.1:8000",
+			HasRoot: true,
+		},
 	})
 	assert.NoError(t, reg.Save())
 
@@ -109,8 +132,14 @@ func TestForgetProjectRemovesOnlyThatEntry(t *testing.T) {
 	withTempStateDir(t)
 
 	var reg Registry
-	reg.Upsert(ProjectEntry{ProjectRoot: "/shops/deleted", Hostname: "deleted.shopware.local"})
-	reg.Upsert(ProjectEntry{ProjectRoot: "/shops/kept", Hostname: "kept.shopware.local"})
+	reg.Upsert(ProjectEntry{
+		ProjectRoot: "/shops/deleted",
+		Hostname:    "deleted.shopware.local",
+	})
+	reg.Upsert(ProjectEntry{
+		ProjectRoot: "/shops/kept",
+		Hostname:    "kept.shopware.local",
+	})
 	assert.NoError(t, reg.Save())
 
 	assert.NoError(t, ForgetProject("/shops/deleted"))

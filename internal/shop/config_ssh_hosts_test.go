@@ -26,7 +26,9 @@ func TestSSHResolveHostsInheritanceAndIsolation(t *testing.T) {
 			Directories: new([]string{"data"}),
 		},
 		Hosts: map[string]*EnvironmentSSHHostConfig{
-			"web-2": {Host: "two"},
+			"web-2": {
+				Host: "two",
+			},
 			"web-1": {
 				Host:         "one",
 				User:         "other",
@@ -81,7 +83,10 @@ func TestSSHResolveHostsInheritanceAndIsolation(t *testing.T) {
 
 // TestSSHResolveHostsSingle checks resolution of single-host configurations.
 func TestSSHResolveHostsSingle(t *testing.T) {
-	legacy := &EnvironmentSSHConfig{Host: "example.com", Directory: "/srv/shop"}
+	legacy := &EnvironmentSSHConfig{
+		Host:      "example.com",
+		Directory: "/srv/shop",
+	}
 	hosts, primary, err := legacy.ResolveHosts()
 	require.NoError(t, err)
 	assert.Empty(t, primary)
@@ -89,7 +94,12 @@ func TestSSHResolveHostsSingle(t *testing.T) {
 	assert.Empty(t, hosts[0].Name)
 	assert.Equal(t, legacy, hosts[0].Config)
 	assert.NotSame(t, legacy, hosts[0].Config)
-	named := &EnvironmentSSHConfig{Directory: "/srv/shop", Hosts: map[string]*EnvironmentSSHHostConfig{"web": {Host: "example.com"}}}
+	named := &EnvironmentSSHConfig{
+		Directory: "/srv/shop",
+		Hosts: map[string]*EnvironmentSSHHostConfig{"web": {
+			Host: "example.com",
+		}},
+	}
 	hosts, primary, err = named.ResolveHosts()
 	require.NoError(t, err)
 	assert.Equal(t, "web", primary)
@@ -105,17 +115,56 @@ func TestSSHResolveHostsInvalid(t *testing.T) {
 	}{
 		{"nil", nil, "requires ssh.host"},
 		{"missing host", &EnvironmentSSHConfig{}, "requires ssh.host"},
-		{"missing directory", &EnvironmentSSHConfig{Host: "one"}, "requires ssh.directory"},
-		{"negative parallelism", &EnvironmentSSHConfig{Parallelism: -1}, "parallelism"},
-		{"excessive parallelism", &EnvironmentSSHConfig{Parallelism: 33}, "parallelism"},
-		{"both", &EnvironmentSSHConfig{Host: "one", Hosts: map[string]*EnvironmentSSHHostConfig{"web": {Host: "two"}}}, "mutually exclusive"},
-		{"nil member", &EnvironmentSSHConfig{Hosts: map[string]*EnvironmentSSHHostConfig{"web": nil}}, "must not be null"},
-		{"member missing host", &EnvironmentSSHConfig{Directory: "/srv", Hosts: map[string]*EnvironmentSSHHostConfig{"web": {}}}, "requires ssh.host"},
-		{"member missing directory", &EnvironmentSSHConfig{Hosts: map[string]*EnvironmentSSHHostConfig{"web": {Host: "one"}}}, "requires ssh.directory"},
-		{"unknown primary", &EnvironmentSSHConfig{MigrationHost: "other", Hosts: map[string]*EnvironmentSSHHostConfig{"web": {Host: "one"}}}, "must name an entry"},
-		{"legacy primary", &EnvironmentSSHConfig{Host: "one", MigrationHost: "other"}, "must name an entry"},
-		{"missing primary", &EnvironmentSSHConfig{Hosts: map[string]*EnvironmentSSHHostConfig{"a": {}, "b": {}}}, "required with multiple"},
-		{"duplicate", &EnvironmentSSHConfig{Directory: "/srv", MigrationHost: "a", Hosts: map[string]*EnvironmentSSHHostConfig{"a": {Host: "one"}, "b": {Host: "one", Port: 22}}}, "same host"},
+		{"missing directory", &EnvironmentSSHConfig{
+			Host: "one",
+		}, "requires ssh.directory"},
+		{"negative parallelism", &EnvironmentSSHConfig{
+			Parallelism: -1,
+		}, "parallelism"},
+		{"excessive parallelism", &EnvironmentSSHConfig{
+			Parallelism: 33,
+		}, "parallelism"},
+		{"both", &EnvironmentSSHConfig{
+			Host: "one",
+			Hosts: map[string]*EnvironmentSSHHostConfig{"web": {
+				Host: "two",
+			}},
+		}, "mutually exclusive"},
+		{"nil member", &EnvironmentSSHConfig{
+			Hosts: map[string]*EnvironmentSSHHostConfig{"web": nil},
+		}, "must not be null"},
+		{"member missing host", &EnvironmentSSHConfig{
+			Directory: "/srv",
+			Hosts:     map[string]*EnvironmentSSHHostConfig{"web": {}},
+		}, "requires ssh.host"},
+		{"member missing directory", &EnvironmentSSHConfig{
+			Hosts: map[string]*EnvironmentSSHHostConfig{"web": {
+				Host: "one",
+			}},
+		}, "requires ssh.directory"},
+		{"unknown primary", &EnvironmentSSHConfig{
+			MigrationHost: "other",
+			Hosts: map[string]*EnvironmentSSHHostConfig{"web": {
+				Host: "one",
+			}},
+		}, "must name an entry"},
+		{"legacy primary", &EnvironmentSSHConfig{
+			Host:          "one",
+			MigrationHost: "other",
+		}, "must name an entry"},
+		{"missing primary", &EnvironmentSSHConfig{
+			Hosts: map[string]*EnvironmentSSHHostConfig{"a": {}, "b": {}},
+		}, "required with multiple"},
+		{"duplicate", &EnvironmentSSHConfig{
+			Directory:     "/srv",
+			MigrationHost: "a",
+			Hosts: map[string]*EnvironmentSSHHostConfig{"a": {
+				Host: "one",
+			}, "b": {
+				Host: "one",
+				Port: 22,
+			}},
+		}, "same host"},
 		{
 			"invalid ACL user",
 			&EnvironmentSSHConfig{
@@ -167,7 +216,14 @@ func TestSSHResolveHostsInvalid(t *testing.T) {
 			cfg     *EnvironmentSSHConfig
 			message string
 		}{
-			"label " + label, &EnvironmentSSHConfig{Directory: "/srv", Hosts: map[string]*EnvironmentSSHHostConfig{label: {Host: "one"}}}, "invalid ssh.hosts label",
+			"label " + label, &EnvironmentSSHConfig{
+				Directory: "/srv",
+				Hosts: map[string]*EnvironmentSSHHostConfig{
+					label: {
+						Host: "one",
+					},
+				},
+			}, "invalid ssh.hosts label",
 		})
 	}
 	for _, tt := range tests {

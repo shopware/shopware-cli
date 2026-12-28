@@ -35,7 +35,10 @@ type markerWriter struct {
 }
 
 func newMarkerWriter(marker string) *markerWriter {
-	return &markerWriter{marker: marker, ready: make(chan struct{})}
+	return &markerWriter{
+		marker: marker,
+		ready:  make(chan struct{}),
+	}
 }
 
 func (w *markerWriter) Write(data []byte) (int, error) {
@@ -65,7 +68,11 @@ type gatedInput struct {
 }
 
 func newGatedInput() (*gatedInput, func()) {
-	input := &gatedInput{entered: make(chan struct{}), release: make(chan struct{}), closed: make(chan struct{})}
+	input := &gatedInput{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+		closed:  make(chan struct{}),
+	}
 	return input, sync.OnceFunc(func() { close(input.release) })
 }
 
@@ -85,7 +92,10 @@ type blockedOutput struct {
 }
 
 func newBlockedOutput() (*blockedOutput, func()) {
-	output := &blockedOutput{entered: make(chan struct{}), release: make(chan struct{})}
+	output := &blockedOutput{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
 	return output, sync.OnceFunc(func() { close(output.release) })
 }
 
@@ -105,7 +115,10 @@ func waitAsync[R any](wait func() (R, error)) <-chan outcome[R] {
 	waited := make(chan outcome[R], 1)
 	go func() {
 		result, err := wait()
-		waited <- outcome[R]{result: result, err: err}
+		waited <- outcome[R]{
+			result: result,
+			err:    err,
+		}
 	}()
 
 	return waited
@@ -115,8 +128,13 @@ func startShell(t *testing.T, script string, output io.Writer) runtime.Process {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 
-	command := runtime.Command{Name: "sh", Args: []string{"-c", script}}
-	process, err := local.New().Start(ctx, command, runtime.Options{Stdout: output})
+	command := runtime.Command{
+		Name: "sh",
+		Args: []string{"-c", script},
+	}
+	process, err := local.New().Start(ctx, command, runtime.Options{
+		Stdout: output,
+	})
 	require.NoError(t, err)
 	t.Cleanup(func() { cancel(); _, _ = process.Wait() })
 
@@ -146,7 +164,9 @@ func awaitReaped(t *testing.T, leader *markerWriter) {
 }
 
 // heldOutput gives the command an output pipe that its worker inherits.
-var heldOutput = runtime.Options{Stdout: io.Discard}
+var heldOutput = runtime.Options{
+	Stdout: io.Discard,
+}
 
 // startConnectedWorker launches a real descendant and waits for its IPC handshake.
 // The script starts the worker with "$@". Closing the accepted connection
@@ -158,7 +178,9 @@ func startConnectedWorker(
 ) (runtime.Process, *net.TCPConn, context.CancelFunc) {
 	t.Helper()
 
-	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{
+		IP: net.IPv4(127, 0, 0, 1),
+	})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = listener.Close() })
 	require.NoError(t, listener.SetDeadline(time.Now().Add(5*time.Second)))
@@ -203,7 +225,9 @@ func TestUnixWorkerProcess(t *testing.T) {
 		return
 	}
 
-	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	dialer := &net.Dialer{
+		Timeout: 5 * time.Second,
+	}
 	connection, err := dialer.DialContext(t.Context(), "tcp4", os.Getenv("SHOPWARE_CLI_TEST_WORKER_ADDRESS"))
 	require.NoError(t, err)
 	defer func() { _ = connection.Close() }()
@@ -243,8 +267,14 @@ func TestBlockedInputAfterSuccessfulExitIsReported(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
-	command := runtime.Command{Name: "sh", Args: []string{"-c", `printf '%s ' "$$" >&2; exit 0`}}
-	process, err := local.New().Start(ctx, command, runtime.Options{Stdin: input, Stderr: leader})
+	command := runtime.Command{
+		Name: "sh",
+		Args: []string{"-c", `printf '%s ' "$$" >&2; exit 0`},
+	}
+	process, err := local.New().Start(ctx, command, runtime.Options{
+		Stdin:  input,
+		Stderr: leader,
+	})
 	require.NoError(t, err)
 
 	awaitReaped(t, leader)
@@ -262,9 +292,15 @@ func TestCancellationLeavesBlockingInputUnderCallerOwnership(t *testing.T) {
 
 	input, unblock := newGatedInput()
 	writer := newMarkerWriter("ready")
-	command := runtime.Command{Name: "sh", Args: []string{"-c", "printf ready; sleep 30"}}
+	command := runtime.Command{
+		Name: "sh",
+		Args: []string{"-c", "printf ready; sleep 30"},
+	}
 
-	process, err := local.New().Start(ctx, command, runtime.Options{Stdin: input, Stdout: writer})
+	process, err := local.New().Start(ctx, command, runtime.Options{
+		Stdin:  input,
+		Stdout: writer,
+	})
 	require.NoError(t, err)
 	t.Cleanup(func() { unblock(); cancel(); _, _ = process.Wait() })
 
@@ -317,7 +353,10 @@ func TestStopCompletesGracefullyAndCanceledSignalsAreNotSent(t *testing.T) {
 }
 
 func TestSignalsAfterCompletionReturnNil(t *testing.T) {
-	process, err := local.New().Start(t.Context(), runtime.Command{Name: "sh", Args: []string{"-c", "exit 0"}}, runtime.Options{})
+	process, err := local.New().Start(t.Context(), runtime.Command{
+		Name: "sh",
+		Args: []string{"-c", "exit 0"},
+	}, runtime.Options{})
 	require.NoError(t, err)
 
 	_, err = process.Wait()
@@ -337,8 +376,13 @@ func TestStopReachesStoppedGroup(t *testing.T) {
 	defer cancel()
 
 	leader := newMarkerWriter("ready")
-	command := runtime.Command{Name: "sh", Args: []string{"-c", `trap 'exit 3' TERM; printf '%s ready' "$$"; while :; do sleep 0.1; done`}}
-	process, err := local.New().Start(ctx, command, runtime.Options{Stdout: leader})
+	command := runtime.Command{
+		Name: "sh",
+		Args: []string{"-c", `trap 'exit 3' TERM; printf '%s ready' "$$"; while :; do sleep 0.1; done`},
+	}
+	process, err := local.New().Start(ctx, command, runtime.Options{
+		Stdout: leader,
+	})
 	require.NoError(t, err)
 
 	awaitMarker(t, leader)
@@ -407,11 +451,17 @@ func TestRuntimeReapsWithoutCallingWait(t *testing.T) {
 }
 
 func TestSharedWriterKeepsWriteOrder(t *testing.T) {
-	command := runtime.Command{Name: "sh", Args: []string{"-c", "echo a; echo b >&2; echo c"}}
+	command := runtime.Command{
+		Name: "sh",
+		Args: []string{"-c", "echo a; echo b >&2; echo c"},
+	}
 
 	for range 20 {
 		var output bytes.Buffer
-		process, err := local.New().Start(t.Context(), command, runtime.Options{Stdout: &output, Stderr: &output})
+		process, err := local.New().Start(t.Context(), command, runtime.Options{
+			Stdout: &output,
+			Stderr: &output,
+		})
 		require.NoError(t, err)
 
 		_, err = process.Wait()
@@ -452,7 +502,11 @@ func TestTerminationReachesWorkersAfterLeaderExit(t *testing.T) {
 			output, unblock := newBlockedOutput()
 
 			script := `printf '%s ' "$$" >&2; "$@" </dev/null & read -r _; printf done; exit 0`
-			options := runtime.Options{Stdin: input, Stdout: output, Stderr: leader}
+			options := runtime.Options{
+				Stdin:  input,
+				Stdout: output,
+				Stderr: leader,
+			}
 			process, worker, cancel := startConnectedWorker(t, script, options)
 			// Registered after the process cleanup, so the writer is released
 			// before that cleanup waits for the process.
@@ -501,9 +555,14 @@ func TestCancellationStopsForkingGroup(t *testing.T) {
 	for round := range 30 {
 		ready := newMarkerWriter("ready")
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-		command := runtime.Command{Name: "sh", Args: []string{"-c", script}}
+		command := runtime.Command{
+			Name: "sh",
+			Args: []string{"-c", script},
+		}
 
-		process, err := local.New().Start(ctx, command, runtime.Options{Stdout: ready})
+		process, err := local.New().Start(ctx, command, runtime.Options{
+			Stdout: ready,
+		})
 		require.NoError(t, err)
 
 		awaitMarker(t, ready)

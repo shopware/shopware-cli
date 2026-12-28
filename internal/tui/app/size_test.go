@@ -36,7 +36,9 @@ func TestPropagateSizeSizeable(t *testing.T) {
 
 func TestPropagateSizeRecursesContainers(t *testing.T) {
 	l := &sizeLeaf{}
-	b := &sizeBox{inner: l}
+	b := &sizeBox{
+		inner: l,
+	}
 	PropagateSize(b, 40, 20)
 	assert.Equal(t, 1, b.calls)
 	assert.Equal(t, 38, l.w)

@@ -261,7 +261,9 @@ func (u *ProjectUpgrader) resolveHeadless(ctx context.Context, target string) (R
 	}
 
 	if resolve.SecurityBlocked() && !u.AuditBlockDisabled() {
-		return ResolveResult{}, &securityBlockedError{target: target}
+		return ResolveResult{}, &securityBlockedError{
+			target: target,
+		}
 	}
 	return resolve, nil
 }

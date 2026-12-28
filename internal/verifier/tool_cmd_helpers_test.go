@@ -28,7 +28,9 @@ func newFakeRuntime(handle func(runtime.Command) runtimetest.Reply) *runtimetest
 // testExitError returns the error the executor reports for an unsuccessful exit.
 func testExitError(t *testing.T, code int) error {
 	t.Helper()
-	return &runtime.ExitError{Code: code}
+	return &runtime.ExitError{
+		Code: code,
+	}
 }
 
 // writeTestFile writes a file a fake tool leaves behind and creates its

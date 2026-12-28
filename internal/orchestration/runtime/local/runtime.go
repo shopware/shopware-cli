@@ -86,7 +86,10 @@ func (*Runtime) Start(ctx context.Context, command runtime.Command, options runt
 	cmd.WaitDelay = waitDelay
 	configureProcess(cmd)
 
-	p := &process{cmd: cmd, done: make(chan struct{})}
+	p := &process{
+		cmd:  cmd,
+		done: make(chan struct{}),
+	}
 
 	var err error
 	if cmd.Stdout, err = p.output.add("stdout", options.Stdout); err != nil {

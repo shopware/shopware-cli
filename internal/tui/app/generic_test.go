@@ -16,16 +16,22 @@ func TestPtr(t *testing.T) {
 func TestAsMsg(t *testing.T) {
 	type sample struct{ ID string }
 
-	got, ok := As[sample](sample{ID: "a"})
+	got, ok := As[sample](sample{
+		ID: "a",
+	})
 	require.True(t, ok)
 	assert.Equal(t, "a", got.ID)
 
-	_, ok = As[struct{ X int }](sample{ID: "a"})
+	_, ok = As[struct{ X int }](sample{
+		ID: "a",
+	})
 	assert.False(t, ok)
 }
 
 func TestContentAs(t *testing.T) {
-	var content Content = StaticContent{Text: "x"}
+	var content Content = StaticContent{
+		Text: "x",
+	}
 	got, ok := ContentAs[StaticContent](content)
 	require.True(t, ok)
 	assert.Equal(t, "x", got.Text)

@@ -16,7 +16,9 @@ func (s Builtin) Name() string {
 
 func (s Builtin) Check(ctx context.Context, config ToolConfig, execution *ToolExecution) ToolSummary {
 	if len(config.Extensions) == 0 {
-		return ToolSummary{SkipReason: "no extensions to check"}
+		return ToolSummary{
+			SkipReason: "no extensions to check",
+		}
 	}
 	ignores := make([]validation.ToolConfigIgnore, 0)
 

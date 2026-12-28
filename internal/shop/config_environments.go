@@ -76,7 +76,10 @@ func AddEnvironment(configPath, name string, env *EnvironmentConfig) error {
 		if inheritedMappingValue(root, "environments", map[*yaml.Node]bool{}) != nil {
 			return fmt.Errorf("cannot add environment %q: the environments mapping in %s is inherited through a YAML merge", name, configPath)
 		}
-		environments = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		environments = &yaml.Node{
+			Kind: yaml.MappingNode,
+			Tag:  "!!map",
+		}
 		root.Content = append(root.Content, scalarNode("environments"), environments)
 	}
 	if environments.Kind == yaml.ScalarNode && environments.ShortTag() == "!!null" {

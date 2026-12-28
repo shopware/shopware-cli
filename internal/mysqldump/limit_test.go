@@ -9,7 +9,9 @@ import (
 func notNullColumns(names ...string) []ColumnSchema {
 	cols := make([]ColumnSchema, 0, len(names))
 	for _, name := range names {
-		cols = append(cols, ColumnSchema{Name: name})
+		cols = append(cols, ColumnSchema{
+			Name: name,
+		})
 	}
 	return cols
 }
@@ -34,13 +36,42 @@ func orderGraphDumper() *Dumper {
 			Name:       "order_line_item",
 			PrimaryKey: []string{"id", "version_id"},
 			Columns: []ColumnSchema{
-				{Name: "id"}, {Name: "version_id"}, {Name: "order_id"}, {Name: "order_version_id"},
-				{Name: "parent_id", Nullable: true}, {Name: "product_id", Nullable: true},
+				{
+					Name: "id",
+				}, {
+					Name: "version_id",
+				}, {
+					Name: "order_id",
+				}, {
+					Name: "order_version_id",
+				},
+				{
+					Name:     "parent_id",
+					Nullable: true,
+				}, {
+					Name:     "product_id",
+					Nullable: true,
+				},
 			},
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.order_line_item.order_id", Columns: []string{"order_id", "order_version_id"}, ReferencedTable: "order", ReferencedColumns: []string{"id", "version_id"}},
-				{Name: "fk.order_line_item.parent_id", Columns: []string{"parent_id"}, ReferencedTable: "order_line_item", ReferencedColumns: []string{"id"}},
-				{Name: "fk.order_line_item.product_id", Columns: []string{"product_id"}, ReferencedTable: "product", ReferencedColumns: []string{"id"}},
+				{
+					Name:              "fk.order_line_item.order_id",
+					Columns:           []string{"order_id", "order_version_id"},
+					ReferencedTable:   "order",
+					ReferencedColumns: []string{"id", "version_id"},
+				},
+				{
+					Name:              "fk.order_line_item.parent_id",
+					Columns:           []string{"parent_id"},
+					ReferencedTable:   "order_line_item",
+					ReferencedColumns: []string{"id"},
+				},
+				{
+					Name:              "fk.order_line_item.product_id",
+					Columns:           []string{"product_id"},
+					ReferencedTable:   "product",
+					ReferencedColumns: []string{"id"},
+				},
 			},
 		},
 		&TableSchema{
@@ -48,7 +79,12 @@ func orderGraphDumper() *Dumper {
 			PrimaryKey: []string{"id", "version_id"},
 			Columns:    notNullColumns("id", "version_id", "order_id", "order_version_id"),
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.order_delivery.order_id", Columns: []string{"order_id", "order_version_id"}, ReferencedTable: "order", ReferencedColumns: []string{"id", "version_id"}},
+				{
+					Name:              "fk.order_delivery.order_id",
+					Columns:           []string{"order_id", "order_version_id"},
+					ReferencedTable:   "order",
+					ReferencedColumns: []string{"id", "version_id"},
+				},
 			},
 		},
 		&TableSchema{
@@ -56,7 +92,12 @@ func orderGraphDumper() *Dumper {
 			PrimaryKey: []string{"id", "version_id"},
 			Columns:    notNullColumns("id", "version_id", "order_delivery_id", "order_delivery_version_id"),
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.order_delivery_position.order_delivery_id", Columns: []string{"order_delivery_id", "order_delivery_version_id"}, ReferencedTable: "order_delivery", ReferencedColumns: []string{"id", "version_id"}},
+				{
+					Name:              "fk.order_delivery_position.order_delivery_id",
+					Columns:           []string{"order_delivery_id", "order_delivery_version_id"},
+					ReferencedTable:   "order_delivery",
+					ReferencedColumns: []string{"id", "version_id"},
+				},
 			},
 		},
 		&TableSchema{
@@ -69,7 +110,9 @@ func orderGraphDumper() *Dumper {
 
 func TestLimitCascadesOverForeignKeys(t *testing.T) {
 	dumper := orderGraphDumper()
-	dumper.LimitMap = map[string]TableLimit{"order": {Rows: 100}}
+	dumper.LimitMap = map[string]TableLimit{"order": {
+		Rows: 100,
+	}}
 
 	assert.NoError(t, dumper.computeLimitFilters(t.Context()))
 
@@ -96,13 +139,25 @@ func TestLimitKeepsRowsWithNullableForeignKey(t *testing.T) {
 		&TableSchema{
 			Name:       "document",
 			PrimaryKey: []string{"id"},
-			Columns:    []ColumnSchema{{Name: "id"}, {Name: "order_id", Nullable: true}},
+			Columns: []ColumnSchema{{
+				Name: "id",
+			}, {
+				Name:     "order_id",
+				Nullable: true,
+			}},
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.document.order_id", Columns: []string{"order_id"}, ReferencedTable: "order", ReferencedColumns: []string{"id"}},
+				{
+					Name:              "fk.document.order_id",
+					Columns:           []string{"order_id"},
+					ReferencedTable:   "order",
+					ReferencedColumns: []string{"id"},
+				},
 			},
 		},
 	)
-	dumper.LimitMap = map[string]TableLimit{"order": {Rows: 10}}
+	dumper.LimitMap = map[string]TableLimit{"order": {
+		Rows: 10,
+	}}
 
 	assert.NoError(t, dumper.computeLimitFilters(t.Context()))
 
@@ -122,12 +177,20 @@ func TestLimitRespectsWhereMapAndCustomOrderBy(t *testing.T) {
 			PrimaryKey: []string{"order_id", "tag_id"},
 			Columns:    notNullColumns("order_id", "tag_id"),
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.order_tag.order_id", Columns: []string{"order_id"}, ReferencedTable: "order", ReferencedColumns: []string{"id"}},
+				{
+					Name:              "fk.order_tag.order_id",
+					Columns:           []string{"order_id"},
+					ReferencedTable:   "order",
+					ReferencedColumns: []string{"id"},
+				},
 			},
 		},
 	)
 	dumper.WhereMap = map[string]string{"order": "version_id = 0x1"}
-	dumper.LimitMap = map[string]TableLimit{"order": {Rows: 5, OrderBy: "`order_number` DESC"}}
+	dumper.LimitMap = map[string]TableLimit{"order": {
+		Rows:    5,
+		OrderBy: "`order_number` DESC",
+	}}
 
 	assert.NoError(t, dumper.computeLimitFilters(t.Context()))
 
@@ -142,7 +205,9 @@ func TestLimitWithoutCreatedAtHasNoOrderBy(t *testing.T) {
 		PrimaryKey: []string{"id"},
 		Columns:    notNullColumns("id"),
 	})
-	dumper.LimitMap = map[string]TableLimit{"queue": {Rows: 3}}
+	dumper.LimitMap = map[string]TableLimit{"queue": {
+		Rows: 3,
+	}}
 
 	assert.NoError(t, dumper.computeLimitFilters(t.Context()))
 
@@ -152,7 +217,9 @@ func TestLimitWithoutCreatedAtHasNoOrderBy(t *testing.T) {
 func TestLimitIncludesChildWhereInCascade(t *testing.T) {
 	dumper := orderGraphDumper()
 	dumper.WhereMap = map[string]string{"order_delivery": "custom_fields IS NULL"}
-	dumper.LimitMap = map[string]TableLimit{"order": {Rows: 100}}
+	dumper.LimitMap = map[string]TableLimit{"order": {
+		Rows: 100,
+	}}
 
 	assert.NoError(t, dumper.computeLimitFilters(t.Context()))
 
@@ -168,20 +235,50 @@ func selfReferencingProductDumper() *Dumper {
 			Name:       "product",
 			PrimaryKey: []string{"id", "version_id"},
 			Columns: []ColumnSchema{
-				{Name: "id"}, {Name: "version_id"},
-				{Name: "parent_id", Nullable: true}, {Name: "parent_version_id", Nullable: true},
-				{Name: "created_at"},
+				{
+					Name: "id",
+				}, {
+					Name: "version_id",
+				},
+				{
+					Name:     "parent_id",
+					Nullable: true,
+				}, {
+					Name:     "parent_version_id",
+					Nullable: true,
+				},
+				{
+					Name: "created_at",
+				},
 			},
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.product.parent", Columns: []string{"parent_id", "parent_version_id"}, ReferencedTable: "product", ReferencedColumns: []string{"id", "version_id"}},
+				{
+					Name:              "fk.product.parent",
+					Columns:           []string{"parent_id", "parent_version_id"},
+					ReferencedTable:   "product",
+					ReferencedColumns: []string{"id", "version_id"},
+				},
 			},
 		},
 		&TableSchema{
 			Name:       "order_line_item",
 			PrimaryKey: []string{"id"},
-			Columns:    []ColumnSchema{{Name: "id"}, {Name: "product_id", Nullable: true}, {Name: "product_version_id", Nullable: true}},
+			Columns: []ColumnSchema{{
+				Name: "id",
+			}, {
+				Name:     "product_id",
+				Nullable: true,
+			}, {
+				Name:     "product_version_id",
+				Nullable: true,
+			}},
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.oli.product", Columns: []string{"product_id", "product_version_id"}, ReferencedTable: "product", ReferencedColumns: []string{"id", "version_id"}},
+				{
+					Name:              "fk.oli.product",
+					Columns:           []string{"product_id", "product_version_id"},
+					ReferencedTable:   "product",
+					ReferencedColumns: []string{"id", "version_id"},
+				},
 			},
 		},
 	)
@@ -189,7 +286,9 @@ func selfReferencingProductDumper() *Dumper {
 
 func TestLimitClosesSelfReferencingTableOverParents(t *testing.T) {
 	dumper := selfReferencingProductDumper()
-	dumper.LimitMap = map[string]TableLimit{"product": {Rows: 500}}
+	dumper.LimitMap = map[string]TableLimit{"product": {
+		Rows: 500,
+	}}
 
 	assert.NoError(t, dumper.computeLimitFilters(t.Context()))
 
@@ -216,13 +315,27 @@ func TestLimitClosesSelfReferencingTableWithSingleColumnKey(t *testing.T) {
 		Name:       "category",
 		PrimaryKey: []string{"id"},
 		Columns: []ColumnSchema{
-			{Name: "id"}, {Name: "parent_id", Nullable: true}, {Name: "created_at"},
+			{
+				Name: "id",
+			}, {
+				Name:     "parent_id",
+				Nullable: true,
+			}, {
+				Name: "created_at",
+			},
 		},
 		ForeignKeys: []ForeignKeySchema{
-			{Name: "fk.category.parent", Columns: []string{"parent_id"}, ReferencedTable: "category", ReferencedColumns: []string{"id"}},
+			{
+				Name:              "fk.category.parent",
+				Columns:           []string{"parent_id"},
+				ReferencedTable:   "category",
+				ReferencedColumns: []string{"id"},
+			},
 		},
 	})
-	dumper.LimitMap = map[string]TableLimit{"category": {Rows: 20}}
+	dumper.LimitMap = map[string]TableLimit{"category": {
+		Rows: 20,
+	}}
 
 	assert.NoError(t, dumper.computeLimitFilters(t.Context()))
 
@@ -240,7 +353,9 @@ func TestLimitClosesSelfReferencingTableWithSingleColumnKey(t *testing.T) {
 func TestLimitClosureRespectsWhereMap(t *testing.T) {
 	dumper := selfReferencingProductDumper()
 	dumper.WhereMap = map[string]string{"product": "active = 1"}
-	dumper.LimitMap = map[string]TableLimit{"product": {Rows: 10}}
+	dumper.LimitMap = map[string]TableLimit{"product": {
+		Rows: 10,
+	}}
 
 	assert.NoError(t, dumper.computeLimitFilters(t.Context()))
 
@@ -262,20 +377,44 @@ func TestLimitTerminatesOnForeignKeyCycles(t *testing.T) {
 			PrimaryKey: []string{"id"},
 			Columns:    notNullColumns("id", "b_id"),
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.a.b_id", Columns: []string{"b_id"}, ReferencedTable: "b", ReferencedColumns: []string{"id"}},
+				{
+					Name:              "fk.a.b_id",
+					Columns:           []string{"b_id"},
+					ReferencedTable:   "b",
+					ReferencedColumns: []string{"id"},
+				},
 			},
 		},
 		&TableSchema{
 			Name:       "b",
 			PrimaryKey: []string{"id"},
-			Columns:    []ColumnSchema{{Name: "id"}, {Name: "a_id", Nullable: true}, {Name: "s_id"}},
+			Columns: []ColumnSchema{{
+				Name: "id",
+			}, {
+				Name:     "a_id",
+				Nullable: true,
+			}, {
+				Name: "s_id",
+			}},
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.b.a_id", Columns: []string{"a_id"}, ReferencedTable: "a", ReferencedColumns: []string{"id"}},
-				{Name: "fk.b.s_id", Columns: []string{"s_id"}, ReferencedTable: "s", ReferencedColumns: []string{"id"}},
+				{
+					Name:              "fk.b.a_id",
+					Columns:           []string{"a_id"},
+					ReferencedTable:   "a",
+					ReferencedColumns: []string{"id"},
+				},
+				{
+					Name:              "fk.b.s_id",
+					Columns:           []string{"s_id"},
+					ReferencedTable:   "s",
+					ReferencedColumns: []string{"id"},
+				},
 			},
 		},
 	)
-	dumper.LimitMap = map[string]TableLimit{"s": {Rows: 5}}
+	dumper.LimitMap = map[string]TableLimit{"s": {
+		Rows: 5,
+	}}
 
 	assert.NoError(t, dumper.computeLimitFilters(t.Context()))
 
@@ -290,7 +429,9 @@ func TestLimitUnknownTableIsIgnored(t *testing.T) {
 		PrimaryKey: []string{"id"},
 		Columns:    notNullColumns("id"),
 	})
-	dumper.LimitMap = map[string]TableLimit{"missing": {Rows: 5}}
+	dumper.LimitMap = map[string]TableLimit{"missing": {
+		Rows: 5,
+	}}
 
 	assert.NoError(t, dumper.computeLimitFilters(t.Context()))
 	assert.Empty(t, dumper.limitWhere)
@@ -300,8 +441,12 @@ func TestLimitRejectsOverlappingTables(t *testing.T) {
 	t.Run("child of a limited table", func(t *testing.T) {
 		dumper := orderGraphDumper()
 		dumper.LimitMap = map[string]TableLimit{
-			"order":           {Rows: 100},
-			"order_line_item": {Rows: 50},
+			"order": {
+				Rows: 100,
+			},
+			"order_line_item": {
+				Rows: 50,
+			},
 		}
 
 		err := dumper.computeLimitFilters(t.Context())
@@ -312,8 +457,12 @@ func TestLimitRejectsOverlappingTables(t *testing.T) {
 	t.Run("transitive child of a limited table", func(t *testing.T) {
 		dumper := orderGraphDumper()
 		dumper.LimitMap = map[string]TableLimit{
-			"order":                   {Rows: 100},
-			"order_delivery_position": {Rows: 10},
+			"order": {
+				Rows: 100,
+			},
+			"order_delivery_position": {
+				Rows: 10,
+			},
 		}
 
 		err := dumper.computeLimitFilters(t.Context())
@@ -333,13 +482,22 @@ func TestLimitRejectsOverlappingTables(t *testing.T) {
 				PrimaryKey: []string{"id"},
 				Columns:    notNullColumns("id", "customer_id", "created_at"),
 				ForeignKeys: []ForeignKeySchema{
-					{Name: "fk.order.customer_id", Columns: []string{"customer_id"}, ReferencedTable: "customer", ReferencedColumns: []string{"id"}},
+					{
+						Name:              "fk.order.customer_id",
+						Columns:           []string{"customer_id"},
+						ReferencedTable:   "customer",
+						ReferencedColumns: []string{"id"},
+					},
 				},
 			},
 		)
 		dumper.LimitMap = map[string]TableLimit{
-			"order":    {Rows: 100},
-			"customer": {Rows: 50},
+			"order": {
+				Rows: 100,
+			},
+			"customer": {
+				Rows: 50,
+			},
 		}
 
 		err := dumper.computeLimitFilters(t.Context())
@@ -354,7 +512,12 @@ func TestLimitRejectsOverlappingTables(t *testing.T) {
 				PrimaryKey: []string{"id"},
 				Columns:    notNullColumns("id", "b_id"),
 				ForeignKeys: []ForeignKeySchema{
-					{Name: "fk.a.b_id", Columns: []string{"b_id"}, ReferencedTable: "b", ReferencedColumns: []string{"id"}},
+					{
+						Name:              "fk.a.b_id",
+						Columns:           []string{"b_id"},
+						ReferencedTable:   "b",
+						ReferencedColumns: []string{"id"},
+					},
 				},
 			},
 			&TableSchema{
@@ -362,13 +525,22 @@ func TestLimitRejectsOverlappingTables(t *testing.T) {
 				PrimaryKey: []string{"id"},
 				Columns:    notNullColumns("id", "a_id"),
 				ForeignKeys: []ForeignKeySchema{
-					{Name: "fk.b.a_id", Columns: []string{"a_id"}, ReferencedTable: "a", ReferencedColumns: []string{"id"}},
+					{
+						Name:              "fk.b.a_id",
+						Columns:           []string{"a_id"},
+						ReferencedTable:   "a",
+						ReferencedColumns: []string{"id"},
+					},
 				},
 			},
 		)
 		dumper.LimitMap = map[string]TableLimit{
-			"a": {Rows: 10},
-			"b": {Rows: 10},
+			"a": {
+				Rows: 10,
+			},
+			"b": {
+				Rows: 10,
+			},
 		}
 
 		err := dumper.computeLimitFilters(t.Context())
@@ -380,8 +552,12 @@ func TestLimitRejectsOverlappingTables(t *testing.T) {
 func TestLimitAllowsUnrelatedTables(t *testing.T) {
 	dumper := orderGraphDumper()
 	dumper.LimitMap = map[string]TableLimit{
-		"order":   {Rows: 100},
-		"product": {Rows: 50},
+		"order": {
+			Rows: 100,
+		},
+		"product": {
+			Rows: 50,
+		},
 	}
 
 	assert.NoError(t, dumper.computeLimitFilters(t.Context()))
@@ -395,14 +571,18 @@ func TestLimitValidation(t *testing.T) {
 		PrimaryKey: []string{"id"},
 		Columns:    notNullColumns("id"),
 	})
-	dumper.LimitMap = map[string]TableLimit{"order": {Rows: 0}}
+	dumper.LimitMap = map[string]TableLimit{"order": {
+		Rows: 0,
+	}}
 	assert.ErrorContains(t, dumper.computeLimitFilters(t.Context()), "must be greater than zero")
 
 	dumper = limitTestDumper(&TableSchema{
 		Name:    "order",
 		Columns: notNullColumns("id"),
 	})
-	dumper.LimitMap = map[string]TableLimit{"order": {Rows: 5}}
+	dumper.LimitMap = map[string]TableLimit{"order": {
+		Rows: 5,
+	}}
 	assert.ErrorContains(t, dumper.computeLimitFilters(t.Context()), "no primary key")
 }
 

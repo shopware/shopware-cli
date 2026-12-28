@@ -16,7 +16,10 @@ func writeMinimalComposerProject(t *testing.T, root string) {
 	t.Helper()
 
 	testhelper.WriteFile(t, filepath.Join(root, "composer.json"),
-		testhelper.ComposerJSON{Name: "acme/shop", Version: "1.2.3"}.String())
+		testhelper.ComposerJSON{
+			Name:    "acme/shop",
+			Version: "1.2.3",
+		}.String())
 
 	// The SBOM needs license and require metadata per package, which the
 	// shared lock builder does not model.

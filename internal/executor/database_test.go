@@ -65,7 +65,13 @@ func TestLocalExecutorDatabaseSocketSelection(t *testing.T) {
 			require.NoError(t, os.WriteFile(php, []byte(script), 0o755))
 			t.Setenv("PHP_BINARY", "")
 			stubPinnedPHP(t, php, nil)
-			l := &LocalExecutor{projectRoot: root, shopCfg: &shop.Config{PHPVersion: "8.5"}, env: map[string]string{"DATABASE_URL": tc.url, "SOCKET_TEST": "inherited"}}
+			l := &LocalExecutor{
+				projectRoot: root,
+				shopCfg: &shop.Config{
+					PHPVersion: "8.5",
+				},
+				env: map[string]string{"DATABASE_URL": tc.url, "SOCKET_TEST": "inherited"},
+			}
 			conn, err := l.DatabaseConnection(t.Context())
 			if tc.wantError {
 				require.Error(t, err)
@@ -118,7 +124,11 @@ func TestMySQLSocketDial(t *testing.T) {
 			close(accepted)
 		}
 	}()
-	conn := &DatabaseConnection{Host: "localhost", UnixSocket: socket, Database: "shop"}
+	conn := &DatabaseConnection{
+		Host:       "localhost",
+		UnixSocket: socket,
+		Database:   "shop",
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 	_, _, err = conn.Open(ctx)
@@ -213,29 +223,59 @@ func TestApplyDatabaseURL(t *testing.T) {
 		expected DatabaseConnection
 	}{
 		{
-			name:     "full url",
-			url:      "mysql://user:pass@host:3307/db",
-			expected: DatabaseConnection{Host: "host", Port: "3307", Username: "user", Password: "pass", Database: "db"},
+			name: "full url",
+			url:  "mysql://user:pass@host:3307/db",
+			expected: DatabaseConnection{
+				Host:     "host",
+				Port:     "3307",
+				Username: "user",
+				Password: "pass",
+				Database: "db",
+			},
 		},
 		{
-			name:     "no port keeps default",
-			url:      "mysql://user:pass@host/db",
-			expected: DatabaseConnection{Host: "host", Port: "3306", Username: "user", Password: "pass", Database: "db"},
+			name: "no port keeps default",
+			url:  "mysql://user:pass@host/db",
+			expected: DatabaseConnection{
+				Host:     "host",
+				Port:     "3306",
+				Username: "user",
+				Password: "pass",
+				Database: "db",
+			},
 		},
 		{
-			name:     "user without password clears default password",
-			url:      "mysql://user@host/db",
-			expected: DatabaseConnection{Host: "host", Port: "3306", Username: "user", Password: "", Database: "db"},
+			name: "user without password clears default password",
+			url:  "mysql://user@host/db",
+			expected: DatabaseConnection{
+				Host:     "host",
+				Port:     "3306",
+				Username: "user",
+				Password: "",
+				Database: "db",
+			},
 		},
 		{
-			name:     "url encoded credentials",
-			url:      "mysql://us%40er:p%40ss%2Fword@host/db",
-			expected: DatabaseConnection{Host: "host", Port: "3306", Username: "us@er", Password: "p@ss/word", Database: "db"},
+			name: "url encoded credentials",
+			url:  "mysql://us%40er:p%40ss%2Fword@host/db",
+			expected: DatabaseConnection{
+				Host:     "host",
+				Port:     "3306",
+				Username: "us@er",
+				Password: "p@ss/word",
+				Database: "db",
+			},
 		},
 		{
-			name:     "query parameters ignored",
-			url:      "mysql://user:pass@host/db?serverVersion=8.0&charset=utf8mb4",
-			expected: DatabaseConnection{Host: "host", Port: "3306", Username: "user", Password: "pass", Database: "db"},
+			name: "query parameters ignored",
+			url:  "mysql://user:pass@host/db?serverVersion=8.0&charset=utf8mb4",
+			expected: DatabaseConnection{
+				Host:     "host",
+				Port:     "3306",
+				Username: "user",
+				Password: "pass",
+				Database: "db",
+			},
 		},
 	}
 
@@ -265,7 +305,13 @@ func TestApplyDatabaseURLInvalid(t *testing.T) {
 }
 
 func TestDatabaseConnectionMySQLConfig(t *testing.T) {
-	conn := &DatabaseConnection{Host: "db.internal", Port: "3307", Username: "app", Password: "secret", Database: "shop"}
+	conn := &DatabaseConnection{
+		Host:     "db.internal",
+		Port:     "3307",
+		Username: "app",
+		Password: "secret",
+		Database: "shop",
+	}
 
 	cfg, err := conn.MySQLConfig()
 	require.NoError(t, err)
@@ -281,7 +327,13 @@ func TestDatabaseConnectionMySQLConfig(t *testing.T) {
 
 func TestDatabaseConnectionOpenUnreachable(t *testing.T) {
 	// Port 1 on loopback refuses connections immediately.
-	conn := &DatabaseConnection{Host: "127.0.0.1", Port: "1", Username: "root", Password: "root", Database: "shop"}
+	conn := &DatabaseConnection{
+		Host:     "127.0.0.1",
+		Port:     "1",
+		Username: "root",
+		Password: "root",
+		Database: "shop",
+	}
 
 	_, _, err := conn.Open(t.Context())
 	require.Error(t, err)
@@ -308,7 +360,9 @@ func TestLocalExecutorDatabaseConnection(t *testing.T) {
 	projectRoot := t.TempDir()
 	testhelper.WriteFile(t, filepath.Join(projectRoot, ".env"), "DATABASE_URL=mysql://shopware:shopware@127.0.0.1:13306/dev\n")
 
-	exec := &LocalExecutor{projectRoot: projectRoot}
+	exec := &LocalExecutor{
+		projectRoot: projectRoot,
+	}
 
 	conn, err := exec.DatabaseConnection(t.Context())
 	require.NoError(t, err)
@@ -332,8 +386,14 @@ func TestDatabaseURLMalformedSocket(t *testing.T) {
 }
 
 func TestLocalDatabaseEndpointOverridesSocket(t *testing.T) {
-	l := &LocalExecutor{projectRoot: t.TempDir(), env: map[string]string{"DATABASE_URL": "mysql://app:secret@localhost/shop?unix_socket=/tmp/explicit.sock"}}
-	conn, err := l.DatabaseConnection(t.Context(), DatabaseEndpoint{Host: "127.0.0.1", Port: "3307"})
+	l := &LocalExecutor{
+		projectRoot: t.TempDir(),
+		env:         map[string]string{"DATABASE_URL": "mysql://app:secret@localhost/shop?unix_socket=/tmp/explicit.sock"},
+	}
+	conn, err := l.DatabaseConnection(t.Context(), DatabaseEndpoint{
+		Host: "127.0.0.1",
+		Port: "3307",
+	})
 	require.NoError(t, err)
 	cfg, err := conn.MySQLConfig()
 	require.NoError(t, err)

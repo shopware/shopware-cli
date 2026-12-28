@@ -24,7 +24,9 @@ type StatusStrip struct {
 
 // NewStatusStrip creates a status strip.
 func NewStatusStrip(opts StatusStripOptions) StatusStrip {
-	return StatusStrip{opts: opts}
+	return StatusStrip{
+		opts: opts,
+	}
 }
 
 // Render implements the component contract.

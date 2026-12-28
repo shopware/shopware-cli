@@ -32,7 +32,9 @@ func (f *rolloutFakeBackend) RolloutDeployment(_ context.Context, artifact deplo
 }
 
 func TestProjectDeploymentRollout(t *testing.T) {
-	artifact := deployment.Deployment{Reference: "./builds/shop.tar.gz"}
+	artifact := deployment.Deployment{
+		Reference: "./builds/shop.tar.gz",
+	}
 	for _, tc := range []struct {
 		name, reference, wantErr string
 		err                      error
@@ -47,7 +49,12 @@ func TestProjectDeploymentRollout(t *testing.T) {
 			cmd.SetContext(system.WithInteraction(t.Context(), false))
 			var out bytes.Buffer
 			cmd.SetOut(&out)
-			fake := &rolloutFakeBackend{result: deployment.Rollout{Reference: tc.reference}, err: tc.err}
+			fake := &rolloutFakeBackend{
+				result: deployment.Rollout{
+					Reference: tc.reference,
+				},
+				err: tc.err,
+			}
 			err := runProjectDeploymentRollout(cmd, fake, artifact)
 			assert.Equal(t, artifact, fake.received)
 			if tc.wantErr == "" {
@@ -66,17 +73,31 @@ func TestProjectDeploymentRollout(t *testing.T) {
 	var logs bytes.Buffer
 	cmd.SetErr(&logs)
 	require.NoError(t, runProjectDeploymentRollout(cmd, &rolloutFakeBackend{
-		result: deployment.Rollout{Reference: "id"},
-		logs:   "preparing\nactivating\n",
+		result: deployment.Rollout{
+			Reference: "id",
+		},
+		logs: "preparing\nactivating\n",
 	}, artifact))
 	assert.Equal(t, "Deployed \"./builds/shop.tar.gz\" successfully\n", reference.String())
 	assert.Equal(t, "preparing\nactivating\n", logs.String())
 	reference.Reset()
 	require.NoError(t, runProjectDeploymentRollout(cmd, &rolloutFakeBackend{
-		result: deployment.Rollout{Reference: "existing-id", Unchanged: true, Active: true},
-	}, deployment.Deployment{Reference: "happy-euclid"}))
+		result: deployment.Rollout{
+			Reference: "existing-id",
+			Unchanged: true,
+			Active:    true,
+		},
+	}, deployment.Deployment{
+		Reference: "happy-euclid",
+	}))
 	assert.Equal(t, "Deployment \"happy-euclid\" is already active; nothing to do\n", reference.String())
 	writeErr := errors.New("output closed")
-	cmd.SetOut(deploymentErrorWriter{err: writeErr})
-	require.ErrorIs(t, runProjectDeploymentRollout(cmd, &rolloutFakeBackend{result: deployment.Rollout{Reference: "id"}}, artifact), writeErr)
+	cmd.SetOut(deploymentErrorWriter{
+		err: writeErr,
+	})
+	require.ErrorIs(t, runProjectDeploymentRollout(cmd, &rolloutFakeBackend{
+		result: deployment.Rollout{
+			Reference: "id",
+		},
+	}, artifact), writeErr)
 }

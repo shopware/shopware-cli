@@ -32,8 +32,11 @@ func (s *SSH) RolloutCandidates(ctx context.Context) ([]Candidate, error) {
 		reference := strings.TrimSuffix(entry.Name(), ".tar.gz")
 		builtAt := info.ModTime().UTC()
 		candidates = append(candidates, Candidate{
-			Deployment: Deployment{Reference: reference, Name: reference},
-			BuiltAt:    &builtAt,
+			Deployment: Deployment{
+				Reference: reference,
+				Name:      reference,
+			},
+			BuiltAt: &builtAt,
 		})
 	}
 	// Prefer the newest build; use deployment names to break timestamp ties.

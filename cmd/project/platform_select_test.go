@@ -19,7 +19,9 @@ func TestSelectExtensionsInteractivelyRejectsEmptyCandidates(t *testing.T) {
 
 	// The storefront bundle is always excluded from the picker, so a list
 	// containing only it must fail the same way before any TUI opens.
-	_, err = selectExtensionsInteractively(cmd, []asset.Source{{Name: storefrontBundleName}})
+	_, err = selectExtensionsInteractively(cmd, []asset.Source{{
+		Name: storefrontBundleName,
+	}})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no extensions available to select")
 }

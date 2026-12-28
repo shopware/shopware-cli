@@ -15,9 +15,21 @@ func BenchmarkCopyFiles(b *testing.B) {
 		name        string
 		files, size int
 	}{
-		{name: "small", files: 3000, size: 1024},
-		{name: "medium", files: 3000, size: 16 * 1024},
-		{name: "large", files: 1, size: 128 * 1024 * 1024},
+		{
+			name:  "small",
+			files: 3000,
+			size:  1024,
+		},
+		{
+			name:  "medium",
+			files: 3000,
+			size:  16 * 1024,
+		},
+		{
+			name:  "large",
+			files: 1,
+			size:  128 * 1024 * 1024,
+		},
 	} {
 		b.Run(workload.name, func(b *testing.B) {
 			base := b.TempDir()

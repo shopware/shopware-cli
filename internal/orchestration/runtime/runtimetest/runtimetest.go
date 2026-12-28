@@ -42,7 +42,9 @@ type Runtime struct {
 // would write. It can run on any goroutine and must be safe for concurrent
 // use when the code under test starts commands concurrently.
 func New(handle func(runtime.Command) Reply) *Runtime {
-	return &Runtime{handle: handle}
+	return &Runtime{
+		handle: handle,
+	}
 }
 
 // Start records the command and answers it. A done context starts nothing.
@@ -111,7 +113,9 @@ type process struct {
 }
 
 func (p process) Wait() (runtime.Result, error) {
-	return runtime.Result{ExitCode: p.exitCode}, p.err
+	return runtime.Result{
+		ExitCode: p.exitCode,
+	}, p.err
 }
 
 func (process) Stop(context.Context) error { return nil }

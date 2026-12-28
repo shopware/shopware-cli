@@ -67,7 +67,9 @@ func BuildPlan(extensions []ScannedExtension, avail Availability) Plan {
 	var plan Plan
 
 	for _, ext := range extensions {
-		planned := PlannedExtension{ScannedExtension: ext}
+		planned := PlannedExtension{
+			ScannedExtension: ext,
+		}
 
 		storeName := "store.shopware.com/" + strings.ToLower(ext.Name)
 		_, inStore := avail.Store[storeName]

@@ -23,8 +23,14 @@ func TestShouldNotify(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(binDir, "brew"), []byte(testhelper.ShellScript(t, "echo "+prefix+"\n")), 0o755))
 	t.Setenv("PATH", binDir)
 
-	recent := &ReleaseInfo{Version: "99.0.0", PublishedAt: time.Now()}
-	old := &ReleaseInfo{Version: "99.0.0", PublishedAt: time.Now().Add(-48 * time.Hour)}
+	recent := &ReleaseInfo{
+		Version:     "99.0.0",
+		PublishedAt: time.Now(),
+	}
+	old := &ReleaseInfo{
+		Version:     "99.0.0",
+		PublishedAt: time.Now().Add(-48 * time.Hour),
+	}
 	homebrewBinary := filepath.Join(prefix, "bin", "shopware-cli")
 
 	assert.False(t, ShouldNotify(recent, homebrewBinary))

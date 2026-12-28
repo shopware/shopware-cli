@@ -43,7 +43,9 @@ func (r *Runtime) ensureImage(ctx context.Context, image string, progress io.Wri
 	// progress, so it is always announced.
 	logging.FromContext(ctx).Infof("Pulling container image %s", image)
 
-	if _, err := r.run(ctx, runtime.Options{Stdout: progress}, "pull", image); err != nil {
+	if _, err := r.run(ctx, runtime.Options{
+		Stdout: progress,
+	}, "pull", image); err != nil {
 		return fmt.Errorf("cannot pull image %q: %w", image, err)
 	}
 

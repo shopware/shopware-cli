@@ -19,13 +19,19 @@ import (
 // preparePHPTool checks whether a tool has PHP sources and a Composer manifest.
 func preparePHPTool(config ToolConfig, execution *ToolExecution) (ToolSummary, bool) {
 	if len(config.SourceDirectories) == 0 {
-		return ToolSummary{SkipReason: "no source directories"}, false
+		return ToolSummary{
+			SkipReason: "no source directories",
+		}, false
 	}
 	if _, err := os.Stat(path.Join(config.RootDir, "composer.json")); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return ToolSummary{SkipReason: "no composer.json found"}, false
+			return ToolSummary{
+				SkipReason: "no composer.json found",
+			}, false
 		}
-		execution.Fail(&ToolError{Err: fmt.Errorf("cannot read composer manifest: %w", err)})
+		execution.Fail(&ToolError{
+			Err: fmt.Errorf("cannot read composer manifest: %w", err),
+		})
 		return ToolSummary{}, false
 	}
 	return ToolSummary{}, true
@@ -38,7 +44,9 @@ func preparePHPTool(config ToolConfig, execution *ToolExecution) (ToolSummary, b
 // composer.lock.
 func prepareComposerAutoload(ctx context.Context, config ToolConfig, execution *ToolExecution) (string, *ToolError) {
 	if err := ctx.Err(); err != nil {
-		return "", &ToolError{Err: err}
+		return "", &ToolError{
+			Err: err,
+		}
 	}
 	if config.IsProject {
 		_, err := os.Stat(path.Join(config.RootDir, "vendor"))
@@ -46,24 +54,34 @@ func prepareComposerAutoload(ctx context.Context, config ToolConfig, execution *
 			return path.Join(config.RootDir, "vendor", "autoload.php"), nil
 		}
 		if !errors.Is(err, os.ErrNotExist) {
-			return "", &ToolError{Err: fmt.Errorf("cannot read vendor directory: %w", err)}
+			return "", &ToolError{
+				Err: fmt.Errorf("cannot read vendor directory: %w", err),
+			}
 		}
-		return "", &ToolError{Err: errors.New(`cannot use project dependencies without vendor/: run "composer install" first`)}
+		return "", &ToolError{
+			Err: errors.New(`cannot use project dependencies without vendor/: run "composer install" first`),
+		}
 	}
 
 	composerJSON, err := os.ReadFile(path.Join(config.RootDir, "composer.json"))
 	if err != nil {
-		return "", &ToolError{Err: fmt.Errorf("cannot read composer.json: %w", err)}
+		return "", &ToolError{
+			Err: fmt.Errorf("cannot read composer.json: %w", err),
+		}
 	}
 
 	dependencies, err := validationComposerJSON(composerJSON, config.RootDir, config.CheckAgainst)
 	if err != nil {
-		return "", &ToolError{Err: err}
+		return "", &ToolError{
+			Err: err,
+		}
 	}
 
 	cacheDir, err := ensureValidationCacheDir(config.RootDir)
 	if err != nil {
-		return "", &ToolError{Err: err}
+		return "", &ToolError{
+			Err: err,
+		}
 	}
 
 	mode := CheckAgainstHighest
@@ -75,19 +93,25 @@ func prepareComposerAutoload(ctx context.Context, config ToolConfig, execution *
 	// of vendor/.
 	workDir := path.Join(cacheDir, "composer-"+mode)
 	if err := os.MkdirAll(workDir, 0o755); err != nil {
-		return "", &ToolError{Err: fmt.Errorf("cannot create validation cache directory: %w", err)}
+		return "", &ToolError{
+			Err: fmt.Errorf("cannot create validation cache directory: %w", err),
+		}
 	}
 
 	// Runs on the same extension, e.g. from parallel agents, take turns, so two
 	// composer updates never change the same vendor/ at once.
 	unlock, err := lockComposerCache(ctx, workDir+".lock")
 	if err != nil {
-		return "", &ToolError{Err: fmt.Errorf("cannot lock validation cache: %w", err)}
+		return "", &ToolError{
+			Err: fmt.Errorf("cannot lock validation cache: %w", err),
+		}
 	}
 	defer unlock()
 
 	if err := os.WriteFile(path.Join(workDir, "composer.json"), dependencies, 0o644); err != nil {
-		return "", &ToolError{Err: fmt.Errorf("cannot write composer.json: %w", err)}
+		return "", &ToolError{
+			Err: fmt.Errorf("cannot write composer.json: %w", err),
+		}
 	}
 
 	// composer update changes vendor/ in place, so only changed packages are
@@ -274,12 +298,16 @@ func resolvePathRepository(repository any, rootDir string) {
 func runComposerDeps(ctx context.Context, dir string, authFile string, checkAgainst string, execution *ToolExecution) *ToolError {
 	composerAuth, err := shop.ReadComposerAuth(authFile)
 	if err != nil {
-		return &ToolError{Err: fmt.Errorf("cannot read Composer auth file: %w", err)}
+		return &ToolError{
+			Err: fmt.Errorf("cannot read Composer auth file: %w", err),
+		}
 	}
 
 	encoded, err := composerAuth.Json(false)
 	if err != nil {
-		return &ToolError{Err: fmt.Errorf("cannot encode Composer auth: %w", err)}
+		return &ToolError{
+			Err: fmt.Errorf("cannot encode Composer auth: %w", err),
+		}
 	}
 
 	env := map[string]string{"COMPOSER_AUTH": string(encoded)}

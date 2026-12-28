@@ -44,12 +44,18 @@ func TestPlanXMLConversionMatchesAppliedFiles(t *testing.T) {
 		plan, convert       func(context.Context, ...string) (map[string]string, error)
 	}{
 		{
-			name: "services", source: `<container><imports><import resource="child.xml"/></imports></container>`,
-			child: `<container/>`, plan: PlanServicesXMLFiles, convert: ConvertServicesXMLFiles,
+			name:    "services",
+			source:  `<container><imports><import resource="child.xml"/></imports></container>`,
+			child:   `<container/>`,
+			plan:    PlanServicesXMLFiles,
+			convert: ConvertServicesXMLFiles,
 		},
 		{
-			name: "routes", source: `<routes><import resource="child.xml"/></routes>`,
-			child: `<routes/>`, plan: PlanRoutesXMLFiles, convert: ConvertRoutesXMLFiles,
+			name:    "routes",
+			source:  `<routes><import resource="child.xml"/></routes>`,
+			child:   `<routes/>`,
+			plan:    PlanRoutesXMLFiles,
+			convert: ConvertRoutesXMLFiles,
 		},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
@@ -65,7 +71,10 @@ func TestPlanXMLConversionMatchesAppliedFiles(t *testing.T) {
 				source: filepath.Join(root, scenario.name+".yaml"),
 				child:  filepath.Join(root, "child.yaml"),
 			}, planned)
-			for file, original := range map[string]string{source: scenario.source, child: scenario.child} {
+			for file, original := range map[string]string{
+				source: scenario.source,
+				child:  scenario.child,
+			} {
 				contents, err := os.ReadFile(file)
 				require.NoError(t, err)
 				assert.Equal(t, original, string(contents))

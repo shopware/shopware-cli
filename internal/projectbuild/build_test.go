@@ -22,7 +22,9 @@ import (
 func TestFinalizeChecksumsCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	cfg := &shop.Config{Build: &shop.ConfigBuild{}}
+	cfg := &shop.Config{
+		Build: &shop.ConfigBuild{},
+	}
 
 	require.ErrorIs(t, finalize(ctx, t.TempDir(), cfg, nil), context.Canceled)
 }
@@ -32,7 +34,9 @@ func TestFinalizeChecksumsPreservesPartialDiscovery(t *testing.T) {
 	pluginPath := filepath.Join(root, "custom", "plugins", "Demo")
 	testhelper.WriteFile(t, filepath.Join(pluginPath, "composer.json"), testhelper.PluginComposer("swag/demo", "1.0.0", `Swag\Demo\Demo`).String())
 	testhelper.WriteFile(t, filepath.Join(root, "composer.lock"), "{ invalid json")
-	cfg := &shop.Config{Build: &shop.ConfigBuild{}}
+	cfg := &shop.Config{
+		Build: &shop.ConfigBuild{},
+	}
 
 	extensions, err := extension.FindExtensionsFromProject(t.Context(), root, false)
 	require.Error(t, err)
@@ -65,7 +69,9 @@ printf '%s\n' "$1" >> steps
 `, "build-test", label)
 	cmd.Env = p.Cmd.Env
 	cmd.Dir = p.Cmd.Dir
-	return &executor.Process{Cmd: cmd}
+	return &executor.Process{
+		Cmd: cmd,
+	}
 }
 
 func (e *buildTestExecutor) ComposerCommand(ctx context.Context, args ...string) *executor.Process {
@@ -111,8 +117,13 @@ func TestBuildPipeline(t *testing.T) {
 				},
 			}
 			var composerArgs []string
-			e := &buildTestExecutor{Executor: executor.NewLocal(root), composerArgs: &composerArgs}
-			require.NoError(t, run(t.Context(), root, cfg, e, Options{WithDevDependencies: withDev}))
+			e := &buildTestExecutor{
+				Executor:     executor.NewLocal(root),
+				composerArgs: &composerArgs,
+			}
+			require.NoError(t, run(t.Context(), root, cfg, e, Options{
+				WithDevDependencies: withDev,
+			}))
 
 			steps, err := os.ReadFile(filepath.Join(root, "steps"))
 			require.NoError(t, err)
@@ -134,11 +145,19 @@ func TestBuildStopsOnComposerFailure(t *testing.T) {
 	root := t.TempDir()
 	var args []string
 	buildErr := errors.New("composer failed")
-	e := &buildTestExecutor{Executor: executor.NewLocal(root), composerArgs: &args, composerErr: buildErr}
+	e := &buildTestExecutor{
+		Executor:     executor.NewLocal(root),
+		composerArgs: &args,
+		composerErr:  buildErr,
+	}
 	t.Setenv("COMPOSER_AUTH", "")
 	t.Setenv("SHOPWARE_PACKAGES_TOKEN", "")
 	testhelper.WriteFile(t, filepath.Join(root, "remove-me"), "source")
-	cfg := &shop.Config{Build: &shop.ConfigBuild{CleanupPaths: []string{"remove-me"}}}
+	cfg := &shop.Config{
+		Build: &shop.ConfigBuild{
+			CleanupPaths: []string{"remove-me"},
+		},
+	}
 	require.ErrorIs(t, run(t.Context(), root, cfg, e, Options{}), buildErr)
 	assert.FileExists(t, filepath.Join(root, "remove-me"))
 	assert.NoDirExists(t, filepath.Join(root, "vendor"))
@@ -150,18 +169,23 @@ func TestBuildStopsOnHookFailure(t *testing.T) {
 	}
 	root := t.TempDir()
 	var composerArgs []string
-	e := &buildTestExecutor{Executor: executor.NewLocal(root), composerArgs: &composerArgs}
+	e := &buildTestExecutor{
+		Executor:     executor.NewLocal(root),
+		composerArgs: &composerArgs,
+	}
 	t.Setenv("COMPOSER_AUTH", "")
 	t.Setenv("SHOPWARE_PACKAGES_TOKEN", "")
 	testhelper.WriteFile(t, filepath.Join(root, "remove-me"), "source")
-	cfg := &shop.Config{Build: &shop.ConfigBuild{
-		CleanupPaths: []string{"remove-me"},
-		Hooks: &shop.ConfigBuildHooks{
-			Pre:         []string{"echo pre >> steps"},
-			PreComposer: []string{"echo pre-composer >> steps && exit 1"},
-			Post:        []string{"echo post >> steps"},
+	cfg := &shop.Config{
+		Build: &shop.ConfigBuild{
+			CleanupPaths: []string{"remove-me"},
+			Hooks: &shop.ConfigBuildHooks{
+				Pre:         []string{"echo pre >> steps"},
+				PreComposer: []string{"echo pre-composer >> steps && exit 1"},
+				Post:        []string{"echo post >> steps"},
+			},
 		},
-	}}
+	}
 
 	err := run(t.Context(), root, cfg, e, Options{})
 	require.ErrorContains(t, err, "hook failed (echo pre-composer >> steps && exit 1)")
@@ -184,9 +208,13 @@ func TestBuildRejectsEscapingDependencyLinksBeforeCleanup(t *testing.T) {
 	require.NoError(t, os.Symlink(external, filepath.Join(root, "dependency")))
 	cfg := &shop.Config{
 		DisableComposerInstall: true,
-		Build:                  &shop.ConfigBuild{CleanupPaths: []string{"dependency/source.txt"}},
+		Build: &shop.ConfigBuild{
+			CleanupPaths: []string{"dependency/source.txt"},
+		},
 	}
-	err := run(t.Context(), root, cfg, executor.NewLocal(root), Options{MirrorPathRepositories: true})
+	err := run(t.Context(), root, cfg, executor.NewLocal(root), Options{
+		MirrorPathRepositories: true,
+	})
 	require.ErrorContains(t, err, "symlink")
 	assert.FileExists(t, filepath.Join(external, "source.txt"))
 }

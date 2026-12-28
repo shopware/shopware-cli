@@ -143,7 +143,9 @@ func (c *Config) ResolveEnvironment(name string) (*EnvironmentConfig, error) {
 // topLevelEnvironment builds the environment from the deprecated top-level
 // url/admin_api, using values set on base where present.
 func (c *Config) topLevelEnvironment(base *EnvironmentConfig) *EnvironmentConfig {
-	env := EnvironmentConfig{Type: "local"}
+	env := EnvironmentConfig{
+		Type: "local",
+	}
 	if base != nil {
 		env = *base
 		if env.Type == "" {
@@ -199,7 +201,9 @@ func (c *Config) ensureLocalEnvironment() *EnvironmentConfig {
 	if env := c.Environments["local"]; env != nil {
 		return env
 	}
-	env := &EnvironmentConfig{Type: "local"}
+	env := &EnvironmentConfig{
+		Type: "local",
+	}
 	c.Environments["local"] = env
 	return env
 }
@@ -647,7 +651,9 @@ func (h *ConfigDeploymentHook) UnmarshalYAML(value *yaml.Node) error {
 
 		h.Steps = nil
 		if script != "" {
-			h.Steps = []ConfigDeploymentHookStep{{Script: script}}
+			h.Steps = []ConfigDeploymentHookStep{{
+				Script: script,
+			}}
 		}
 
 		return nil
@@ -662,7 +668,9 @@ func (h *ConfigDeploymentHook) UnmarshalYAML(value *yaml.Node) error {
 					return err
 				}
 
-				steps = append(steps, ConfigDeploymentHookStep{Script: script})
+				steps = append(steps, ConfigDeploymentHookStep{
+					Script: script,
+				})
 
 				continue
 			}
@@ -704,12 +712,16 @@ func (ConfigDeploymentHook) JSONSchema() *jsonschema.Schema {
 	return &jsonschema.Schema{
 		Description: "Either a single script or a list of steps (a script string or a {title, script} object) executed individually",
 		OneOf: []*jsonschema.Schema{
-			{Type: "string"},
+			{
+				Type: "string",
+			},
 			{
 				Type: "array",
 				Items: &jsonschema.Schema{
 					OneOf: []*jsonschema.Schema{
-						{Type: "string"},
+						{
+							Type: "string",
+						},
 						step,
 					},
 				},
@@ -824,7 +836,9 @@ func (ConfigDockerPHP) JSONSchema() *jsonschema.Schema {
 
 	profilerConst := func(value string) *orderedmap.OrderedMap[string, *jsonschema.Schema] {
 		m := orderedmap.New[string, *jsonschema.Schema]()
-		m.Set("profiler", &jsonschema.Schema{Const: value})
+		m.Set("profiler", &jsonschema.Schema{
+			Const: value,
+		})
 		return m
 	}
 
@@ -905,7 +919,11 @@ func WriteConfig(cfg *Config, dir string) error {
 				if err := where.Encode(cfg.sourceWhere); err != nil {
 					return fmt.Errorf("cannot encode dump conditions: %w", err)
 				}
-				dump.Content = append(dump.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "where"}, &where)
+				dump.Content = append(dump.Content, &yaml.Node{
+					Kind:  yaml.ScalarNode,
+					Tag:   "!!str",
+					Value: "where",
+				}, &where)
 			}
 		}
 	}
@@ -961,7 +979,10 @@ func (c *ConfigDump) UnmarshalYAML(node *yaml.Node) error {
 			}
 
 			if condition := strings.TrimSpace(value.Value); condition != "" {
-				appended = append(appended, tableCondition{table: whereNode.Content[k].Value, condition: condition})
+				appended = append(appended, tableCondition{
+					table:     whereNode.Content[k].Value,
+					condition: condition,
+				})
 			}
 			value.Tag = "!!str"
 		}
@@ -1024,7 +1045,9 @@ func readConfig(ctx context.Context, fileName string, allowFallback bool) (*Conf
 // still composing its local override and includes. When quiet is true,
 // deprecation and missing compatibility_date warnings are skipped.
 func readConfigWithContent(ctx context.Context, fileName string, allowFallback bool, baseContent []byte, quiet bool) (*Config, error) {
-	config := &Config{foundConfig: false}
+	config := &Config{
+		foundConfig: false,
+	}
 
 	if baseContent == nil {
 		_, err := os.Stat(fileName)
@@ -1181,7 +1204,10 @@ func applyLocalOverride(ctx context.Context, fileName string, hasBase bool, base
 	for table, value := range where {
 		if combined, ok := value.(localWhereAppend); ok {
 			where[table] = combined.base
-			localAppend = append(localAppend, tableCondition{table: table, condition: combined.condition})
+			localAppend = append(localAppend, tableCondition{
+				table:     table,
+				condition: combined.condition,
+			})
 		}
 	}
 	mergedYAML, err := marshalMap(mergedMap)
@@ -1326,7 +1352,9 @@ func ReadProjectURLState(configPath, envName string) (ConfigURLState, error) {
 		return ConfigURLState{}, err
 	}
 
-	state := ConfigURLState{HasFile: true}
+	state := ConfigURLState{
+		HasFile: true,
+	}
 
 	if node := configMapValue(root, "url"); node != nil {
 		state.RootURL, state.HasRoot = node.Value, true

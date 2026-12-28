@@ -15,9 +15,17 @@ import (
 
 func TestMissingEngineClientKeepsItsCause(t *testing.T) {
 	missing := errors.New("executable file not found")
-	host := &fakeHost{replies: map[string]reply{"image": {startErr: missing}}}
+	host := &fakeHost{
+		replies: map[string]reply{"image": {
+			startErr: missing,
+		}},
+	}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.ErrorIs(t, err, missing)
 	assert.Empty(t, host.called("pull"), "a client that cannot start is not a missing image")
@@ -26,9 +34,17 @@ func TestMissingEngineClientKeepsItsCause(t *testing.T) {
 func TestEngineThatDoesNotAnswerIsNotTheCallersDeadline(t *testing.T) {
 	docker.SetEngineTimeout(t, 20*time.Millisecond)
 
-	host := &fakeHost{replies: map[string]reply{"create": {block: true}}}
+	host := &fakeHost{
+		replies: map[string]reply{"create": {
+			block: true,
+		}},
+	}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, context.DeadlineExceeded)
@@ -38,9 +54,17 @@ func TestEngineThatDoesNotAnswerIsNotTheCallersDeadline(t *testing.T) {
 func TestEngineThatDoesNotAnswerAnImageInspectionFailsTheCommand(t *testing.T) {
 	docker.SetEngineTimeout(t, 20*time.Millisecond)
 
-	host := &fakeHost{replies: map[string]reply{"image": {block: true}}}
+	host := &fakeHost{
+		replies: map[string]reply{"image": {
+			block: true,
+		}},
+	}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, context.DeadlineExceeded)
@@ -52,9 +76,17 @@ func TestEngineThatDoesNotAnswerTheLeftoverRemovalDoesNotBlockTheCommand(t *test
 	docker.SetEngineTimeout(t, 20*time.Millisecond)
 	docker.ResetOrphanSweep(t)
 
-	host := &fakeHost{replies: map[string]reply{"container": {block: true}}}
+	host := &fakeHost{
+		replies: map[string]reply{"container": {
+			block: true,
+		}},
+	}
 
-	result, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "true"}, runtime.Options{})
+	result, err := run(t, host, docker.Options{
+		Image: "tools:1",
+	}, runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.NoError(t, err)
 	assert.Zero(t, result.ExitCode)

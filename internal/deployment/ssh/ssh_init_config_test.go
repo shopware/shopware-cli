@@ -12,9 +12,11 @@ import (
 )
 
 func scriptedInitializationConfig() *deployment.InitializationConfig {
-	return &deployment.InitializationConfig{RuntimeValues: map[string]string{
-		"APP_URL": "https://shop.example.com", "DATABASE_URL": "mysql://user:secret@localhost/shop",
-	}}
+	return &deployment.InitializationConfig{
+		RuntimeValues: map[string]string{
+			"APP_URL": "https://shop.example.com", "DATABASE_URL": "mysql://user:secret@localhost/shop",
+		},
+	}
 }
 
 func TestSSHScriptedInitialization(t *testing.T) {
@@ -24,9 +26,13 @@ func TestSSHScriptedInitialization(t *testing.T) {
 			if existingSecret {
 				store.states[0].RuntimeKeys = []string{"APP_SECRET"}
 			}
-			backend := &SSH{initStore: store}
+			backend := &SSH{
+				initStore: store,
+			}
 			config := scriptedInitializationConfig()
-			require.NoError(t, backend.InitializeDeployment(t.Context(), deployment.InitializationOptions{Config: config}))
+			require.NoError(t, backend.InitializeDeployment(t.Context(), deployment.InitializationOptions{
+				Config: config,
+			}))
 			require.Len(t, store.writes, 1)
 			values := store.writes[0].RuntimeValues
 			assert.Equal(t, "prod", values["APP_ENV"])
@@ -59,7 +65,11 @@ func TestSSHScriptedInitializationValidatesBeforeInspection(t *testing.T) {
 		config := scriptedInitializationConfig()
 		change(config)
 		store := &memoryInitializationStore{}
-		err := (&SSH{initStore: store}).InitializeDeployment(t.Context(), deployment.InitializationOptions{Config: config})
+		err := (&SSH{
+			initStore: store,
+		}).InitializeDeployment(t.Context(), deployment.InitializationOptions{
+			Config: config,
+		})
 		require.Error(t, err)
 		assert.NotContains(t, err.Error(), "invalid-secret")
 		assert.Zero(t, store.inspections)
@@ -71,14 +81,20 @@ func TestSSHScriptedInitializationInstallDefaults(t *testing.T) {
 	store := &memoryInitializationStore{}
 	config := scriptedInitializationConfig()
 	config.InstallValues = map[string]string{"INSTALL_ADMIN_PASSWORD": "long-password", "INSTALL_CURRENCY": "usd"}
-	require.NoError(t, (&SSH{initStore: store}).InitializeDeployment(t.Context(), deployment.InitializationOptions{Config: config}))
+	require.NoError(t, (&SSH{
+		initStore: store,
+	}).InitializeDeployment(t.Context(), deployment.InitializationOptions{
+		Config: config,
+	}))
 	assert.Equal(t, map[string]string{"INSTALL_ADMIN_PASSWORD": "long-password", "INSTALL_CURRENCY": "USD", "INSTALL_LOCALE": "en-GB", "INSTALL_ADMIN_USERNAME": "admin"}, store.writes[0].InstallValues)
 	assert.Len(t, config.InstallValues, 2)
 }
 
 func TestSSHGroupScriptedInitialization(t *testing.T) {
 	group, stores := fixtureInitializationGroup(t)
-	require.NoError(t, group.InitializeDeployment(t.Context(), deployment.InitializationOptions{Config: scriptedInitializationConfig()}))
+	require.NoError(t, group.InitializeDeployment(t.Context(), deployment.InitializationOptions{
+		Config: scriptedInitializationConfig(),
+	}))
 	assert.Empty(t, stores["a"].writes)
 	require.Len(t, stores["b"].writes, 1)
 	assert.Equal(t, "https://shop.example.com", stores["b"].writes[0].RuntimeValues["APP_URL"])
@@ -86,7 +102,9 @@ func TestSSHGroupScriptedInitialization(t *testing.T) {
 
 func TestSSHInitializationWithoutInteractionRequiresConfig(t *testing.T) {
 	store := &memoryInitializationStore{}
-	err := (&SSH{initStore: store}).InitializeDeployment(system.WithInteraction(t.Context(), false), deployment.InitializationOptions{})
+	err := (&SSH{
+		initStore: store,
+	}).InitializeDeployment(system.WithInteraction(t.Context(), false), deployment.InitializationOptions{})
 	require.Error(t, err)
 	assert.Zero(t, store.inspections)
 	assert.Empty(t, store.writes)
@@ -96,6 +114,10 @@ func TestSSHScriptedInitializationRepeatDoesNotWrite(t *testing.T) {
 	store := &memoryInitializationStore{}
 	store.states[0].Initialized = true
 	ctx := logging.DisableLogger(t.Context())
-	require.NoError(t, (&SSH{initStore: store}).InitializeDeployment(ctx, deployment.InitializationOptions{Config: scriptedInitializationConfig()}))
+	require.NoError(t, (&SSH{
+		initStore: store,
+	}).InitializeDeployment(ctx, deployment.InitializationOptions{
+		Config: scriptedInitializationConfig(),
+	}))
 	assert.Empty(t, store.writes)
 }

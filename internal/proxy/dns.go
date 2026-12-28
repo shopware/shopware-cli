@@ -40,11 +40,18 @@ func queryDNS(ctx context.Context, addr, name string, qtype dnsmessage.Type, tim
 		return dnsmessage.Message{}, fmt.Errorf("invalid DNS name %q: %w", name, err)
 	}
 
-	builder := dnsmessage.NewBuilder(make([]byte, 0, maxDNSMessageSize), dnsmessage.Header{ID: queryID, RecursionDesired: true})
+	builder := dnsmessage.NewBuilder(make([]byte, 0, maxDNSMessageSize), dnsmessage.Header{
+		ID:               queryID,
+		RecursionDesired: true,
+	})
 	if err := builder.StartQuestions(); err != nil {
 		return dnsmessage.Message{}, err
 	}
-	if err := builder.Question(dnsmessage.Question{Name: dnsName, Type: qtype, Class: dnsmessage.ClassINET}); err != nil {
+	if err := builder.Question(dnsmessage.Question{
+		Name:  dnsName,
+		Type:  qtype,
+		Class: dnsmessage.ClassINET,
+	}); err != nil {
 		return dnsmessage.Message{}, err
 	}
 
@@ -53,7 +60,9 @@ func queryDNS(ctx context.Context, addr, name string, qtype dnsmessage.Type, tim
 		return dnsmessage.Message{}, err
 	}
 
-	conn, err := (&net.Dialer{Timeout: timeout}).DialContext(ctx, "udp", addr)
+	conn, err := (&net.Dialer{
+		Timeout: timeout,
+	}).DialContext(ctx, "udp", addr)
 	if err != nil {
 		return dnsmessage.Message{}, err
 	}

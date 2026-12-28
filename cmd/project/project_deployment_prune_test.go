@@ -34,11 +34,20 @@ func TestProjectDeploymentPrune(t *testing.T) {
 		cmd.SetContext(system.WithInteraction(t.Context(), false))
 		var output bytes.Buffer
 		cmd.SetOut(&output)
-		target := &deploymentPruneFakeBackend{result: deployment.DeploymentPruneResult{
-			Deployments: []deployment.Deployment{{Reference: "happy-euclid"}, {Reference: "focused-turing"}},
-			Artifacts:   []string{"archive-a", "archive-b"},
-		}}
-		options := deployment.DeploymentPruneOptions{Keep: 5, DryRun: dryRun}
+		target := &deploymentPruneFakeBackend{
+			result: deployment.DeploymentPruneResult{
+				Deployments: []deployment.Deployment{{
+					Reference: "happy-euclid",
+				}, {
+					Reference: "focused-turing",
+				}},
+				Artifacts: []string{"archive-a", "archive-b"},
+			},
+		}
+		options := deployment.DeploymentPruneOptions{
+			Keep:   5,
+			DryRun: dryRun,
+		}
 		require.NoError(t, runProjectDeploymentPrune(cmd, target, options))
 		assert.Equal(t, options, target.options)
 		verb := "Pruned"
@@ -58,14 +67,20 @@ func TestProjectDeploymentPruneErrors(t *testing.T) {
 	cmd.SetContext(system.WithInteraction(t.Context(), false))
 	var output bytes.Buffer
 	cmd.SetOut(&output)
-	options := deployment.DeploymentPruneOptions{Keep: 5}
-	target := &deploymentPruneFakeBackend{err: context.Canceled}
+	options := deployment.DeploymentPruneOptions{
+		Keep: 5,
+	}
+	target := &deploymentPruneFakeBackend{
+		err: context.Canceled,
+	}
 	require.ErrorIs(t, runProjectDeploymentPrune(cmd, target, options), context.Canceled)
 	assert.Empty(t, output.String())
 	require.ErrorIs(t, runProjectDeploymentPrune(cmd, deploymentTestBackend{}, options), deployment.ErrNotSupported)
 	writeErr := errors.New("output closed")
 	target.err = nil
-	cmd.SetOut(deploymentErrorWriter{err: writeErr})
+	cmd.SetOut(deploymentErrorWriter{
+		err: writeErr,
+	})
 	require.ErrorIs(t, runProjectDeploymentPrune(cmd, target, options), writeErr)
 }
 
@@ -76,10 +91,22 @@ func TestProjectDeploymentPruneHostResults(t *testing.T) {
 		dryRun bool
 		err    error
 	}{
-		{name: "pruned"},
-		{name: "dry run", dryRun: true},
-		{name: "partial failure", err: hostErr},
-		{name: "partial dry run", dryRun: true, err: hostErr},
+		{
+			name: "pruned",
+		},
+		{
+			name:   "dry run",
+			dryRun: true,
+		},
+		{
+			name: "partial failure",
+			err:  hostErr,
+		},
+		{
+			name:   "partial dry run",
+			dryRun: true,
+			err:    hostErr,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cmd := &cobra.Command{}
@@ -87,13 +114,26 @@ func TestProjectDeploymentPruneHostResults(t *testing.T) {
 			var output bytes.Buffer
 			cmd.SetOut(&output)
 			target := &deploymentPruneFakeBackend{
-				result: deployment.DeploymentPruneResult{Hosts: []deployment.DeploymentPruneHostResult{
-					{Host: "web-1", Deployments: []deployment.Deployment{{Reference: "happy-euclid"}}, Artifacts: []string{"archive"}},
-					{Host: "web-2"},
-				}},
+				result: deployment.DeploymentPruneResult{
+					Hosts: []deployment.DeploymentPruneHostResult{
+						{
+							Host: "web-1",
+							Deployments: []deployment.Deployment{{
+								Reference: "happy-euclid",
+							}},
+							Artifacts: []string{"archive"},
+						},
+						{
+							Host: "web-2",
+						},
+					},
+				},
 				err: tc.err,
 			}
-			options := deployment.DeploymentPruneOptions{Keep: 3, DryRun: tc.dryRun}
+			options := deployment.DeploymentPruneOptions{
+				Keep:   3,
+				DryRun: tc.dryRun,
+			}
 			err := runProjectDeploymentPrune(cmd, target, options)
 			if tc.err != nil {
 				require.ErrorIs(t, err, tc.err)
@@ -110,7 +150,9 @@ func TestProjectDeploymentPruneHostResults(t *testing.T) {
 				"[web-2] No deployments or cached artifacts to prune.\n", output.String())
 
 			writeErr := errors.New("output closed")
-			cmd.SetOut(deploymentErrorWriter{err: writeErr})
+			cmd.SetOut(deploymentErrorWriter{
+				err: writeErr,
+			})
 			err = runProjectDeploymentPrune(cmd, target, options)
 			require.ErrorIs(t, err, writeErr)
 			if tc.err != nil {

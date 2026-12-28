@@ -121,8 +121,14 @@ func parseRoutesConfig(content []byte) (convertibleXMLConfig, error) {
 // The namespaced root elements Symfony requires for services and routing XML
 // files. It refuses to load a file without the namespace.
 var (
-	servicesXMLRoot = xml.Name{Space: "http://symfony.com/schema/dic/services", Local: "container"}
-	routesXMLRoot   = xml.Name{Space: "http://symfony.com/schema/routing", Local: "routes"}
+	servicesXMLRoot = xml.Name{
+		Space: "http://symfony.com/schema/dic/services",
+		Local: "container",
+	}
+	routesXMLRoot = xml.Name{
+		Space: "http://symfony.com/schema/routing",
+		Local: "routes",
+	}
 )
 
 // FindXMLConfigFiles returns the services and routing XML files in the
@@ -317,7 +323,11 @@ func planConversion(ctx context.Context, path string, parse func([]byte) (conver
 		if errors.As(err, &syntaxError) {
 			kind = XMLConversionInvalidXML
 		}
-		return &XMLConversionError{Path: path, Kind: kind, Err: err}
+		return &XMLConversionError{
+			Path: path,
+			Kind: kind,
+			Err:  err,
+		}
 	}
 
 	withoutExtension := strings.TrimSuffix(path, filepath.Ext(path))
@@ -325,7 +335,11 @@ func planConversion(ctx context.Context, path string, parse func([]byte) (conver
 
 	for _, existing := range []string{target, withoutExtension + ".yml"} {
 		if _, err := os.Stat(existing); err == nil {
-			return &XMLConversionError{Path: path, Kind: XMLConversionTargetExists, Err: fmt.Errorf("%s exists already", existing)}
+			return &XMLConversionError{
+				Path: path,
+				Kind: XMLConversionTargetExists,
+				Err:  fmt.Errorf("%s exists already", existing),
+			}
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -333,7 +347,11 @@ func planConversion(ctx context.Context, path string, parse func([]byte) (conver
 
 	for source, planned := range targets {
 		if planned == target {
-			return &XMLConversionError{Path: path, Kind: XMLConversionTargetExists, Err: fmt.Errorf("%s is converted to %s as well", source, target)}
+			return &XMLConversionError{
+				Path: path,
+				Kind: XMLConversionTargetExists,
+				Err:  fmt.Errorf("%s is converted to %s as well", source, target),
+			}
 		}
 	}
 
@@ -376,7 +394,11 @@ func planConversion(ctx context.Context, path string, parse func([]byte) (conver
 
 	converted, err := config.toYAML()
 	if err != nil {
-		return &XMLConversionError{Path: path, Kind: XMLConversionUnsupported, Err: err}
+		return &XMLConversionError{
+			Path: path,
+			Kind: XMLConversionUnsupported,
+			Err:  err,
+		}
 	}
 
 	contents[path] = converted

@@ -154,9 +154,18 @@ func TestDiscoverPHPInstallationsNormalizesDistroVersionSuffix(t *testing.T) {
 
 func TestFilterCompatiblePHP(t *testing.T) {
 	installations := []PHPInstallation{
-		{Binary: "/usr/bin/php8.4", Version: "8.4.1"},
-		{Binary: "/usr/bin/php8.3", Version: "8.3.7"},
-		{Binary: "/usr/bin/php8.1", Version: "8.1.2"},
+		{
+			Binary:  "/usr/bin/php8.4",
+			Version: "8.4.1",
+		},
+		{
+			Binary:  "/usr/bin/php8.3",
+			Version: "8.3.7",
+		},
+		{
+			Binary:  "/usr/bin/php8.1",
+			Version: "8.1.2",
+		},
 	}
 
 	compatible := FilterCompatiblePHP(installations, versionSetChecker{"8.3.7": true, "8.4.1": true})
@@ -175,25 +184,54 @@ func TestPreferredPHPInstallation(t *testing.T) {
 
 	t.Run("prefers PHP_BINARY", func(t *testing.T) {
 		installations := []PHPInstallation{
-			{Binary: "/env/php", Version: "8.2.0", Source: PHPSourceEnv},
-			{Binary: "/usr/bin/php", Version: "8.4.0", Source: PHPSourcePath},
+			{
+				Binary:  "/env/php",
+				Version: "8.2.0",
+				Source:  PHPSourceEnv,
+			},
+			{
+				Binary:  "/usr/bin/php",
+				Version: "8.4.0",
+				Source:  PHPSourcePath,
+			},
 		}
 		assert.Equal(t, "/env/php", PreferredPHPInstallation(installations).Binary)
 	})
 
 	t.Run("falls back to PATH default", func(t *testing.T) {
 		installations := []PHPInstallation{
-			{Binary: "/opt/homebrew/php", Version: "8.4.0", Source: phpdiscover.SourceHomebrew},
-			{Binary: "/usr/bin/php8.4", Version: "8.4.0", Source: PHPSourcePath},
-			{Binary: "/usr/bin/php", Version: "8.3.0", Source: PHPSourcePath, Default: true},
+			{
+				Binary:  "/opt/homebrew/php",
+				Version: "8.4.0",
+				Source:  phpdiscover.SourceHomebrew,
+			},
+			{
+				Binary:  "/usr/bin/php8.4",
+				Version: "8.4.0",
+				Source:  PHPSourcePath,
+			},
+			{
+				Binary:  "/usr/bin/php",
+				Version: "8.3.0",
+				Source:  PHPSourcePath,
+				Default: true,
+			},
 		}
 		assert.Equal(t, "/usr/bin/php", PreferredPHPInstallation(installations).Binary)
 	})
 
 	t.Run("falls back to newest", func(t *testing.T) {
 		installations := []PHPInstallation{
-			{Binary: "/opt/homebrew/php8.4", Version: "8.4.0", Source: phpdiscover.SourceHomebrew},
-			{Binary: "/opt/homebrew/php8.3", Version: "8.3.0", Source: phpdiscover.SourceHomebrew},
+			{
+				Binary:  "/opt/homebrew/php8.4",
+				Version: "8.4.0",
+				Source:  phpdiscover.SourceHomebrew,
+			},
+			{
+				Binary:  "/opt/homebrew/php8.3",
+				Version: "8.3.0",
+				Source:  phpdiscover.SourceHomebrew,
+			},
 		}
 		assert.Equal(t, "/opt/homebrew/php8.4", PreferredPHPInstallation(installations).Binary)
 	})
@@ -233,14 +271,24 @@ func TestProbePHPBinary(t *testing.T) {
 }
 
 func TestPHPInstallationString(t *testing.T) {
-	installation := PHPInstallation{Binary: "/opt/homebrew/opt/php@8.3/bin/php", Version: "8.3.19", Source: phpdiscover.SourceHomebrew}
+	installation := PHPInstallation{
+		Binary:  "/opt/homebrew/opt/php@8.3/bin/php",
+		Version: "8.3.19",
+		Source:  phpdiscover.SourceHomebrew,
+	}
 	assert.Equal(t, fmt.Sprintf("PHP %s — %s", "8.3.19", "/opt/homebrew/opt/php@8.3/bin/php"), installation.String())
 }
 
 func TestFindPHPByBinary(t *testing.T) {
 	installations := []PHPInstallation{
-		{Binary: "/php83", Version: "8.3.2"},
-		{Binary: "/php82", Version: "8.2.9"},
+		{
+			Binary:  "/php83",
+			Version: "8.3.2",
+		},
+		{
+			Binary:  "/php82",
+			Version: "8.2.9",
+		},
 	}
 
 	t.Run("finds a known binary", func(t *testing.T) {
@@ -260,10 +308,22 @@ func TestFindPHPByBinary(t *testing.T) {
 
 func TestFindPHPByVersionPin(t *testing.T) {
 	installations := []PHPInstallation{
-		{Binary: "/php8-30", Version: "8.30.1"},
-		{Binary: "/php85", Version: "8.5.9"},
-		{Binary: "/php83-new", Version: "8.3.33"},
-		{Binary: "/php83-old", Version: "8.3.19"},
+		{
+			Binary:  "/php8-30",
+			Version: "8.30.1",
+		},
+		{
+			Binary:  "/php85",
+			Version: "8.5.9",
+		},
+		{
+			Binary:  "/php83-new",
+			Version: "8.3.33",
+		},
+		{
+			Binary:  "/php83-old",
+			Version: "8.3.19",
+		},
 	}
 
 	t.Run("a major.minor pin takes the newest patch release", func(t *testing.T) {
@@ -285,7 +345,10 @@ func TestFindPHPByVersionPin(t *testing.T) {
 	})
 
 	t.Run("components are compared whole, so 8.3 does not match 8.30", func(t *testing.T) {
-		assert.Nil(t, FindPHPByVersionPin([]PHPInstallation{{Binary: "/php8-30", Version: "8.30.1"}}, "8.3"))
+		assert.Nil(t, FindPHPByVersionPin([]PHPInstallation{{
+			Binary:  "/php8-30",
+			Version: "8.30.1",
+		}}, "8.3"))
 	})
 
 	t.Run("an empty pin matches nothing", func(t *testing.T) {

@@ -12,7 +12,10 @@ type AttributeEntityEncodingFromTo struct {
 // fromTextToEntities is applied when emitting attribute values: literal
 // characters are replaced with their HTML entity form.
 var fromTextToEntities = []AttributeEntityEncodingFromTo{
-	{From: "\"", To: "&quot;"},
+	{
+		From: "\"",
+		To:   "&quot;",
+	},
 }
 
 func (a *Attribute) Dump(indent int) string {

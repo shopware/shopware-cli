@@ -236,7 +236,9 @@ func rejectOverlappingLimits(schemas map[string]*TableSchema, limits map[string]
 
 	limited := slices.Sorted(maps.Keys(limits))
 	for _, parent := range limited {
-		filtered := map[string]bool{parent: true}
+		filtered := map[string]bool{
+			parent: true,
+		}
 		markReferencingTables(schemas, filtered)
 
 		for _, child := range limited {

@@ -13,7 +13,9 @@ import (
 )
 
 func TestDockerDatabaseConnectionRejectsContainerSocket(t *testing.T) {
-	d := &DockerExecutor{env: map[string]string{"DATABASE_URL": "mysql://app:secret@localhost/shop?unix_socket=/run/mysql.sock"}}
+	d := &DockerExecutor{
+		env: map[string]string{"DATABASE_URL": "mysql://app:secret@localhost/shop?unix_socket=/run/mysql.sock"},
+	}
 	_, err := d.DatabaseConnection(t.Context())
 	require.ErrorContains(t, err, "cannot connect to a container MySQL unix socket")
 }
@@ -63,7 +65,9 @@ fi
 func TestDockerDatabaseConnection(t *testing.T) {
 	writeFakeDocker(t, "mysql://app:secret@database/shop", `echo "0.0.0.0:55001"`, "")
 
-	dockerExec := &DockerExecutor{projectRoot: t.TempDir()}
+	dockerExec := &DockerExecutor{
+		projectRoot: t.TempDir(),
+	}
 
 	conn, err := dockerExec.DatabaseConnection(t.Context())
 	require.NoError(t, err)
@@ -94,7 +98,9 @@ func TestDockerDatabaseConnectionEnvOverrideSkipsContainerLookup(t *testing.T) {
 func TestDockerDatabaseConnectionExternalHostKept(t *testing.T) {
 	writeFakeDocker(t, "mysql://app:pw@db.example.com:3307/prod", `echo "no such service: db.example.com" >&2; exit 1`, "")
 
-	dockerExec := &DockerExecutor{projectRoot: t.TempDir()}
+	dockerExec := &DockerExecutor{
+		projectRoot: t.TempDir(),
+	}
 
 	conn, err := dockerExec.DatabaseConnection(t.Context())
 	require.NoError(t, err)
@@ -111,14 +117,27 @@ func TestDockerDatabaseConnectionServiceNotRunning(t *testing.T) {
 		servicesScript string
 		wantError      bool
 	}{
-		{name: "external host", servicesScript: `printf 'web\ndb.example.com-replica\n'`},
-		{name: "defined service with an inactive profile", servicesScript: `printf 'web\n db.example.com\r\n'`, wantError: true},
-		{name: "service discovery failed", servicesScript: `echo 'config failed' >&2; exit 2`, wantError: true},
+		{
+			name:           "external host",
+			servicesScript: `printf 'web\ndb.example.com-replica\n'`,
+		},
+		{
+			name:           "defined service with an inactive profile",
+			servicesScript: `printf 'web\n db.example.com\r\n'`,
+			wantError:      true,
+		},
+		{
+			name:           "service discovery failed",
+			servicesScript: `echo 'config failed' >&2; exit 2`,
+			wantError:      true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			writeFakeDocker(t, "mysql://app:pw@db.example.com:3307/prod", fmt.Sprintf("echo '%s' >&2; exit 1", portError), tt.servicesScript)
-			dockerExec := &DockerExecutor{projectRoot: t.TempDir()}
+			dockerExec := &DockerExecutor{
+				projectRoot: t.TempDir(),
+			}
 
 			conn, err := dockerExec.DatabaseConnection(t.Context())
 			if tt.wantError {
@@ -139,7 +158,9 @@ func TestDockerDatabaseConnectionServiceNotRunning(t *testing.T) {
 func TestDockerDatabaseConnectionUnpublishedPort(t *testing.T) {
 	writeFakeDocker(t, "mysql://root:root@database/shopware", `echo ""`, "")
 
-	dockerExec := &DockerExecutor{projectRoot: t.TempDir()}
+	dockerExec := &DockerExecutor{
+		projectRoot: t.TempDir(),
+	}
 
 	_, err := dockerExec.DatabaseConnection(t.Context())
 	require.Error(t, err)
@@ -150,7 +171,9 @@ func TestDockerDatabaseConnectionUnpublishedPort(t *testing.T) {
 func TestDockerDatabaseConnectionPortLookupFailure(t *testing.T) {
 	writeFakeDocker(t, "mysql://root:root@database/shopware", `echo "daemon not reachable" >&2; exit 1`, `echo web`)
 
-	dockerExec := &DockerExecutor{projectRoot: t.TempDir()}
+	dockerExec := &DockerExecutor{
+		projectRoot: t.TempDir(),
+	}
 
 	_, err := dockerExec.DatabaseConnection(t.Context())
 	require.Error(t, err)
@@ -161,7 +184,9 @@ func TestDockerDatabaseConnectionPortLookupFailure(t *testing.T) {
 func TestDockerDatabaseConnectionEnvironmentNotRunning(t *testing.T) {
 	writeFakeDocker(t, "", "exit 1", "")
 
-	dockerExec := &DockerExecutor{projectRoot: t.TempDir()}
+	dockerExec := &DockerExecutor{
+		projectRoot: t.TempDir(),
+	}
 
 	_, err := dockerExec.DatabaseConnection(t.Context())
 	require.Error(t, err)

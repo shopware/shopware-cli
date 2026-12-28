@@ -185,7 +185,10 @@ func TestPrepareComposerAutoloadKeepsProjectVendor(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "composer.json"), []byte(`{"require": {"shopware/core": "*"}}`), 0o644))
 	require.NoError(t, os.Mkdir(filepath.Join(rootDir, "vendor"), 0o755))
 
-	autoloadFile, toolErr := prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir, IsProject: true}, testExecution(local.New()))
+	autoloadFile, toolErr := prepareComposerAutoload(t.Context(), ToolConfig{
+		RootDir:   rootDir,
+		IsProject: true,
+	}, testExecution(local.New()))
 	require.Nil(t, toolErr)
 
 	assert.Equal(t, filepath.Join(rootDir, "vendor", "autoload.php"), autoloadFile)
@@ -199,7 +202,10 @@ func TestPrepareComposerAutoloadRequiresProjectVendor(t *testing.T) {
 	rootDir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "composer.json"), []byte(`{"require": {"shopware/core": "*"}}`), 0o644))
 
-	_, err := prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir, IsProject: true}, testExecution(local.New()))
+	_, err := prepareComposerAutoload(t.Context(), ToolConfig{
+		RootDir:   rootDir,
+		IsProject: true,
+	}, testExecution(local.New()))
 	require.NotNil(t, err)
 
 	assert.NoDirExists(t, filepath.Join(rootDir, "vendor"))
@@ -222,7 +228,10 @@ func TestPrepareComposerAutoloadUpdatesCacheOnEveryRun(t *testing.T) {
 
 	modes := []string{"", CheckAgainstLowest, CheckAgainstHighest, CheckAgainstLowest, CheckAgainstHighest}
 	for _, checkAgainst := range modes {
-		autoloadFile, toolErr := prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir, CheckAgainst: checkAgainst}, testExecution(fake))
+		autoloadFile, toolErr := prepareComposerAutoload(t.Context(), ToolConfig{
+			RootDir:      rootDir,
+			CheckAgainst: checkAgainst,
+		}, testExecution(fake))
 		require.Nil(t, toolErr)
 
 		mode := checkAgainst
@@ -267,7 +276,9 @@ func TestPrepareComposerAutoloadRunsComposerOneAtATime(t *testing.T) {
 	var running atomic.Bool
 	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		if !running.CompareAndSwap(false, true) {
-			return runtimetest.Reply{ExitCode: 1}
+			return runtimetest.Reply{
+				ExitCode: 1,
+			}
 		}
 		defer running.Store(false)
 
@@ -283,7 +294,9 @@ func TestPrepareComposerAutoloadRunsComposerOneAtATime(t *testing.T) {
 	toolErrs := make([]*ToolError, 2)
 	for i := range toolErrs {
 		group.Go(func() {
-			_, toolErrs[i] = prepareComposerAutoload(t.Context(), ToolConfig{RootDir: rootDir}, testExecution(fake))
+			_, toolErrs[i] = prepareComposerAutoload(t.Context(), ToolConfig{
+				RootDir: rootDir,
+			}, testExecution(fake))
 		})
 	}
 	group.Wait()

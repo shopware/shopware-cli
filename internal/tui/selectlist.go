@@ -163,9 +163,15 @@ func (l *SelectList) View() string {
 // Shortcuts returns the navigation hints to show in a footer. PgUp/PgDn is only
 // included when the list is windowed.
 func (l *SelectList) Shortcuts() []Shortcut {
-	shortcuts := []Shortcut{{Key: "↑/↓", Label: "Select"}}
+	shortcuts := []Shortcut{{
+		Key:   "↑/↓",
+		Label: "Select",
+	}}
 	if l.windowed() {
-		shortcuts = append(shortcuts, Shortcut{Key: "PgUp/PgDn", Label: "Jump"})
+		shortcuts = append(shortcuts, Shortcut{
+			Key:   "PgUp/PgDn",
+			Label: "Jump",
+		})
 	}
 	return shortcuts
 }

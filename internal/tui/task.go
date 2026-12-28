@@ -44,7 +44,10 @@ type Task struct {
 
 // NewTask creates an idle task.
 func NewTask(title string) Task {
-	return Task{Title: title, spinner: NewBrandSpinner()}
+	return Task{
+		Title:   title,
+		spinner: NewBrandSpinner(),
+	}
 }
 
 // Start launches the command produced by factory and begins streaming its
@@ -64,9 +67,13 @@ func (t *Task) Start(factory func() (*exec.Cmd, error)) tea.Cmd {
 		cmd, err := factory()
 		if err != nil {
 			close(ch)
-			return taskExitMsg{err: err}
+			return taskExitMsg{
+				err: err,
+			}
 		}
-		return taskExitMsg{err: StreamCmdOutput(cmd, ch, true)}
+		return taskExitMsg{
+			err: StreamCmdOutput(cmd, ch, true),
+		}
 	}
 
 	// The spinner tick (kept last) keeps the title animated so long-running
@@ -75,7 +82,11 @@ func (t *Task) Start(factory func() (*exec.Cmd, error)) tea.Cmd {
 }
 
 func (t Task) readLine() tea.Cmd {
-	return ReadLineCmd(t.ch, func(line string) tea.Msg { return TaskLineMsg{Line: line} }, taskStreamClosedMsg{})
+	return ReadLineCmd(t.ch, func(line string) tea.Msg {
+		return TaskLineMsg{
+			Line: line,
+		}
+	}, taskStreamClosedMsg{})
 }
 
 // finish marks the task done and emits TaskDoneMsg once both the exit result
@@ -88,7 +99,11 @@ func (t Task) finish() (Task, tea.Cmd) {
 	}
 	t.done = true
 	err := t.err
-	return t, func() tea.Msg { return TaskDoneMsg{Err: err} }
+	return t, func() tea.Msg {
+		return TaskDoneMsg{
+			Err: err,
+		}
+	}
 }
 
 // Update handles the task's stream, completion, and spinner messages.

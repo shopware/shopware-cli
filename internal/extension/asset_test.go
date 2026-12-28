@@ -128,9 +128,13 @@ func TestExtensionAssetConfig_RequiresShopwareRepository(t *testing.T) {
 	t.Run("returns false when all extensions use esbuild", func(t *testing.T) {
 		config := ExtensionAssetConfig{
 			"TestPlugin": &ExtensionAssetConfigEntry{
-				Administration:             ExtensionAssetConfigAdmin{EntryFilePath: &entryPath},
-				EnableESBuildForAdmin:      true,
-				Storefront:                 ExtensionAssetConfigStorefront{EntryFilePath: &entryPath},
+				Administration: ExtensionAssetConfigAdmin{
+					EntryFilePath: &entryPath,
+				},
+				EnableESBuildForAdmin: true,
+				Storefront: ExtensionAssetConfigStorefront{
+					EntryFilePath: &entryPath,
+				},
 				EnableESBuildForStorefront: true,
 			},
 		}
@@ -140,7 +144,9 @@ func TestExtensionAssetConfig_RequiresShopwareRepository(t *testing.T) {
 	t.Run("returns true when admin extension needs webpack", func(t *testing.T) {
 		config := ExtensionAssetConfig{
 			"TestPlugin": &ExtensionAssetConfigEntry{
-				Administration:        ExtensionAssetConfigAdmin{EntryFilePath: &entryPath},
+				Administration: ExtensionAssetConfigAdmin{
+					EntryFilePath: &entryPath,
+				},
 				EnableESBuildForAdmin: false,
 			},
 		}
@@ -150,7 +156,9 @@ func TestExtensionAssetConfig_RequiresShopwareRepository(t *testing.T) {
 	t.Run("returns true when storefront extension needs webpack", func(t *testing.T) {
 		config := ExtensionAssetConfig{
 			"TestPlugin": &ExtensionAssetConfigEntry{
-				Storefront:                 ExtensionAssetConfigStorefront{EntryFilePath: &entryPath},
+				Storefront: ExtensionAssetConfigStorefront{
+					EntryFilePath: &entryPath,
+				},
 				EnableESBuildForStorefront: false,
 			},
 		}
@@ -163,14 +171,22 @@ func TestExtensionAssetConfig_FilterByAdmin(t *testing.T) {
 
 	config := ExtensionAssetConfig{
 		"WithAdmin": &ExtensionAssetConfigEntry{
-			Administration: ExtensionAssetConfigAdmin{EntryFilePath: &entryPath},
+			Administration: ExtensionAssetConfigAdmin{
+				EntryFilePath: &entryPath,
+			},
 		},
 		"WithStorefront": &ExtensionAssetConfigEntry{
-			Storefront: ExtensionAssetConfigStorefront{EntryFilePath: &entryPath},
+			Storefront: ExtensionAssetConfigStorefront{
+				EntryFilePath: &entryPath,
+			},
 		},
 		"WithBoth": &ExtensionAssetConfigEntry{
-			Administration: ExtensionAssetConfigAdmin{EntryFilePath: &entryPath},
-			Storefront:     ExtensionAssetConfigStorefront{EntryFilePath: &entryPath},
+			Administration: ExtensionAssetConfigAdmin{
+				EntryFilePath: &entryPath,
+			},
+			Storefront: ExtensionAssetConfigStorefront{
+				EntryFilePath: &entryPath,
+			},
 		},
 	}
 
@@ -187,11 +203,15 @@ func TestExtensionAssetConfig_FilterByAdminAndEsBuild(t *testing.T) {
 
 	config := ExtensionAssetConfig{
 		"EsBuildEnabled": &ExtensionAssetConfigEntry{
-			Administration:        ExtensionAssetConfigAdmin{EntryFilePath: &entryPath},
+			Administration: ExtensionAssetConfigAdmin{
+				EntryFilePath: &entryPath,
+			},
 			EnableESBuildForAdmin: true,
 		},
 		"EsBuildDisabled": &ExtensionAssetConfigEntry{
-			Administration:        ExtensionAssetConfigAdmin{EntryFilePath: &entryPath},
+			Administration: ExtensionAssetConfigAdmin{
+				EntryFilePath: &entryPath,
+			},
 			EnableESBuildForAdmin: false,
 		},
 	}
@@ -214,11 +234,15 @@ func TestExtensionAssetConfig_FilterByStorefrontAndEsBuild(t *testing.T) {
 
 	config := ExtensionAssetConfig{
 		"EsBuildEnabled": &ExtensionAssetConfigEntry{
-			Storefront:                 ExtensionAssetConfigStorefront{EntryFilePath: &entryPath},
+			Storefront: ExtensionAssetConfigStorefront{
+				EntryFilePath: &entryPath,
+			},
 			EnableESBuildForStorefront: true,
 		},
 		"EsBuildDisabled": &ExtensionAssetConfigEntry{
-			Storefront:                 ExtensionAssetConfigStorefront{EntryFilePath: &entryPath},
+			Storefront: ExtensionAssetConfigStorefront{
+				EntryFilePath: &entryPath,
+			},
 			EnableESBuildForStorefront: false,
 		},
 	}
@@ -276,22 +300,30 @@ func TestExtensionAssetConfigEntry_RequiresBuild(t *testing.T) {
 
 	t.Run("returns true when admin entry exists", func(t *testing.T) {
 		entry := &ExtensionAssetConfigEntry{
-			Administration: ExtensionAssetConfigAdmin{EntryFilePath: &entryPath},
+			Administration: ExtensionAssetConfigAdmin{
+				EntryFilePath: &entryPath,
+			},
 		}
 		assert.True(t, entry.RequiresBuild())
 	})
 
 	t.Run("returns true when storefront entry exists", func(t *testing.T) {
 		entry := &ExtensionAssetConfigEntry{
-			Storefront: ExtensionAssetConfigStorefront{EntryFilePath: &entryPath},
+			Storefront: ExtensionAssetConfigStorefront{
+				EntryFilePath: &entryPath,
+			},
 		}
 		assert.True(t, entry.RequiresBuild())
 	})
 
 	t.Run("returns true when both entries exist", func(t *testing.T) {
 		entry := &ExtensionAssetConfigEntry{
-			Administration: ExtensionAssetConfigAdmin{EntryFilePath: &entryPath},
-			Storefront:     ExtensionAssetConfigStorefront{EntryFilePath: &entryPath},
+			Administration: ExtensionAssetConfigAdmin{
+				EntryFilePath: &entryPath,
+			},
+			Storefront: ExtensionAssetConfigStorefront{
+				EntryFilePath: &entryPath,
+			},
 		}
 		assert.True(t, entry.RequiresBuild())
 	})

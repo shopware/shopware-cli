@@ -24,7 +24,13 @@ func appGraphDumper() *Dumper {
 			PrimaryKey: []string{"id"},
 			Columns:    notNullColumns("id", "app_id"),
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.app_translation.app_id", Columns: []string{"app_id"}, ReferencedTable: "app", ReferencedColumns: []string{"id"}, OnDelete: "CASCADE"},
+				{
+					Name:              "fk.app_translation.app_id",
+					Columns:           []string{"app_id"},
+					ReferencedTable:   "app",
+					ReferencedColumns: []string{"id"},
+					OnDelete:          "CASCADE",
+				},
 			},
 		},
 		&TableSchema{
@@ -32,7 +38,13 @@ func appGraphDumper() *Dumper {
 			PrimaryKey: []string{"id"},
 			Columns:    notNullColumns("id", "app_id"),
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.app_action_button.app_id", Columns: []string{"app_id"}, ReferencedTable: "app", ReferencedColumns: []string{"id"}, OnDelete: "CASCADE"},
+				{
+					Name:              "fk.app_action_button.app_id",
+					Columns:           []string{"app_id"},
+					ReferencedTable:   "app",
+					ReferencedColumns: []string{"id"},
+					OnDelete:          "CASCADE",
+				},
 			},
 		},
 		&TableSchema{
@@ -40,7 +52,13 @@ func appGraphDumper() *Dumper {
 			PrimaryKey: []string{"id"},
 			Columns:    notNullColumns("id", "app_action_button_id"),
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.app_action_button_translation.app_action_button_id", Columns: []string{"app_action_button_id"}, ReferencedTable: "app_action_button", ReferencedColumns: []string{"id"}, OnDelete: "CASCADE"},
+				{
+					Name:              "fk.app_action_button_translation.app_action_button_id",
+					Columns:           []string{"app_action_button_id"},
+					ReferencedTable:   "app_action_button",
+					ReferencedColumns: []string{"id"},
+					OnDelete:          "CASCADE",
+				},
 			},
 		},
 		&TableSchema{
@@ -82,7 +100,13 @@ func TestExcludeCascadesOverCompositeForeignKey(t *testing.T) {
 			PrimaryKey: []string{"id"},
 			Columns:    notNullColumns("id", "parent_id", "parent_version_id"),
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.child.parent_id", Columns: []string{"parent_id", "parent_version_id"}, ReferencedTable: "parent", ReferencedColumns: []string{"id", "version_id"}, OnDelete: "CASCADE"},
+				{
+					Name:              "fk.child.parent_id",
+					Columns:           []string{"parent_id", "parent_version_id"},
+					ReferencedTable:   "parent",
+					ReferencedColumns: []string{"id", "version_id"},
+					OnDelete:          "CASCADE",
+				},
 			},
 		},
 	)
@@ -108,7 +132,13 @@ func TestExcludeCombinesDirectExclusionAndForeignKeyConditions(t *testing.T) {
 			PrimaryKey: []string{"id"},
 			Columns:    notNullColumns("id", "app_id", "inactive"),
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.webhook.app_id", Columns: []string{"app_id"}, ReferencedTable: "app", ReferencedColumns: []string{"id"}, OnDelete: "CASCADE"},
+				{
+					Name:              "fk.webhook.app_id",
+					Columns:           []string{"app_id"},
+					ReferencedTable:   "app",
+					ReferencedColumns: []string{"id"},
+					OnDelete:          "CASCADE",
+				},
 			},
 		},
 	)
@@ -131,10 +161,26 @@ func TestExcludeSetNullRewritesOnlyMatchingForeignKeys(t *testing.T) {
 			t.Cleanup(func() { _ = db.Close() })
 			dumper := NewMySQLDumper(db)
 			dumper.schemaCache = map[string]*TableSchema{
-				"parent": {Name: "parent", Columns: notNullColumns("id", "secret")},
-				"child": {Name: "child", Columns: []ColumnSchema{{Name: "id"}, {Name: "parent_id", Nullable: true}}, ForeignKeys: []ForeignKeySchema{{
-					Name: "fk.child.parent", Columns: []string{"parent_id"}, ReferencedTable: "parent", ReferencedColumns: []string{"id"}, OnDelete: "SET NULL",
-				}}},
+				"parent": {
+					Name:    "parent",
+					Columns: notNullColumns("id", "secret"),
+				},
+				"child": {
+					Name: "child",
+					Columns: []ColumnSchema{{
+						Name: "id",
+					}, {
+						Name:     "parent_id",
+						Nullable: true,
+					}},
+					ForeignKeys: []ForeignKeySchema{{
+						Name:              "fk.child.parent",
+						Columns:           []string{"parent_id"},
+						ReferencedTable:   "parent",
+						ReferencedColumns: []string{"id"},
+						OnDelete:          "SET NULL",
+					}},
+				},
 			}
 			dumper.ExcludeMap = map[string]string{"parent": "secret = 1"}
 			if configuredNull {
@@ -162,10 +208,21 @@ func TestExcludeFailsWhenRetainedRowsReferenceExcludedParent(t *testing.T) {
 	db, mock := getDB(t)
 	dumper := NewMySQLDumper(db)
 	dumper.schemaCache = map[string]*TableSchema{
-		"parent": {Name: "parent", Columns: notNullColumns("id", "secret")},
-		"child": {Name: "child", Columns: notNullColumns("id", "parent_id"), ForeignKeys: []ForeignKeySchema{{
-			Name: "fk.child.parent", Columns: []string{"parent_id"}, ReferencedTable: "parent", ReferencedColumns: []string{"id"}, OnDelete: "RESTRICT",
-		}}},
+		"parent": {
+			Name:    "parent",
+			Columns: notNullColumns("id", "secret"),
+		},
+		"child": {
+			Name:    "child",
+			Columns: notNullColumns("id", "parent_id"),
+			ForeignKeys: []ForeignKeySchema{{
+				Name:              "fk.child.parent",
+				Columns:           []string{"parent_id"},
+				ReferencedTable:   "parent",
+				ReferencedColumns: []string{"id"},
+				OnDelete:          "RESTRICT",
+			}},
+		},
 	}
 	dumper.ExcludeMap = map[string]string{"parent": "secret = 1"}
 	mock.ExpectQuery("SELECT EXISTS").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
@@ -179,9 +236,17 @@ func TestExcludeValidatesSelfReferencingRowsAgainstFinalFilter(t *testing.T) {
 	db, mock := getDB(t)
 	dumper := NewMySQLDumper(db)
 	dumper.schemaCache = map[string]*TableSchema{
-		"node": {Name: "node", Columns: notNullColumns("id", "secret", "parent_id"), ForeignKeys: []ForeignKeySchema{{
-			Name: "fk.node.parent", Columns: []string{"parent_id"}, ReferencedTable: "node", ReferencedColumns: []string{"id"}, OnDelete: "CASCADE",
-		}}},
+		"node": {
+			Name:    "node",
+			Columns: notNullColumns("id", "secret", "parent_id"),
+			ForeignKeys: []ForeignKeySchema{{
+				Name:              "fk.node.parent",
+				Columns:           []string{"parent_id"},
+				ReferencedTable:   "node",
+				ReferencedColumns: []string{"id"},
+				OnDelete:          "CASCADE",
+			}},
+		},
 	}
 	dumper.ExcludeMap = map[string]string{"node": "secret = 1"}
 	mock.ExpectQuery("SELECT EXISTS").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
@@ -195,10 +260,21 @@ func TestExcludeAllowsEmptyFilteredForeignKeyGraph(t *testing.T) {
 	db, mock := getDB(t)
 	dumper := NewMySQLDumper(db)
 	dumper.schemaCache = map[string]*TableSchema{
-		"parent": {Name: "parent", Columns: notNullColumns("id", "secret")},
-		"child": {Name: "child", Columns: notNullColumns("id", "parent_id"), ForeignKeys: []ForeignKeySchema{{
-			Name: "fk.child.parent", Columns: []string{"parent_id"}, ReferencedTable: "parent", ReferencedColumns: []string{"id"}, OnDelete: "CASCADE",
-		}}},
+		"parent": {
+			Name:    "parent",
+			Columns: notNullColumns("id", "secret"),
+		},
+		"child": {
+			Name:    "child",
+			Columns: notNullColumns("id", "parent_id"),
+			ForeignKeys: []ForeignKeySchema{{
+				Name:              "fk.child.parent",
+				Columns:           []string{"parent_id"},
+				ReferencedTable:   "parent",
+				ReferencedColumns: []string{"id"},
+				OnDelete:          "CASCADE",
+			}},
+		},
 	}
 	dumper.ExcludeMap = map[string]string{"parent": "secret = 1"}
 	mock.ExpectQuery("SELECT EXISTS").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
@@ -219,16 +295,41 @@ func TestExcludeTerminatesOnForeignKeyCycles(t *testing.T) {
 			PrimaryKey: []string{"id"},
 			Columns:    notNullColumns("id", "b_id"),
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.a.b_id", Columns: []string{"b_id"}, ReferencedTable: "b", ReferencedColumns: []string{"id"}, OnDelete: "CASCADE"},
+				{
+					Name:              "fk.a.b_id",
+					Columns:           []string{"b_id"},
+					ReferencedTable:   "b",
+					ReferencedColumns: []string{"id"},
+					OnDelete:          "CASCADE",
+				},
 			},
 		},
 		&TableSchema{
 			Name:       "b",
 			PrimaryKey: []string{"id"},
-			Columns:    []ColumnSchema{{Name: "id"}, {Name: "a_id", Nullable: true}, {Name: "s_id"}},
+			Columns: []ColumnSchema{{
+				Name: "id",
+			}, {
+				Name:     "a_id",
+				Nullable: true,
+			}, {
+				Name: "s_id",
+			}},
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.b.a_id", Columns: []string{"a_id"}, ReferencedTable: "a", ReferencedColumns: []string{"id"}, OnDelete: "CASCADE"},
-				{Name: "fk.b.s_id", Columns: []string{"s_id"}, ReferencedTable: "s", ReferencedColumns: []string{"id"}, OnDelete: "CASCADE"},
+				{
+					Name:              "fk.b.a_id",
+					Columns:           []string{"a_id"},
+					ReferencedTable:   "a",
+					ReferencedColumns: []string{"id"},
+					OnDelete:          "CASCADE",
+				},
+				{
+					Name:              "fk.b.s_id",
+					Columns:           []string{"s_id"},
+					ReferencedTable:   "s",
+					ReferencedColumns: []string{"id"},
+					OnDelete:          "CASCADE",
+				},
 			},
 		},
 	)
@@ -286,20 +387,58 @@ func TestExcludeValidatesStructureOnlyParentReferences(t *testing.T) {
 		action   string
 		omitLeaf bool
 	}{
-		{name: "restrictive reference", action: "RESTRICT"},
-		{name: "unplanned nulling", action: "SET NULL"},
-		{name: "referencing data also omitted", action: "RESTRICT", omitLeaf: true},
+		{
+			name:   "restrictive reference",
+			action: "RESTRICT",
+		},
+		{
+			name:   "unplanned nulling",
+			action: "SET NULL",
+		},
+		{
+			name:     "referencing data also omitted",
+			action:   "RESTRICT",
+			omitLeaf: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, mock := getDB(t)
 			t.Cleanup(func() { _ = db.Close() })
 			dumper := limitTestDumper(
-				&TableSchema{Name: "app", PrimaryKey: []string{"id"}, Columns: notNullColumns("id", "secret")},
-				&TableSchema{Name: "owner", PrimaryKey: []string{"id"},
-					Columns:     []ColumnSchema{{Name: "id"}, {Name: "app_id", Nullable: true}},
-					ForeignKeys: []ForeignKeySchema{{Columns: []string{"app_id"}, ReferencedTable: "app", ReferencedColumns: []string{"id"}, OnDelete: "SET NULL"}}},
-				&TableSchema{Name: "leaf", Columns: []ColumnSchema{{Name: "owner_id", Nullable: true}},
-					ForeignKeys: []ForeignKeySchema{{Columns: []string{"owner_id"}, ReferencedTable: "owner", ReferencedColumns: []string{"id"}, OnDelete: tc.action}}},
+				&TableSchema{
+					Name:       "app",
+					PrimaryKey: []string{"id"},
+					Columns:    notNullColumns("id", "secret"),
+				},
+				&TableSchema{
+					Name:       "owner",
+					PrimaryKey: []string{"id"},
+					Columns: []ColumnSchema{{
+						Name: "id",
+					}, {
+						Name:     "app_id",
+						Nullable: true,
+					}},
+					ForeignKeys: []ForeignKeySchema{{
+						Columns:           []string{"app_id"},
+						ReferencedTable:   "app",
+						ReferencedColumns: []string{"id"},
+						OnDelete:          "SET NULL",
+					}},
+				},
+				&TableSchema{
+					Name: "leaf",
+					Columns: []ColumnSchema{{
+						Name:     "owner_id",
+						Nullable: true,
+					}},
+					ForeignKeys: []ForeignKeySchema{{
+						Columns:           []string{"owner_id"},
+						ReferencedTable:   "owner",
+						ReferencedColumns: []string{"id"},
+						OnDelete:          tc.action,
+					}},
+				},
 			)
 			dumper.db = db
 			dumper.ExcludeMap = map[string]string{"app": "secret=1"}
@@ -331,20 +470,70 @@ func TestExcludeRejectsOverlappingDeleteActions(t *testing.T) {
 		excludeRight bool
 		wantError    bool
 	}{
-		{name: "partial null overlap", rightColumns: []string{"y", "z"}, rightAction: "SET NULL", excludeRight: true, wantError: true},
-		{name: "cascade overlap", rightColumns: []string{"y", "z"}, rightAction: "CASCADE", excludeRight: true, wantError: true},
-		{name: "identical null columns", rightColumns: []string{"y", "x"}, rightAction: "SET NULL", excludeRight: true},
-		{name: "unaffected parent", rightColumns: []string{"y", "z"}, rightAction: "CASCADE"},
-		{name: "structure only", rightColumns: []string{"y", "z"}, rightAction: "CASCADE", excludeRight: true, placement: NoDataMapPlacement},
-		{name: "ignored", rightColumns: []string{"y", "z"}, rightAction: "CASCADE", excludeRight: true, placement: IgnoreMapPlacement},
+		{
+			name:         "partial null overlap",
+			rightColumns: []string{"y", "z"},
+			rightAction:  "SET NULL",
+			excludeRight: true,
+			wantError:    true,
+		},
+		{
+			name:         "cascade overlap",
+			rightColumns: []string{"y", "z"},
+			rightAction:  "CASCADE",
+			excludeRight: true,
+			wantError:    true,
+		},
+		{
+			name:         "identical null columns",
+			rightColumns: []string{"y", "x"},
+			rightAction:  "SET NULL",
+			excludeRight: true,
+		},
+		{
+			name:         "unaffected parent",
+			rightColumns: []string{"y", "z"},
+			rightAction:  "CASCADE",
+		},
+		{
+			name:         "structure only",
+			rightColumns: []string{"y", "z"},
+			rightAction:  "CASCADE",
+			excludeRight: true,
+			placement:    NoDataMapPlacement,
+		},
+		{
+			name:         "ignored",
+			rightColumns: []string{"y", "z"},
+			rightAction:  "CASCADE",
+			excludeRight: true,
+			placement:    IgnoreMapPlacement,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dumper := limitTestDumper(
-				&TableSchema{Name: "a"}, &TableSchema{Name: "b"},
-				&TableSchema{Name: "child", ForeignKeys: []ForeignKeySchema{
-					{Columns: []string{"x", "y"}, ReferencedTable: "a", ReferencedColumns: []string{"x", "y"}, OnDelete: "SET NULL"},
-					{Columns: tc.rightColumns, ReferencedTable: "b", ReferencedColumns: tc.rightColumns, OnDelete: tc.rightAction},
-				}},
+				&TableSchema{
+					Name: "a",
+				}, &TableSchema{
+					Name: "b",
+				},
+				&TableSchema{
+					Name: "child",
+					ForeignKeys: []ForeignKeySchema{
+						{
+							Columns:           []string{"x", "y"},
+							ReferencedTable:   "a",
+							ReferencedColumns: []string{"x", "y"},
+							OnDelete:          "SET NULL",
+						},
+						{
+							Columns:           tc.rightColumns,
+							ReferencedTable:   "b",
+							ReferencedColumns: tc.rightColumns,
+							OnDelete:          tc.rightAction,
+						},
+					},
+				},
 			)
 			dumper.ExcludeMap = map[string]string{"a": "secret = 1"}
 			if tc.excludeRight {
@@ -367,24 +556,58 @@ func TestExcludeSkipsStructureOnlyTableValidation(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	dumper := NewMySQLDumper(db)
 	dumper.filterMap = map[string]string{"child": NoDataMapPlacement}
-	schemas := map[string]*TableSchema{"child": {Name: "child", ForeignKeys: []ForeignKeySchema{
-		{ReferencedTable: "unavailable"},
-	}}}
+	schemas := map[string]*TableSchema{"child": {
+		Name: "child",
+		ForeignKeys: []ForeignKeySchema{
+			{
+				ReferencedTable: "unavailable",
+			},
+		},
+	}}
 	assert.NoError(t, dumper.validateExcludedReferences(t.Context(), schemas))
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
 func TestDeleteActionsCanInterfere(t *testing.T) {
-	left := ForeignKeySchema{OnDelete: "SET NULL", Columns: []string{"x", "y"}}
+	left := ForeignKeySchema{
+		OnDelete: "SET NULL",
+		Columns:  []string{"x", "y"},
+	}
 	for _, tc := range []struct {
 		name  string
 		right ForeignKeySchema
 		want  bool
 	}{
-		{name: "partial null overlap", right: ForeignKeySchema{OnDelete: "SET NULL", Columns: []string{"y", "z"}}, want: true},
-		{name: "cascade overlap", right: ForeignKeySchema{OnDelete: "CASCADE", Columns: []string{"y", "z"}}, want: true},
-		{name: "same null columns", right: ForeignKeySchema{OnDelete: "SET NULL", Columns: []string{"y", "x"}}},
-		{name: "disjoint columns", right: ForeignKeySchema{OnDelete: "SET NULL", Columns: []string{"z"}}},
+		{
+			name: "partial null overlap",
+			right: ForeignKeySchema{
+				OnDelete: "SET NULL",
+				Columns:  []string{"y", "z"},
+			},
+			want: true,
+		},
+		{
+			name: "cascade overlap",
+			right: ForeignKeySchema{
+				OnDelete: "CASCADE",
+				Columns:  []string{"y", "z"},
+			},
+			want: true,
+		},
+		{
+			name: "same null columns",
+			right: ForeignKeySchema{
+				OnDelete: "SET NULL",
+				Columns:  []string{"y", "x"},
+			},
+		},
+		{
+			name: "disjoint columns",
+			right: ForeignKeySchema{
+				OnDelete: "SET NULL",
+				Columns:  []string{"z"},
+			},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.Equal(t, tc.want, deleteActionsCanInterfere(left, tc.right))
@@ -394,10 +617,18 @@ func TestDeleteActionsCanInterfere(t *testing.T) {
 
 func TestSetNullUsesFinalParentFilters(t *testing.T) {
 	dumper := limitTestDumper(
-		&TableSchema{Name: "parent"},
-		&TableSchema{Name: "child", ForeignKeys: []ForeignKeySchema{{
-			Columns: []string{"parent_id"}, ReferencedTable: "parent", ReferencedColumns: []string{"id"}, OnDelete: "SET NULL",
-		}}},
+		&TableSchema{
+			Name: "parent",
+		},
+		&TableSchema{
+			Name: "child",
+			ForeignKeys: []ForeignKeySchema{{
+				Columns:           []string{"parent_id"},
+				ReferencedTable:   "parent",
+				ReferencedColumns: []string{"id"},
+				OnDelete:          "SET NULL",
+			}},
+		},
 	)
 	dumper.excludeWhere = map[string]string{"parent": "secret IS NULL"}
 	dumper.limitWhere = map[string]string{"parent": "id IN (SELECT id FROM frozen_parent_rows)"}
@@ -410,18 +641,58 @@ func TestNoDataReportsAllDanglingReferences(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	dumper := NewMySQLDumper(db)
 	dumper.schemaCache = map[string]*TableSchema{
-		"parent":           {Name: "parent", PrimaryKey: []string{"id"}, Columns: notNullColumns("id")},
-		"versioned_parent": {Name: "versioned_parent", PrimaryKey: []string{"id", "version_id"}, Columns: notNullColumns("id", "version_id")},
-		"other_child": {Name: "other_child", Columns: notNullColumns("parent_id", "version_id"), ForeignKeys: []ForeignKeySchema{
-			{Name: "fk.composite", Columns: []string{"parent_id", "version_id"}, ReferencedTable: "versioned_parent", ReferencedColumns: []string{"id", "version_id"}},
-		}},
-		"empty_child": {Name: "empty_child", Columns: notNullColumns("parent_id"), ForeignKeys: []ForeignKeySchema{
-			{Name: "fk.empty", Columns: []string{"parent_id"}, ReferencedTable: "parent", ReferencedColumns: []string{"id"}},
-		}},
-		"child": {Name: "child", Columns: notNullColumns("a", "b"), ForeignKeys: []ForeignKeySchema{
-			{Name: "fk.z", Columns: []string{"b"}, ReferencedTable: "parent", ReferencedColumns: []string{"id"}},
-			{Name: "fk.a", Columns: []string{"a"}, ReferencedTable: "parent", ReferencedColumns: []string{"id"}},
-		}},
+		"parent": {
+			Name:       "parent",
+			PrimaryKey: []string{"id"},
+			Columns:    notNullColumns("id"),
+		},
+		"versioned_parent": {
+			Name:       "versioned_parent",
+			PrimaryKey: []string{"id", "version_id"},
+			Columns:    notNullColumns("id", "version_id"),
+		},
+		"other_child": {
+			Name:    "other_child",
+			Columns: notNullColumns("parent_id", "version_id"),
+			ForeignKeys: []ForeignKeySchema{
+				{
+					Name:              "fk.composite",
+					Columns:           []string{"parent_id", "version_id"},
+					ReferencedTable:   "versioned_parent",
+					ReferencedColumns: []string{"id", "version_id"},
+				},
+			},
+		},
+		"empty_child": {
+			Name:    "empty_child",
+			Columns: notNullColumns("parent_id"),
+			ForeignKeys: []ForeignKeySchema{
+				{
+					Name:              "fk.empty",
+					Columns:           []string{"parent_id"},
+					ReferencedTable:   "parent",
+					ReferencedColumns: []string{"id"},
+				},
+			},
+		},
+		"child": {
+			Name:    "child",
+			Columns: notNullColumns("a", "b"),
+			ForeignKeys: []ForeignKeySchema{
+				{
+					Name:              "fk.z",
+					Columns:           []string{"b"},
+					ReferencedTable:   "parent",
+					ReferencedColumns: []string{"id"},
+				},
+				{
+					Name:              "fk.a",
+					Columns:           []string{"a"},
+					ReferencedTable:   "parent",
+					ReferencedColumns: []string{"id"},
+				},
+			},
+		},
 	}
 	dumper.filterMap = map[string]string{"parent": NoDataMapPlacement, "versioned_parent": NoDataMapPlacement}
 	mock.ExpectQuery("SELECT EXISTS").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
@@ -434,9 +705,21 @@ func TestNoDataReportsAllDanglingReferences(t *testing.T) {
 	var conflicts *ExcludedReferenceError
 	require.ErrorAs(t, err, &conflicts)
 	assert.Equal(t, []ExcludedReferenceConflict{
-		{ChildTable: "child", ParentTable: "parent", ForeignKey: "fk.a"},
-		{ChildTable: "child", ParentTable: "parent", ForeignKey: "fk.z"},
-		{ChildTable: "other_child", ParentTable: "versioned_parent", ForeignKey: "fk.composite"},
+		{
+			ChildTable:  "child",
+			ParentTable: "parent",
+			ForeignKey:  "fk.a",
+		},
+		{
+			ChildTable:  "child",
+			ParentTable: "parent",
+			ForeignKey:  "fk.z",
+		},
+		{
+			ChildTable:  "other_child",
+			ParentTable: "versioned_parent",
+			ForeignKey:  "fk.composite",
+		},
 	}, conflicts.Conflicts)
 	assert.Contains(t, err.Error(), "fk.a")
 	assert.Contains(t, err.Error(), "fk.z")
@@ -449,12 +732,33 @@ func TestNoDataStopsOnValidationQueryFailure(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	dumper := NewMySQLDumper(db)
 	dumper.schemaCache = map[string]*TableSchema{
-		"parent": {Name: "parent", PrimaryKey: []string{"id"}},
-		"child": {Name: "child", ForeignKeys: []ForeignKeySchema{
-			{Name: "first", Columns: []string{"a"}, ReferencedTable: "parent", ReferencedColumns: []string{"id"}},
-			{Name: "second", Columns: []string{"b"}, ReferencedTable: "parent", ReferencedColumns: []string{"id"}},
-			{Name: "third", Columns: []string{"c"}, ReferencedTable: "parent", ReferencedColumns: []string{"id"}},
-		}},
+		"parent": {
+			Name:       "parent",
+			PrimaryKey: []string{"id"},
+		},
+		"child": {
+			Name: "child",
+			ForeignKeys: []ForeignKeySchema{
+				{
+					Name:              "first",
+					Columns:           []string{"a"},
+					ReferencedTable:   "parent",
+					ReferencedColumns: []string{"id"},
+				},
+				{
+					Name:              "second",
+					Columns:           []string{"b"},
+					ReferencedTable:   "parent",
+					ReferencedColumns: []string{"id"},
+				},
+				{
+					Name:              "third",
+					Columns:           []string{"c"},
+					ReferencedTable:   "parent",
+					ReferencedColumns: []string{"id"},
+				},
+			},
+		},
 	}
 	dumper.filterMap = map[string]string{"parent": NoDataMapPlacement}
 	failure := errors.New("query failed")
@@ -470,8 +774,16 @@ func TestNoDataSkipsUnaffectedMissingParent(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	dumper := NewMySQLDumper(db)
 	dumper.schemaCache = map[string]*TableSchema{
-		"omitted": {Name: "omitted"},
-		"child":   {Name: "child", ForeignKeys: []ForeignKeySchema{{Name: "fk", ReferencedTable: "ignored"}}},
+		"omitted": {
+			Name: "omitted",
+		},
+		"child": {
+			Name: "child",
+			ForeignKeys: []ForeignKeySchema{{
+				Name:            "fk",
+				ReferencedTable: "ignored",
+			}},
+		},
 	}
 	dumper.filterMap = map[string]string{"omitted": NoDataMapPlacement, "ignored": IgnoreMapPlacement}
 	assert.NoError(t, dumper.computeExcludeFilters(t.Context()))

@@ -42,11 +42,21 @@ func New(root, configPath string, cfg *shop.Config, env *shop.EnvironmentConfig)
 			return nil, err
 		}
 		backend := &SSH{
-			transport: target.(*executor.SSHExecutor), root: root, configPath: configPath,
-			config: cfg, env: &selected, directory: host.Config.Directory, name: host.Name,
+			transport:  target.(*executor.SSHExecutor),
+			root:       root,
+			configPath: configPath,
+			config:     cfg,
+			env:        &selected,
+			directory:  host.Config.Directory,
+			name:       host.Name,
 		}
-		backend.initStore = sshInitializationStore{ssh: backend}
-		members = append(members, sshHost{name: host.Name, backend: backend})
+		backend.initStore = sshInitializationStore{
+			ssh: backend,
+		}
+		members = append(members, sshHost{
+			name:    host.Name,
+			backend: backend,
+		})
 	}
 	if len(members) == 1 {
 		return members[0].backend, nil
@@ -60,7 +70,10 @@ func (s *SSH) CreateDeployment(ctx context.Context, options deployment.CreateOpt
 	archive := projectbuild.ArchiveOptions{
 		ConfigPath: s.configPath,
 		OutputPath: options.OutputPath,
-		Build:      projectbuild.Options{WithDevDependencies: options.WithDevDependencies, ToolVersion: options.ToolVersion},
+		Build: projectbuild.Options{
+			WithDevDependencies: options.WithDevDependencies,
+			ToolVersion:         options.ToolVersion,
+		},
 	}
 	reference, err := projectbuild.PackageArchive(ctx, s.root, s.config, s.env, archive)
 	if err != nil {
@@ -69,5 +82,7 @@ func (s *SSH) CreateDeployment(ctx context.Context, options deployment.CreateOpt
 	if options.OutputPath == "" {
 		reference = strings.TrimSuffix(filepath.Base(reference), ".tar.gz")
 	}
-	return deployment.Deployment{Reference: reference}, nil
+	return deployment.Deployment{
+		Reference: reference,
+	}, nil
 }

@@ -78,7 +78,9 @@ func SetupTools(ctx context.Context, runner *executor.Executor, currentVersion s
 		return fmt.Errorf("failed to unpack file: %w", err)
 	}
 
-	captured := executor.Options{Capture: executor.CaptureCombined}
+	captured := executor.Options{
+		Capture: executor.CaptureCombined,
+	}
 
 	logging.FromContext(ctx).Debug("Executing command: composer install --no-dev")
 	composerInstall := runner.PHP().Composer("install", "--no-dev").

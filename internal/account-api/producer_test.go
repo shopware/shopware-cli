@@ -20,7 +20,10 @@ func testClient(t *testing.T, handler http.HandlerFunc) *Client {
 	t.Setenv("SHOPWARE_CLI_API_ENDPOINT", srv.URL)
 
 	return &Client{
-		Token: &oauth2.Token{AccessToken: "test-token", Expiry: time.Now().Add(time.Hour)},
+		Token: &oauth2.Token{
+			AccessToken: "test-token",
+			Expiry:      time.Now().Add(time.Hour),
+		},
 	}
 }
 
@@ -28,7 +31,10 @@ func TestProducer(t *testing.T) {
 	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/integrations/shopwarecli/producers", r.URL.Path)
 		assert.Equal(t, "Bearer test-token", r.Header.Get("Authorization"))
-		_ = json.NewEncoder(w).Encode([]Producer{{Id: 10, Name: "Acme"}})
+		_ = json.NewEncoder(w).Encode([]Producer{{
+			Id:   10,
+			Name: "Acme",
+		}})
 	})
 
 	endpoint, err := client.Producer(t.Context())
@@ -54,18 +60,26 @@ func TestProducerEndpointExtensions(t *testing.T) {
 		case "/plugins":
 			assert.Equal(t, "1", r.URL.Query().Get("producerId"))
 			assert.Equal(t, "Pay", r.URL.Query().Get("search"))
-			_ = json.NewEncoder(w).Encode([]Extension{{Id: 5, Name: "PayPal"}})
+			_ = json.NewEncoder(w).Encode([]Extension{{
+				Id:   5,
+				Name: "PayPal",
+			}})
 		default:
 			http.NotFound(w, r)
 		}
 	})
 
 	endpoint := &ProducerEndpoint{
-		c:         client,
-		producers: []Producer{{Id: 1, Name: "Acme"}},
+		c: client,
+		producers: []Producer{{
+			Id:   1,
+			Name: "Acme",
+		}},
 	}
 
-	extensions, err := endpoint.Extensions(t.Context(), &ListExtensionCriteria{Search: "Pay"})
+	extensions, err := endpoint.Extensions(t.Context(), &ListExtensionCriteria{
+		Search: "Pay",
+	})
 	require.NoError(t, err)
 	require.Len(t, extensions, 1)
 	assert.Equal(t, "PayPal", extensions[0].Name)
@@ -78,17 +92,27 @@ func TestGetExtensionByNameAndId(t *testing.T) {
 		switch r.URL.Path {
 		case "/plugins":
 			assert.Equal(t, "paypal", r.URL.Query().Get("search"))
-			_ = json.NewEncoder(w).Encode([]Extension{{Id: 5, Name: "PayPal"}})
+			_ = json.NewEncoder(w).Encode([]Extension{{
+				Id:   5,
+				Name: "PayPal",
+			}})
 		case "/plugins/5":
-			_ = json.NewEncoder(w).Encode(Extension{Id: 5, Name: "PayPal", Code: "pp"})
+			_ = json.NewEncoder(w).Encode(Extension{
+				Id:   5,
+				Name: "PayPal",
+				Code: "pp",
+			})
 		default:
 			http.NotFound(w, r)
 		}
 	})
 
 	endpoint := &ProducerEndpoint{
-		c:         client,
-		producers: []Producer{{Id: 1, Name: "Acme"}},
+		c: client,
+		producers: []Producer{{
+			Id:   1,
+			Name: "Acme",
+		}},
 	}
 
 	ext, err := endpoint.GetExtensionByName(t.Context(), "paypal")
@@ -101,15 +125,21 @@ func TestGetExtensionByNameAndId(t *testing.T) {
 func TestGetExtensionByNameNotFound(t *testing.T) {
 	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/plugins" {
-			_ = json.NewEncoder(w).Encode([]Extension{{Id: 1, Name: "Other"}})
+			_ = json.NewEncoder(w).Encode([]Extension{{
+				Id:   1,
+				Name: "Other",
+			}})
 			return
 		}
 		http.NotFound(w, r)
 	})
 
 	endpoint := &ProducerEndpoint{
-		c:         client,
-		producers: []Producer{{Id: 1, Name: "Acme"}},
+		c: client,
+		producers: []Producer{{
+			Id:   1,
+			Name: "Acme",
+		}},
 	}
 
 	_, err := endpoint.GetExtensionByName(t.Context(), "PayPal")
@@ -127,8 +157,13 @@ func TestUpdateExtension(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	endpoint := &ProducerEndpoint{c: client}
-	require.NoError(t, endpoint.UpdateExtension(t.Context(), &Extension{Id: 9, Name: "X"}))
+	endpoint := &ProducerEndpoint{
+		c: client,
+	}
+	require.NoError(t, endpoint.UpdateExtension(t.Context(), &Extension{
+		Id:   9,
+		Name: "X",
+	}))
 	assert.Equal(t, http.MethodPut, gotMethod)
 	assert.Equal(t, "/plugins/9", gotPath)
 }
@@ -138,11 +173,17 @@ func TestGetSoftwareVersions(t *testing.T) {
 		assert.Equal(t, "/pluginstatics/softwareVersions", r.URL.Path)
 		assert.Contains(t, r.URL.RawQuery, "platform")
 		_ = json.NewEncoder(w).Encode(SoftwareVersionList{
-			{Id: 1, Name: "6.5.0.0", Selectable: true},
+			{
+				Id:         1,
+				Name:       "6.5.0.0",
+				Selectable: true,
+			},
 		})
 	})
 
-	endpoint := &ProducerEndpoint{c: client}
+	endpoint := &ProducerEndpoint{
+		c: client,
+	}
 	versions, err := endpoint.GetSoftwareVersions(t.Context(), "platform")
 	require.NoError(t, err)
 	require.Len(t, *versions, 1)
@@ -153,11 +194,16 @@ func TestGetExtensionGeneralInfo(t *testing.T) {
 	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/pluginstatics/all", r.URL.Path)
 		_ = json.NewEncoder(w).Encode(ExtensionGeneralInformation{
-			Locales: []Locale{{Id: 1, Name: "de_DE"}},
+			Locales: []Locale{{
+				Id:   1,
+				Name: "de_DE",
+			}},
 		})
 	})
 
-	endpoint := &ProducerEndpoint{c: client}
+	endpoint := &ProducerEndpoint{
+		c: client,
+	}
 	info, err := endpoint.GetExtensionGeneralInfo(t.Context())
 	require.NoError(t, err)
 	require.Len(t, info.Locales, 1)

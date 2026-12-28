@@ -25,7 +25,11 @@ func TestFormattingOfHTML(t *testing.T) {
 		},
 	}
 
-	node := &ElementNode{Tag: "template", Attributes: NodeList{}, Children: NodeList{swBlock}}
+	node := &ElementNode{
+		Tag:        "template",
+		Attributes: NodeList{},
+		Children:   NodeList{swBlock},
+	}
 
 	assert.Equal(t, `<template>
     <sw-button
@@ -37,7 +41,9 @@ func TestFormattingOfHTML(t *testing.T) {
 	simpleButton := &ElementNode{
 		Tag: "sw-button",
 		Children: NodeList{
-			&RawNode{Text: "Click me"},
+			&RawNode{
+				Text: "Click me",
+			},
 		},
 	}
 

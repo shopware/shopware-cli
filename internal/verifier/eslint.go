@@ -50,14 +50,18 @@ func (e Eslint) run(
 ) ToolSummary {
 	paths := append(append([]string{}, config.StorefrontDirectories...), config.AdminDirectories...)
 	if len(paths) == 0 {
-		return ToolSummary{SkipReason: "no administration or storefront sources"}
+		return ToolSummary{
+			SkipReason: "no administration or storefront sources",
+		}
 	}
 
 	runDirectories(ctx, paths, func(directory string) {
 		e.runDirectory(ctx, config, execution, directory, fix)
 	})
 	if fix {
-		return ToolSummary{ChangeAction: ChangeActionFixed}
+		return ToolSummary{
+			ChangeAction: ChangeActionFixed,
+		}
 	}
 	return ToolSummary{}
 }
@@ -107,21 +111,27 @@ func (e Eslint) runDirectory(
 
 func parseESLintReport(subprocess SubprocessResult, root string) parsedToolReport {
 	if !expectedExit(subprocess.Err, 1) {
-		return parsedToolReport{errors: []error{
-			fmt.Errorf("cannot run eslint in %s: %w", subprocess.Dir, subprocess.Err),
-		}}
+		return parsedToolReport{
+			errors: []error{
+				fmt.Errorf("cannot run eslint in %s: %w", subprocess.Dir, subprocess.Err),
+			},
+		}
 	}
 
 	var output eslintOutput
 	if err := json.Unmarshal([]byte(subprocess.Stdout), &output); err != nil {
-		return parsedToolReport{errors: []error{
-			fmt.Errorf("cannot parse eslint output in %s: %w", subprocess.Dir, err),
-		}}
+		return parsedToolReport{
+			errors: []error{
+				fmt.Errorf("cannot parse eslint output in %s: %w", subprocess.Dir, err),
+			},
+		}
 	}
 	if output == nil {
-		return parsedToolReport{errors: []error{
-			errors.New("cannot parse eslint output: expected a report array"),
-		}}
+		return parsedToolReport{
+			errors: []error{
+				errors.New("cannot parse eslint output: expected a report array"),
+			},
+		}
 	}
 
 	var report parsedToolReport

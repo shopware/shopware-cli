@@ -61,7 +61,9 @@ func (p PhpStan) Check(ctx context.Context, config ToolConfig, execution *ToolEx
 	nextMajor := config.CheckAgainst == CheckAgainstNextMajor
 	if nextMajor {
 		if _, err := os.Stat(path.Join(phpDir, phpstanFutureRuleset)); err != nil {
-			execution.Fail(&ToolError{Err: fmt.Errorf("cannot load PHPStan's next-major ruleset, refresh the verifier tools: %w", err)})
+			execution.Fail(&ToolError{
+				Err: fmt.Errorf("cannot load PHPStan's next-major ruleset, refresh the verifier tools: %w", err),
+			})
 			return ToolSummary{}
 		}
 	}
@@ -97,7 +99,9 @@ func (p PhpStan) Check(ctx context.Context, config ToolConfig, execution *ToolEx
 	if configFile == "" {
 		cacheDir, err := ensureValidationCacheDir(config.RootDir)
 		if err != nil {
-			execution.Fail(&ToolError{Err: err})
+			execution.Fail(&ToolError{
+				Err: err,
+			})
 			return result
 		}
 		configFile = path.Join(phpDir, "configs", "phpstan.neon")
@@ -106,7 +110,9 @@ func (p PhpStan) Check(ctx context.Context, config ToolConfig, execution *ToolEx
 	if nextMajor {
 		wrapper, err := phpstanNextMajorConfig()
 		if err != nil {
-			execution.Fail(&ToolError{Err: fmt.Errorf("cannot create PHPStan's next-major configuration: %w", err)})
+			execution.Fail(&ToolError{
+				Err: fmt.Errorf("cannot create PHPStan's next-major configuration: %w", err),
+			})
 			return result
 		}
 		defer func() { _ = os.Remove(wrapper) }()
@@ -149,9 +155,12 @@ func (p PhpStan) Check(ctx context.Context, config ToolConfig, execution *ToolEx
 				continue
 			}
 			execution.AddFindings(validation.CheckResult{
-				Path: validation.NormalizeSourcePath(fileName, config.RootDir), Line: message.Line,
-				Message: message.Message, Severity: validation.SeverityError,
-				Identifier: "phpstan/" + message.Identifier, Tip: message.Tip,
+				Path:       validation.NormalizeSourcePath(fileName, config.RootDir),
+				Line:       message.Line,
+				Message:    message.Message,
+				Severity:   validation.SeverityError,
+				Identifier: "phpstan/" + message.Identifier,
+				Tip:        message.Tip,
 			})
 		}
 	}

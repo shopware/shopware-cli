@@ -65,7 +65,9 @@ func TestImplicitBrowserSession(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	cfg := &Config{URL: server.URL}
+	cfg := &Config{
+		URL: server.URL,
+	}
 	credentials, err := newShopCredentials(cfg)
 	require.NoError(t, err)
 	browser := credentials.(*browserCredentials)
@@ -125,7 +127,9 @@ func TestImplicitBrowserSession(t *testing.T) {
 	require.NoError(t, json.Unmarshal(saved, &rotated))
 	assert.Equal(t, "rotated", rotated.RefreshToken)
 
-	cfg.Environments = map[string]*EnvironmentConfig{"staging": {URL: server.URL + "/"}}
+	cfg.Environments = map[string]*EnvironmentConfig{"staging": {
+		URL: server.URL + "/",
+	}}
 	staging, err := cfg.WithEnvironment("staging")
 	require.NoError(t, err)
 	assert.True(t, HasAdminAPICredentials(staging))
@@ -148,7 +152,9 @@ func TestBrowserSessionDenial(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer server.Close()
-	browser, err := newBrowserCredentials(&Config{URL: server.URL})
+	browser, err := newBrowserCredentials(&Config{
+		URL: server.URL,
+	})
 	require.NoError(t, err)
 	browser.open = func(ctx context.Context, raw string) error {
 		u, err := url.Parse(raw)
@@ -183,10 +189,16 @@ func TestBrowserRefreshFailure(t *testing.T) {
 				_, _ = fmt.Fprint(w, tc.body)
 			}))
 			defer server.Close()
-			c, err := newBrowserCredentials(&Config{URL: server.URL})
+			c, err := newBrowserCredentials(&Config{
+				URL: server.URL,
+			})
 			require.NoError(t, err)
 			c.path = t.TempDir() + "/session.json"
-			_, err = c.save(&oauth2.Token{AccessToken: "expired", RefreshToken: "old", Expiry: time.Now().Add(-time.Hour)})
+			_, err = c.save(&oauth2.Token{
+				AccessToken:  "expired",
+				RefreshToken: "old",
+				Expiry:       time.Now().Add(-time.Hour),
+			})
 			require.NoError(t, err)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -205,7 +217,9 @@ func TestBrowserLoginUnsupportedShop(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer server.Close()
-	browser, err := newBrowserCredentials(&Config{URL: server.URL})
+	browser, err := newBrowserCredentials(&Config{
+		URL: server.URL,
+	})
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -229,7 +243,9 @@ func TestBrowserExchangeUnsupportedShop(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer server.Close()
-	browser, err := newBrowserCredentials(&Config{URL: server.URL})
+	browser, err := newBrowserCredentials(&Config{
+		URL: server.URL,
+	})
 	require.NoError(t, err)
 	browser.open = func(ctx context.Context, raw string) error {
 		u, err := url.Parse(raw)
@@ -252,10 +268,16 @@ func TestBrowserRefreshUnsupportedShop(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer server.Close()
-	browser, err := newBrowserCredentials(&Config{URL: server.URL})
+	browser, err := newBrowserCredentials(&Config{
+		URL: server.URL,
+	})
 	require.NoError(t, err)
 	browser.path = t.TempDir() + "/session.json"
-	_, err = browser.save(&oauth2.Token{AccessToken: "expired", RefreshToken: "old", Expiry: time.Now().Add(-time.Hour)})
+	_, err = browser.save(&oauth2.Token{
+		AccessToken:  "expired",
+		RefreshToken: "old",
+		Expiry:       time.Now().Add(-time.Hour),
+	})
 	require.NoError(t, err)
 	browser.open = func(context.Context, string) error {
 		t.Error("browser must not open when the shop does not support OAuth login")

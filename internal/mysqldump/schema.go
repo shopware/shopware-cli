@@ -116,7 +116,9 @@ func (d *Dumper) prefetchAllSchemas(ctx context.Context, tables []string) error 
 	d.schemaCache = make(map[string]*TableSchema, len(tables))
 
 	for _, table := range tables {
-		d.schemaCache[table] = &TableSchema{Name: table}
+		d.schemaCache[table] = &TableSchema{
+			Name: table,
+		}
 	}
 
 	if err := d.fetchAllTableMetadata(ctx); err != nil {

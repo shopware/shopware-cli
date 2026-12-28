@@ -67,7 +67,12 @@ func (e *Environment) findConflicts(owned map[int]struct{}, isFree func(int) boo
 			if isFree(hostPort) {
 				continue
 			}
-			conflicts = append(conflicts, PortConflict{Service: svc.Name, Endpoint: ep.Name, Label: ep.Label, HostPort: hostPort})
+			conflicts = append(conflicts, PortConflict{
+				Service:  svc.Name,
+				Endpoint: ep.Name,
+				Label:    ep.Label,
+				HostPort: hostPort,
+			})
 		}
 	}
 

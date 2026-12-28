@@ -78,24 +78,52 @@ func webProxyRoutes(e *Environment) []proxyRoute {
 
 	if e.storefrontUsesVite {
 		return []proxyRoute{
-			{subdomain: "", containerPort: 8000},
-			{subdomain: subdomainAdminWatch, containerPort: e.proxy.AdminWatchPort},
-			{subdomain: subdomainStorefrontWatch, containerPort: mustEndpoint(ServiceWeb, PortStorefrontVite).ContainerPort},
+			{
+				subdomain:     "",
+				containerPort: 8000,
+			},
+			{
+				subdomain:     subdomainAdminWatch,
+				containerPort: e.proxy.AdminWatchPort,
+			},
+			{
+				subdomain:     subdomainStorefrontWatch,
+				containerPort: mustEndpoint(ServiceWeb, PortStorefrontVite).ContainerPort,
+			},
 		}
 	}
 
 	return []proxyRoute{
-		{subdomain: "", containerPort: 8000},
-		{subdomain: subdomainAdminWatch, containerPort: e.proxy.AdminWatchPort},
+		{
+			subdomain:     "",
+			containerPort: 8000,
+		},
+		{
+			subdomain:     subdomainAdminWatch,
+			containerPort: e.proxy.AdminWatchPort,
+		},
 		// The deprecated webpack storefront watcher runs two servers under one
 		// hostname: the HTML proxy on websecure and the asset+HMR server on the
 		// dedicated sfassets entrypoint.
-		{subdomain: subdomainStorefrontWatch, containerPort: storefrontProxyPort},
-		{subdomain: subdomainStorefrontWatch, containerPort: storefrontAssetsPort, entrypoint: storefrontAssetsEntrypoint, nameSuffix: "storefront-watch-assets"},
+		{
+			subdomain:     subdomainStorefrontWatch,
+			containerPort: storefrontProxyPort,
+		},
+		{
+			subdomain:     subdomainStorefrontWatch,
+			containerPort: storefrontAssetsPort,
+			entrypoint:    storefrontAssetsEntrypoint,
+			nameSuffix:    "storefront-watch-assets",
+		},
 		// /bundles/ (the ESM import-map modules) must come straight from the app
 		// so they keep their JS Content-Type; the hot-proxy drops it and the
 		// browser then rejects the module. Higher priority than the route above.
-		{subdomain: subdomainStorefrontWatch, pathPrefix: "/bundles/", containerPort: 8000, nameSuffix: "storefront-watch-bundles"},
+		{
+			subdomain:     subdomainStorefrontWatch,
+			pathPrefix:    "/bundles/",
+			containerPort: 8000,
+			nameSuffix:    "storefront-watch-bundles",
+		},
 	}
 }
 

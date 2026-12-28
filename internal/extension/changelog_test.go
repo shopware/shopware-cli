@@ -168,15 +168,55 @@ func TestChangelogParsingFencedExamples(t *testing.T) {
 		inner string
 		close string
 	}{
-		{name: "backticks", open: "```markdown", close: "```"},
-		{name: "tildes", open: "~~~markdown", close: "~~~"},
-		{name: "indented fences", open: "   ```markdown", close: "   ```\t"},
-		{name: "longer closing fence", open: "```", close: "`````"},
-		{name: "short fence stays inside", open: "````", inner: "```\n", close: "````"},
-		{name: "different fence stays inside", open: "```", inner: "~~~\n", close: "```"},
-		{name: "closing fence with text stays inside", open: "```", inner: "``` text\n", close: "```"},
-		{name: "indented closing fence stays inside", open: "```", inner: "    ```\n", close: "```"},
-		{name: "tilde info allows backticks", open: "~~~example `code`", close: "~~~"},
+		{
+			name:  "backticks",
+			open:  "```markdown",
+			close: "```",
+		},
+		{
+			name:  "tildes",
+			open:  "~~~markdown",
+			close: "~~~",
+		},
+		{
+			name:  "indented fences",
+			open:  "   ```markdown",
+			close: "   ```\t",
+		},
+		{
+			name:  "longer closing fence",
+			open:  "```",
+			close: "`````",
+		},
+		{
+			name:  "short fence stays inside",
+			open:  "````",
+			inner: "```\n",
+			close: "````",
+		},
+		{
+			name:  "different fence stays inside",
+			open:  "```",
+			inner: "~~~\n",
+			close: "```",
+		},
+		{
+			name:  "closing fence with text stays inside",
+			open:  "```",
+			inner: "``` text\n",
+			close: "```",
+		},
+		{
+			name:  "indented closing fence stays inside",
+			open:  "```",
+			inner: "    ```\n",
+			close: "```",
+		},
+		{
+			name:  "tilde info allows backticks",
+			open:  "~~~example `code`",
+			close: "~~~",
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			input := "## [3.0.0]\n\n" + tt.open + "\n" + tt.inner +

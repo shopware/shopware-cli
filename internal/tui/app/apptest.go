@@ -15,9 +15,14 @@ type Harness struct {
 // NewHarness builds an App from opts, runs Init, and delivers the initial
 // window size.
 func NewHarness(opts Options, width, height int) *Harness {
-	h := &Harness{App: New(opts)}
+	h := &Harness{
+		App: New(opts),
+	}
 	initCmd := h.App.Init()
-	h.Send(tea.WindowSizeMsg{Width: width, Height: height})
+	h.Send(tea.WindowSizeMsg{
+		Width:  width,
+		Height: height,
+	})
 	h.SendCmd(initCmd)
 	return h
 }
@@ -45,7 +50,9 @@ func (h *Harness) SendCmd(cmd tea.Cmd) {
 		depth int
 	}
 
-	queue := []pendingCmd{{cmd: cmd}}
+	queue := []pendingCmd{{
+		cmd: cmd,
+	}}
 	commandsRun := 0
 	for len(queue) > 0 && commandsRun < maxCommands {
 		pending := queue[0]
@@ -61,12 +68,18 @@ func (h *Harness) SendCmd(cmd tea.Cmd) {
 		}
 		if batch, ok := msg.(tea.BatchMsg); ok {
 			for _, child := range batch {
-				queue = append(queue, pendingCmd{cmd: child, depth: pending.depth + 1})
+				queue = append(queue, pendingCmd{
+					cmd:   child,
+					depth: pending.depth + 1,
+				})
 			}
 			continue
 		}
 		if next := h.Send(msg); next != nil {
-			queue = append(queue, pendingCmd{cmd: next, depth: pending.depth + 1})
+			queue = append(queue, pendingCmd{
+				cmd:   next,
+				depth: pending.depth + 1,
+			})
 		}
 	}
 }

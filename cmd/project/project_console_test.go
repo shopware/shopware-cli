@@ -16,9 +16,16 @@ import (
 
 func TestShouldRunComposerScript(t *testing.T) {
 	scripts := []shop.ComposerScript{
-		{Name: "phpstan", Aliases: []string{"stan"}},
-		{Name: "list"},
-		{Name: "cache:clear"},
+		{
+			Name:    "phpstan",
+			Aliases: []string{"stan"},
+		},
+		{
+			Name: "list",
+		},
+		{
+			Name: "cache:clear",
+		},
 	}
 
 	var console shop.ConsoleResponse
@@ -51,8 +58,13 @@ func TestFormatComposerScriptsList(t *testing.T) {
 	assert.Empty(t, formatComposerScriptsList(nil))
 
 	out := formatComposerScriptsList([]shop.ComposerScript{
-		{Name: "ecs"},
-		{Name: "phpstan", Description: "Run PHPStan"},
+		{
+			Name: "ecs",
+		},
+		{
+			Name:        "phpstan",
+			Description: "Run PHPStan",
+		},
 	})
 
 	assert.Contains(t, out, "\n composer\n")

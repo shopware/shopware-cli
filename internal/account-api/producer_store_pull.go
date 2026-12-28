@@ -232,14 +232,21 @@ func collectStoreLanguageInfo(extensionPath string, lang *storeLanguageInfo, inf
 	}
 
 	for _, element := range info.Faqs {
-		lang.faqs = append(lang.faqs, extension.ConfigStoreFaq{Question: element.Question, Answer: element.Answer, Position: element.Position})
+		lang.faqs = append(lang.faqs, extension.ConfigStoreFaq{
+			Question: element.Question,
+			Answer:   element.Answer,
+			Position: element.Position,
+		})
 	}
 
 	return nil
 }
 
 func translatedFrom[T any](german, english *T) extension.ConfigTranslated[T] {
-	return extension.ConfigTranslated[T]{German: german, English: english}
+	return extension.ConfigTranslated[T]{
+		German:  german,
+		English: english,
+	}
 }
 
 func downloadFileTo(ctx context.Context, client *http.Client, url string, target string) error {

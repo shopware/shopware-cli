@@ -11,7 +11,9 @@ import (
 
 func TestResizeExtensionIcon(t *testing.T) {
 	t.Run("no icon path", func(t *testing.T) {
-		ext := &mockExtension{iconPath: ""}
+		ext := &mockExtension{
+			iconPath: "",
+		}
 		err := ResizeExtensionIcon(getTestContext(), ext)
 		assert.NoError(t, err)
 	})
@@ -20,7 +22,9 @@ func TestResizeExtensionIcon(t *testing.T) {
 		tempDir := t.TempDir()
 		iconPath := filepath.Join(tempDir, "missing.png")
 
-		ext := &mockExtension{iconPath: iconPath}
+		ext := &mockExtension{
+			iconPath: iconPath,
+		}
 		err := ResizeExtensionIcon(getTestContext(), ext)
 		assert.NoError(t, err)
 	})
@@ -30,7 +34,9 @@ func TestResizeExtensionIcon(t *testing.T) {
 		iconPath := filepath.Join(tempDir, "icon.png")
 		assert.NoError(t, createTestImageWithSize(iconPath, 32, 32))
 
-		ext := &mockExtension{iconPath: iconPath}
+		ext := &mockExtension{
+			iconPath: iconPath,
+		}
 		err := ResizeExtensionIcon(getTestContext(), ext)
 		assert.NoError(t, err)
 
@@ -49,7 +55,9 @@ func TestResizeExtensionIcon(t *testing.T) {
 		iconPath := filepath.Join(tempDir, "icon.png")
 		assert.NoError(t, createTestImageWithSize(iconPath, 32, 32))
 
-		ext := &mockExtension{iconPath: iconPath}
+		ext := &mockExtension{
+			iconPath: iconPath,
+		}
 		err := ResizeExtensionIcon(getTestContext(), ext)
 		assert.NoError(t, err)
 
@@ -68,7 +76,9 @@ func TestResizeExtensionIcon(t *testing.T) {
 		iconPath := filepath.Join(tempDir, "icon.png")
 		assert.NoError(t, createTestImageWithSize(iconPath, 32, 32))
 
-		ext := &mockExtension{iconPath: iconPath}
+		ext := &mockExtension{
+			iconPath: iconPath,
+		}
 		err := ResizeExtensionIcon(getTestContext(), ext)
 		assert.NoError(t, err)
 

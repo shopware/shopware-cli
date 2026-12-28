@@ -87,7 +87,9 @@ func TestTrackRespectsUserConfig(t *testing.T) {
 	require.NoError(t, os.WriteFile(configPath, []byte("telemetry: false\n"), 0o600))
 	t.Setenv("SHOPWARE_CLI_CONFIG", configPath)
 
-	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	conn, err := net.ListenUDP("udp", &net.UDPAddr{
+		IP: net.IPv4(127, 0, 0, 1),
+	})
 	require.NoError(t, err)
 	defer func() { _ = conn.Close() }()
 

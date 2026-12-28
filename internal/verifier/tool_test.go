@@ -94,7 +94,13 @@ func TestExclude_TrimsAndIgnoresDuplicates(t *testing.T) {
 }
 
 func TestCompleteNames(t *testing.T) {
-	tools := ToolList[Tool]{testTool{name: "eslint"}, testTool{name: "phpstan"}, testTool{name: "builtin"}}
+	tools := ToolList[Tool]{testTool{
+		name: "eslint",
+	}, testTool{
+		name: "phpstan",
+	}, testTool{
+		name: "builtin",
+	}}
 
 	assert.ElementsMatch(t, []string{"eslint", "phpstan", "builtin"}, tools.CompleteNames(""))
 	assert.ElementsMatch(t, []string{"eslint", "phpstan", "builtin"}, tools.CompleteNames("php"))
@@ -132,7 +138,13 @@ func TestWarnOnDeprecatedToolName(t *testing.T) {
 }
 
 func TestSelectTools(t *testing.T) {
-	all := ToolList[Tool]{testTool{name: "alpha"}, testTool{name: "beta"}, testTool{name: "gamma"}}
+	all := ToolList[Tool]{testTool{
+		name: "alpha",
+	}, testTool{
+		name: "beta",
+	}, testTool{
+		name: "gamma",
+	}}
 
 	t.Run("selects all by default", func(t *testing.T) {
 		selected, statuses, err := SelectTools(all, "", "", "formatters", false)
@@ -144,10 +156,18 @@ func TestSelectTools(t *testing.T) {
 	t.Run("applies only and exclude and sorts statuses", func(t *testing.T) {
 		selected, statuses, err := SelectTools(all, "gamma,beta", "beta", "formatters", false)
 		require.NoError(t, err)
-		assert.Equal(t, ToolList[Tool]{testTool{name: "gamma"}}, selected)
+		assert.Equal(t, ToolList[Tool]{testTool{
+			name: "gamma",
+		}}, selected)
 		assert.Equal(t, []ToolResult{
-			{Name: "alpha", SkipReason: "not selected by --only"},
-			{Name: "beta", SkipReason: "excluded by --exclude"},
+			{
+				Name:       "alpha",
+				SkipReason: "not selected by --only",
+			},
+			{
+				Name:       "beta",
+				SkipReason: "excluded by --exclude",
+			},
 		}, statuses)
 	})
 
@@ -191,21 +211,74 @@ func TestSelectToolsExcludeFormatters(t *testing.T) {
 		skipped           []ToolResult
 		wantErr           bool
 	}{
-		{name: "defaults", want: []string{"first", "format", "last"}},
-		{name: "exclude formatters", excludeFormatters: true, want: []string{"first", "last"}, skipped: []ToolResult{
-			{Name: "format", SkipReason: "excluded by --exclude-formatters"},
-		}},
-		{name: "only order and precedence", only: "last,format", excludeFormatters: true, want: []string{"last"}, skipped: []ToolResult{
-			{Name: "first", SkipReason: "not selected by --only"},
-			{Name: "format", SkipReason: "excluded by --exclude-formatters"},
-		}},
-		{name: "redundant named exclusion", exclude: "format", excludeFormatters: true, want: []string{"first", "last"}, skipped: []ToolResult{
-			{Name: "format", SkipReason: "excluded by --exclude"},
-		}},
-		{name: "empty selection", only: "format", excludeFormatters: true, wantErr: true},
-		{name: "unknown only", only: "unknown", excludeFormatters: true, wantErr: true},
-		{name: "unknown exclude", exclude: "unknown", excludeFormatters: true, wantErr: true},
-		{name: "exclude outside only", only: "first", exclude: "format", excludeFormatters: true, wantErr: true},
+		{
+			name: "defaults",
+			want: []string{"first", "format", "last"},
+		},
+		{
+			name:              "exclude formatters",
+			excludeFormatters: true,
+			want:              []string{"first", "last"},
+			skipped: []ToolResult{
+				{
+					Name:       "format",
+					SkipReason: "excluded by --exclude-formatters",
+				},
+			},
+		},
+		{
+			name:              "only order and precedence",
+			only:              "last,format",
+			excludeFormatters: true,
+			want:              []string{"last"},
+			skipped: []ToolResult{
+				{
+					Name:       "first",
+					SkipReason: "not selected by --only",
+				},
+				{
+					Name:       "format",
+					SkipReason: "excluded by --exclude-formatters",
+				},
+			},
+		},
+		{
+			name:              "redundant named exclusion",
+			exclude:           "format",
+			excludeFormatters: true,
+			want:              []string{"first", "last"},
+			skipped: []ToolResult{
+				{
+					Name:       "format",
+					SkipReason: "excluded by --exclude",
+				},
+			},
+		},
+		{
+			name:              "empty selection",
+			only:              "format",
+			excludeFormatters: true,
+			wantErr:           true,
+		},
+		{
+			name:              "unknown only",
+			only:              "unknown",
+			excludeFormatters: true,
+			wantErr:           true,
+		},
+		{
+			name:              "unknown exclude",
+			exclude:           "unknown",
+			excludeFormatters: true,
+			wantErr:           true,
+		},
+		{
+			name:              "exclude outside only",
+			only:              "first",
+			exclude:           "format",
+			excludeFormatters: true,
+			wantErr:           true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

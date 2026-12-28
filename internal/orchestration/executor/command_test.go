@@ -94,7 +94,9 @@ func TestStartPreservesInputContextAndProcessControls(t *testing.T) {
 	})
 
 	process, err := executor.New(target).Command("tool").Start(ctx, executor.Options{
-		Stdin: input, TTY: true, Capture: executor.CaptureCombined,
+		Stdin:   input,
+		TTY:     true,
+		Capture: executor.CaptureCombined,
 	})
 
 	require.NoError(t, err)
@@ -128,7 +130,9 @@ func TestStartFailureHasUnknownExitCode(t *testing.T) {
 
 	result, err := executor.New(target).Command("missing").Run(
 		t.Context(),
-		executor.Options{Capture: executor.CaptureSeparate},
+		executor.Options{
+			Capture: executor.CaptureSeparate,
+		},
 	)
 
 	require.ErrorIs(t, err, failure)
@@ -147,30 +151,51 @@ func TestRunTurnsUnsuccessfulExitIntoExitError(t *testing.T) {
 		wantExit   bool
 		wantErr    error
 	}{
-		{name: "success", result: runtime.Result{ExitCode: 0}},
-		{name: "unsuccessful exit", result: runtime.Result{ExitCode: 7}, exitCode: 7, wantExit: true},
 		{
-			name:     "signal death",
-			result:   runtime.Result{ExitCode: -1, Signal: "SIGKILL"},
+			name: "success",
+			result: runtime.Result{
+				ExitCode: 0,
+			},
+		},
+		{
+			name: "unsuccessful exit",
+			result: runtime.Result{
+				ExitCode: 7,
+			},
+			exitCode: 7,
+			wantExit: true,
+		},
+		{
+			name: "signal death",
+			result: runtime.Result{
+				ExitCode: -1,
+				Signal:   "SIGKILL",
+			},
 			exitCode: -1,
 			wantExit: true,
 		},
 		{
-			name:       "runtime failure after a successful exit",
-			result:     runtime.Result{ExitCode: 0},
+			name: "runtime failure after a successful exit",
+			result: runtime.Result{
+				ExitCode: 0,
+			},
 			runtimeErr: failure,
 			wantErr:    failure,
 		},
 		{
-			name:       "runtime failure keeps the exit code in the result",
-			result:     runtime.Result{ExitCode: 7},
+			name: "runtime failure keeps the exit code in the result",
+			result: runtime.Result{
+				ExitCode: 7,
+			},
 			runtimeErr: failure,
 			exitCode:   7,
 			wantErr:    failure,
 		},
 		{
-			name:       "cancellation",
-			result:     runtime.Result{ExitCode: -1},
+			name: "cancellation",
+			result: runtime.Result{
+				ExitCode: -1,
+			},
 			runtimeErr: context.Canceled,
 			exitCode:   -1,
 			wantErr:    context.Canceled,
@@ -183,10 +208,15 @@ func TestRunTurnsUnsuccessfulExitIntoExitError(t *testing.T) {
 						_, _ = io.WriteString(opts.Stdout, "partial report")
 					}
 
-					return completedProcess{result: tt.result, err: tt.runtimeErr}, nil
+					return completedProcess{
+						result: tt.result,
+						err:    tt.runtimeErr,
+					}, nil
 				})
 
-				result, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{Capture: capture})
+				result, err := executor.New(target).Command("tool").Run(t.Context(), executor.Options{
+					Capture: capture,
+				})
 
 				assert.Equal(t, tt.exitCode, result.ExitCode)
 				if capture == executor.CaptureSeparate {

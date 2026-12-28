@@ -135,7 +135,9 @@ func Test_NewShopClient_configUrl(t *testing.T) {
 	t.Setenv("SHOPWARE_CLI_API_CLIENT_ID", "id")
 	t.Setenv("SHOPWARE_CLI_API_CLIENT_SECRET", "secret")
 
-	cfg := &Config{URL: server.URL}
+	cfg := &Config{
+		URL: server.URL,
+	}
 	client, err := NewShopClient(t.Context(), cfg)
 	assert.NoError(t, err)
 	assert.NotNil(t, client)
@@ -186,7 +188,9 @@ func Test_NewShopClient_NoURL(t *testing.T) {
 	t.Setenv("SHOPWARE_CLI_API_CLIENT_SECRET", "secret")
 
 	// Config with empty URL
-	cfg := &Config{URL: ""}
+	cfg := &Config{
+		URL: "",
+	}
 	_, err := NewShopClient(t.Context(), cfg)
 	// The current implementation doesn't check for empty URL
 	// The error would come from the SDK later when it tries to make a request
@@ -220,14 +224,57 @@ func TestHasAdminAPICredentials(t *testing.T) {
 		config *Config
 		want   bool
 	}{
-		{name: "integration env pair", env: map[string]string{"SHOPWARE_CLI_API_CLIENT_ID": "id", "SHOPWARE_CLI_API_CLIENT_SECRET": "secret"}, config: &Config{}, want: true},
-		{name: "password env pair", env: map[string]string{"SHOPWARE_CLI_API_USERNAME": "user", "SHOPWARE_CLI_API_PASSWORD": "pass"}, config: &Config{}, want: true},
-		{name: "env pair with nil config", env: map[string]string{"SHOPWARE_CLI_API_CLIENT_ID": "id", "SHOPWARE_CLI_API_CLIENT_SECRET": "secret"}, config: nil, want: true},
-		{name: "half env pair", env: map[string]string{"SHOPWARE_CLI_API_CLIENT_ID": "id"}, config: &Config{}, want: false},
-		{name: "config only", config: &Config{AdminApi: &ConfigAdminApi{ClientId: "id", ClientSecret: "secret"}}, want: true},
-		{name: "config with empty fields", config: &Config{AdminApi: &ConfigAdminApi{}}, want: false},
-		{name: "nothing", config: &Config{}, want: false},
-		{name: "nil config", config: nil, want: false},
+		{
+			name:   "integration env pair",
+			env:    map[string]string{"SHOPWARE_CLI_API_CLIENT_ID": "id", "SHOPWARE_CLI_API_CLIENT_SECRET": "secret"},
+			config: &Config{},
+			want:   true,
+		},
+		{
+			name:   "password env pair",
+			env:    map[string]string{"SHOPWARE_CLI_API_USERNAME": "user", "SHOPWARE_CLI_API_PASSWORD": "pass"},
+			config: &Config{},
+			want:   true,
+		},
+		{
+			name:   "env pair with nil config",
+			env:    map[string]string{"SHOPWARE_CLI_API_CLIENT_ID": "id", "SHOPWARE_CLI_API_CLIENT_SECRET": "secret"},
+			config: nil,
+			want:   true,
+		},
+		{
+			name:   "half env pair",
+			env:    map[string]string{"SHOPWARE_CLI_API_CLIENT_ID": "id"},
+			config: &Config{},
+			want:   false,
+		},
+		{
+			name: "config only",
+			config: &Config{
+				AdminApi: &ConfigAdminApi{
+					ClientId:     "id",
+					ClientSecret: "secret",
+				},
+			},
+			want: true,
+		},
+		{
+			name: "config with empty fields",
+			config: &Config{
+				AdminApi: &ConfigAdminApi{},
+			},
+			want: false,
+		},
+		{
+			name:   "nothing",
+			config: &Config{},
+			want:   false,
+		},
+		{
+			name:   "nil config",
+			config: nil,
+			want:   false,
+		},
 	}
 
 	for _, tc := range cases {
@@ -248,10 +295,32 @@ func TestAdminAPIURL(t *testing.T) {
 		config *Config
 		want   string
 	}{
-		{name: "env wins", env: "https://env.example", config: &Config{URL: "https://config.example"}, want: "https://env.example"},
-		{name: "config fallback", config: &Config{URL: "https://config.example"}, want: "https://config.example"},
-		{name: "env with nil config", env: "https://env.example", config: nil, want: "https://env.example"},
-		{name: "nothing", config: nil, want: ""},
+		{
+			name: "env wins",
+			env:  "https://env.example",
+			config: &Config{
+				URL: "https://config.example",
+			},
+			want: "https://env.example",
+		},
+		{
+			name: "config fallback",
+			config: &Config{
+				URL: "https://config.example",
+			},
+			want: "https://config.example",
+		},
+		{
+			name:   "env with nil config",
+			env:    "https://env.example",
+			config: nil,
+			want:   "https://env.example",
+		},
+		{
+			name:   "nothing",
+			config: nil,
+			want:   "",
+		},
 	}
 
 	for _, tc := range cases {
@@ -270,13 +339,54 @@ func TestAdminAPIDisableSSLCheck(t *testing.T) {
 		config *Config
 		want   bool
 	}{
-		{name: "env true", env: "true", config: &Config{}, want: true},
-		{name: "env true with nil config", env: "true", config: nil, want: true},
-		{name: "config true", config: &Config{AdminApi: &ConfigAdminApi{DisableSSLCheck: true}}, want: true},
-		{name: "env false keeps config", env: "false", config: &Config{AdminApi: &ConfigAdminApi{DisableSSLCheck: true}}, want: true},
-		{name: "config false", config: &Config{AdminApi: &ConfigAdminApi{}}, want: false},
-		{name: "no admin api", config: &Config{}, want: false},
-		{name: "nil config", config: nil, want: false},
+		{
+			name:   "env true",
+			env:    "true",
+			config: &Config{},
+			want:   true,
+		},
+		{
+			name:   "env true with nil config",
+			env:    "true",
+			config: nil,
+			want:   true,
+		},
+		{
+			name: "config true",
+			config: &Config{
+				AdminApi: &ConfigAdminApi{
+					DisableSSLCheck: true,
+				},
+			},
+			want: true,
+		},
+		{
+			name: "env false keeps config",
+			env:  "false",
+			config: &Config{
+				AdminApi: &ConfigAdminApi{
+					DisableSSLCheck: true,
+				},
+			},
+			want: true,
+		},
+		{
+			name: "config false",
+			config: &Config{
+				AdminApi: &ConfigAdminApi{},
+			},
+			want: false,
+		},
+		{
+			name:   "no admin api",
+			config: &Config{},
+			want:   false,
+		},
+		{
+			name:   "nil config",
+			config: nil,
+			want:   false,
+		},
 	}
 
 	for _, tc := range cases {

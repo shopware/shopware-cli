@@ -70,5 +70,10 @@ func parseVerbatimTag(p *parser, openTok token) (Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &TwigVerbatimNode{Body: body.String(), OpenTrim: openTrim, CloseTrim: closeTrim, Line: startLine}, nil
+	return &TwigVerbatimNode{
+		Body:      body.String(),
+		OpenTrim:  openTrim,
+		CloseTrim: closeTrim,
+		Line:      startLine,
+	}, nil
 }

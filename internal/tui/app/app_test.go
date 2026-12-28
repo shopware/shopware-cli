@@ -14,11 +14,17 @@ import (
 )
 
 func keyPress(code rune) tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: code, Text: string(code)})
+	return tea.KeyPressMsg(tea.Key{
+		Code: code,
+		Text: string(code),
+	})
 }
 
 func ctrlC() tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: 'c', Mod: tea.ModCtrl})
+	return tea.KeyPressMsg(tea.Key{
+		Code: 'c',
+		Mod:  tea.ModCtrl,
+	})
 }
 
 // testOverlay closes on esc, emitting a result.
@@ -76,7 +82,9 @@ func TestOverlayStackNilCloseAndResult(t *testing.T) {
 	assert.True(t, o.inited, "push runs Init")
 	assert.True(t, stack.Open())
 
-	cmd, closed := stack.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}))
+	cmd, closed := stack.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEscape,
+	}))
 	assert.True(t, closed, "returning nil pops the overlay")
 	assert.False(t, stack.Open())
 	require.NotNil(t, cmd)
@@ -84,7 +92,11 @@ func TestOverlayStackNilCloseAndResult(t *testing.T) {
 }
 
 func TestAppQuitKey(t *testing.T) {
-	h := NewHarness(Options{Content: StaticContent{Text: "hello"}}, 40, 10)
+	h := NewHarness(Options{
+		Content: StaticContent{
+			Text: "hello",
+		},
+	}, 40, 10)
 
 	cmd := h.Send(ctrlC())
 	require.NotNil(t, cmd)
@@ -94,8 +106,10 @@ func TestAppQuitKey(t *testing.T) {
 func TestAppRunCallsOnExitWithTheResult(t *testing.T) {
 	var got []error
 	a := New(Options{
-		Content: ContentFunc{OnInit: func() tea.Cmd { return tea.Quit }},
-		OnExit:  func(err error) { got = append(got, err) },
+		Content: ContentFunc{
+			OnInit: func() tea.Cmd { return tea.Quit },
+		},
+		OnExit: func(err error) { got = append(got, err) },
 	})
 
 	_, err := a.Run(tea.WithInput(nil), tea.WithOutput(io.Discard))
@@ -106,7 +120,11 @@ func TestAppRunCallsOnExitWithTheResult(t *testing.T) {
 
 func TestAppQuitCommandOverride(t *testing.T) {
 	intercepted := false
-	h := NewHarness(Options{Content: StaticContent{Text: "hello"}}, 40, 10)
+	h := NewHarness(Options{
+		Content: StaticContent{
+			Text: "hello",
+		},
+	}, 40, 10)
 	h.App.RegisterCommand(Command{
 		ID: CmdQuit,
 		Run: func(*App) tea.Cmd {
@@ -123,10 +141,18 @@ func TestAppQuitCommandOverride(t *testing.T) {
 func TestAppKeyBindingRunsCommand(t *testing.T) {
 	ran := 0
 	h := NewHarness(Options{
-		Content:  StaticContent{Text: "hello"},
-		Bindings: []Binding{{Keys: []string{"r"}, Command: "test.run"}},
+		Content: StaticContent{
+			Text: "hello",
+		},
+		Bindings: []Binding{{
+			Keys:    []string{"r"},
+			Command: "test.run",
+		}},
 	}, 40, 10)
-	h.App.Commands().Register(Command{ID: "test.run", Run: func(*App) tea.Cmd { ran++; return nil }})
+	h.App.Commands().Register(Command{
+		ID:  "test.run",
+		Run: func(*App) tea.Cmd { ran++; return nil },
+	})
 
 	h.Send(keyPress('r'))
 	assert.Equal(t, 1, ran)
@@ -139,9 +165,11 @@ func TestAppKeyBindingRunsCommand(t *testing.T) {
 
 func TestAppChromeAndContent(t *testing.T) {
 	h := NewHarness(Options{
-		Content: StaticContent{Text: "body"},
-		Header:  func(ctx Context) string { return "HEADER" },
-		Footer:  func(ctx Context) string { return "FOOTER" },
+		Content: StaticContent{
+			Text: "body",
+		},
+		Header: func(ctx Context) string { return "HEADER" },
+		Footer: func(ctx Context) string { return "FOOTER" },
 		WindowTitleFunc: func(ctx Context) string {
 			return "my-title"
 		},
@@ -159,9 +187,11 @@ func TestAppChromeAndContent(t *testing.T) {
 
 func TestAppContextMainHeight(t *testing.T) {
 	h := NewHarness(Options{
-		Content: StaticContent{Text: "body"},
-		Header:  func(ctx Context) string { return "H1\nH2" },
-		Footer:  func(ctx Context) string { return "F" },
+		Content: StaticContent{
+			Text: "body",
+		},
+		Header: func(ctx Context) string { return "H1\nH2" },
+		Footer: func(ctx Context) string { return "F" },
 	}, 40, 10)
 
 	ctx := h.App.Context()
@@ -186,7 +216,9 @@ func TestAppOverlayCapturesInput(t *testing.T) {
 		OnView: func(ctx Context) string { return "CONTENT" },
 	}
 
-	h := NewHarness(Options{Content: self}, 40, 10)
+	h := NewHarness(Options{
+		Content: self,
+	}, 40, 10)
 	overlay := &testOverlay{}
 	h.App.PushOverlay(overlay)
 
@@ -195,7 +227,10 @@ func TestAppOverlayCapturesInput(t *testing.T) {
 	h.Send(keyPress('x'))
 	assert.Empty(t, recorded, "keys go to the overlay, not content")
 	require.NotEmpty(t, overlay.seen)
-	h.Send(tea.KeyReleaseMsg(tea.Key{Code: 'x', Text: "x"}))
+	h.Send(tea.KeyReleaseMsg(tea.Key{
+		Code: 'x',
+		Text: "x",
+	}))
 	assert.Zero(t, releasesDelivered, "key releases are also owned by the overlay")
 
 	// Non-input messages reach both overlay and content.
@@ -204,7 +239,9 @@ func TestAppOverlayCapturesInput(t *testing.T) {
 	assert.Contains(t, h.View(), "OVERLAY")
 
 	// esc closes; next key reaches content again.
-	h.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}))
+	h.Send(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEscape,
+	}))
 	assert.False(t, h.App.OverlayOpen())
 	h.Send(keyPress('y'))
 	assert.Equal(t, "y", recorded)
@@ -212,13 +249,17 @@ func TestAppOverlayCapturesInput(t *testing.T) {
 
 func TestAppSwapContent(t *testing.T) {
 	inited := false
-	first := StaticContent{Text: "first"}
+	first := StaticContent{
+		Text: "first",
+	}
 	second := ContentFunc{
 		OnInit: func() tea.Cmd { inited = true; return nil },
 		OnView: func(ctx Context) string { return "second" },
 	}
 
-	h := NewHarness(Options{Content: first}, 40, 5)
+	h := NewHarness(Options{
+		Content: first,
+	}, 40, 5)
 	assert.Contains(t, h.View(), "first")
 
 	_ = h.App.SwapContent(second)
@@ -256,7 +297,9 @@ func TestHarnessRunsInitCommandAndBoundsRecurringCommands(t *testing.T) {
 		},
 	}
 
-	NewHarness(Options{Content: content}, 40, 10)
+	NewHarness(Options{
+		Content: content,
+	}, 40, 10)
 	assert.True(t, initSeen)
 	assert.Positive(t, recurringSeen)
 	assert.LessOrEqual(t, recurringSeen, 100, "recurring commands are bounded")
@@ -265,13 +308,18 @@ func TestHarnessRunsInitCommandAndBoundsRecurringCommands(t *testing.T) {
 func TestNilCommandRegistryRegisterIsSafe(t *testing.T) {
 	var registry *CommandRegistry
 	assert.NotPanics(t, func() {
-		registry.Register(Command{ID: "ignored"})
+		registry.Register(Command{
+			ID: "ignored",
+		})
 	})
 }
 
 func TestSetContentSizesImmediately(t *testing.T) {
 	a := New(Options{})
-	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	a.Update(tea.WindowSizeMsg{
+		Width:  80,
+		Height: 24,
+	})
 
 	leaf := &sizeLeaf{}
 	a.SetContent(leaf)
@@ -287,7 +335,10 @@ func TestSetContentBeforeSizeIsDeferred(t *testing.T) {
 	a.SetContent(leaf)
 	assert.Zero(t, leaf.w, "no size known yet")
 
-	a.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
+	a.Update(tea.WindowSizeMsg{
+		Width:  60,
+		Height: 20,
+	})
 	assert.Equal(t, 60, leaf.w, "the resize sizes the deferred content")
 }
 
@@ -317,8 +368,13 @@ func TestStatusRoundTrip(t *testing.T) {
 
 func TestAppMouseFuncDecidesMouseModePerFrame(t *testing.T) {
 	capture := true
-	a := New(Options{MouseFunc: func() bool { return capture }})
-	a.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
+	a := New(Options{
+		MouseFunc: func() bool { return capture },
+	})
+	a.Update(tea.WindowSizeMsg{
+		Width:  40,
+		Height: 10,
+	})
 
 	assert.Equal(t, tea.MouseModeCellMotion, a.View().MouseMode)
 
@@ -328,40 +384,79 @@ func TestAppMouseFuncDecidesMouseModePerFrame(t *testing.T) {
 
 func TestAppDragSelectsABlockAndCopiesItOnRelease(t *testing.T) {
 	a := New(Options{
-		Mouse:   true,
-		Content: StaticContent{Text: "alpha beta\ngamma delta\nomega"},
+		Mouse: true,
+		Content: StaticContent{
+			Text: "alpha beta\ngamma delta\nomega",
+		},
 	})
-	a.Update(tea.WindowSizeMsg{Width: 20, Height: 5})
+	a.Update(tea.WindowSizeMsg{
+		Width:  20,
+		Height: 5,
+	})
 	a.View()
 
-	_, cmd := a.Update(tea.MouseClickMsg{X: 6, Y: 0, Button: tea.MouseLeft})
+	_, cmd := a.Update(tea.MouseClickMsg{
+		X:      6,
+		Y:      0,
+		Button: tea.MouseLeft,
+	})
 	assert.Nil(t, cmd)
-	a.Update(tea.MouseMotionMsg{X: 10, Y: 1, Button: tea.MouseLeft})
+	a.Update(tea.MouseMotionMsg{
+		X:      10,
+		Y:      1,
+		Button: tea.MouseLeft,
+	})
 
 	assert.Equal(t, "beta\ndelta", selectedText(a.frame, a.selection))
 	assert.NotEqual(t, a.frame, a.View().Content, "the selection is highlighted")
 
-	_, cmd = a.Update(tea.MouseReleaseMsg{X: 10, Y: 1, Button: tea.MouseLeft})
+	_, cmd = a.Update(tea.MouseReleaseMsg{
+		X:      10,
+		Y:      1,
+		Button: tea.MouseLeft,
+	})
 	assert.NotNil(t, cmd, "releasing copies the selection")
 
-	a.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}))
+	a.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEscape,
+	}))
 	assert.Equal(t, a.frame, a.View().Content, "a key press clears the highlight")
 }
 
 func TestAppClickWithoutDragCopiesNothing(t *testing.T) {
-	a := New(Options{Mouse: true, Content: StaticContent{Text: "alpha"}})
-	a.Update(tea.WindowSizeMsg{Width: 20, Height: 5})
+	a := New(Options{
+		Mouse: true,
+		Content: StaticContent{
+			Text: "alpha",
+		},
+	})
+	a.Update(tea.WindowSizeMsg{
+		Width:  20,
+		Height: 5,
+	})
 	a.View()
 
-	a.Update(tea.MouseClickMsg{X: 1, Y: 0, Button: tea.MouseLeft})
-	_, cmd := a.Update(tea.MouseReleaseMsg{X: 1, Y: 0, Button: tea.MouseLeft})
+	a.Update(tea.MouseClickMsg{
+		X:      1,
+		Y:      0,
+		Button: tea.MouseLeft,
+	})
+	_, cmd := a.Update(tea.MouseReleaseMsg{
+		X:      1,
+		Y:      0,
+		Button: tea.MouseLeft,
+	})
 
 	assert.Nil(t, cmd)
 	assert.Equal(t, a.frame, a.View().Content)
 }
 
 func TestAppWheelStillReachesContentWhileSelecting(t *testing.T) {
-	_, consumed := New(Options{Mouse: true}).updateSelection(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	_, consumed := New(Options{
+		Mouse: true,
+	}).updateSelection(tea.MouseWheelMsg{
+		Button: tea.MouseWheelDown,
+	})
 	assert.False(t, consumed)
 }
 
@@ -371,9 +466,13 @@ func TestBackgroundColorReportSwitchesAdaptivePalette(t *testing.T) {
 
 	a := New(Options{})
 
-	a.Update(tea.BackgroundColorMsg{Color: color.White})
+	a.Update(tea.BackgroundColorMsg{
+		Color: color.White,
+	})
 	assert.False(t, tui.HasDarkBackground())
 
-	a.Update(tea.BackgroundColorMsg{Color: color.Black})
+	a.Update(tea.BackgroundColorMsg{
+		Color: color.Black,
+	})
 	assert.True(t, tui.HasDarkBackground())
 }

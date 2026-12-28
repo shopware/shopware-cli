@@ -21,10 +21,21 @@ func newNamelessProjectWizard(t *testing.T) *wizard {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "composer.json"), []byte("{\n    \"require\": {}\n}\n"), 0o644))
 
-	shell, m := newAppWithModel(t.Context(), Options{ProjectRoot: dir, EnvName: "local"})
-	h := &app.Harness{App: shell}
-	h.Send(tea.WindowSizeMsg{Width: 110, Height: 34})
-	return &wizard{Harness: h, m: m}
+	shell, m := newAppWithModel(t.Context(), Options{
+		ProjectRoot: dir,
+		EnvName:     "local",
+	})
+	h := &app.Harness{
+		App: shell,
+	}
+	h.Send(tea.WindowSizeMsg{
+		Width:  110,
+		Height: 34,
+	})
+	return &wizard{
+		Harness: h,
+		m:       m,
+	}
 }
 
 // testReadinessMissingName is a readiness result whose only failure is the
@@ -48,7 +59,9 @@ func wizardAtFailedNameCheck(t *testing.T) *wizard {
 	t.Helper()
 	w := newNamelessProjectWizard(t)
 	w.Send(specialKey(tea.KeyEnter)) // Begin upgrade
-	w.Send(checksDoneMsg{readiness: testReadinessMissingName()})
+	w.Send(checksDoneMsg{
+		readiness: testReadinessMissingName(),
+	})
 	return w
 }
 
@@ -114,7 +127,9 @@ func TestCheckPanelMissingNameCancelKeepsCheckFailing(t *testing.T) {
 	assert.NotContains(t, string(content), `"name"`)
 
 	// A manual recheck does not auto-open the prompt a second time…
-	w.Send(checksDoneMsg{readiness: testReadinessMissingName()})
+	w.Send(checksDoneMsg{
+		readiness: testReadinessMissingName(),
+	})
 	assert.False(t, w.App.OverlayOpen(), "the prompt auto-opens only once per panel visit")
 
 	// …but the failing check keeps offering the fix via "n".

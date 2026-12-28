@@ -19,7 +19,9 @@ import (
 // httpClient is the HTTP client used for the shopware/core Kernel.php lookup. It
 // has a 30-second timeout to prevent indefinite hangs and avoids the shared
 // http.DefaultClient which is not safe to override in tests.
-var httpClient = &http.Client{Timeout: 30 * time.Second}
+var httpClient = &http.Client{
+	Timeout: 30 * time.Second,
+}
 
 // closeResponseBody safely closes an HTTP response body, logging any error.
 func closeResponseBody(ctx context.Context, resp *http.Response) {

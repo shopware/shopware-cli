@@ -149,8 +149,16 @@ func TestGetContentHash_NonScriptFilesInvalidateHash(t *testing.T) {
 
 func TestGetContentHash_FollowsSymlinks(t *testing.T) {
 	cases := map[string]struct{ link, target, sourcePath string }{
-		"directory inside source path": {link: "src/lib", target: "../shared", sourcePath: "src"},
-		"source path itself":           {link: "linked", target: "shared", sourcePath: "linked"},
+		"directory inside source path": {
+			link:       "src/lib",
+			target:     "../shared",
+			sourcePath: "src",
+		},
+		"source path itself": {
+			link:       "linked",
+			target:     "shared",
+			sourcePath: "linked",
+		},
 	}
 
 	for name, tc := range cases {
@@ -165,7 +173,10 @@ func TestGetContentHash_FollowsSymlinks(t *testing.T) {
 			entry := &ExtensionAssetConfigEntry{
 				BasePath: base + "/",
 				AdditionalCaches: []ConfigBuildZipAssetsAdditionalCache{
-					{Path: "Resources/public/custom", SourcePaths: []string{tc.sourcePath}},
+					{
+						Path:        "Resources/public/custom",
+						SourcePaths: []string{tc.sourcePath},
+					},
 				},
 			}
 

@@ -246,15 +246,26 @@ func PreferredPHPInstallation(installations []PHPInstallation) *PHPInstallation 
 func ProbePHPBinary(ctx context.Context, path, source string) (*PHPInstallation, error) {
 	canonical, ok := canonicalExecutable(path)
 	if !ok {
-		return nil, &PHPBinaryError{Path: path, Reason: "is not an executable file"}
+		return nil, &PHPBinaryError{
+			Path:   path,
+			Reason: "is not an executable file",
+		}
 	}
 
 	phpVersion, err := GetPHPVersionOfBinary(ctx, canonical)
 	if err != nil {
-		return nil, &PHPBinaryError{Path: path, Reason: "did not report a PHP version", Err: err}
+		return nil, &PHPBinaryError{
+			Path:   path,
+			Reason: "did not report a PHP version",
+			Err:    err,
+		}
 	}
 
-	return &PHPInstallation{Binary: canonical, Version: phpVersion, Source: source}, nil
+	return &PHPInstallation{
+		Binary:  canonical,
+		Version: phpVersion,
+		Source:  source,
+	}, nil
 }
 
 // canonicalExecutable resolves symlinks and relative segments in path and

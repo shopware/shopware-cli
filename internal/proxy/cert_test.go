@@ -27,7 +27,10 @@ func TestEnsureCertificateCreatesCAAndCert(t *testing.T) {
 	caCert := readTestCertificate(t, info.CAPath)
 	roots := x509.NewCertPool()
 	roots.AddCert(caCert)
-	_, err = cert.Verify(x509.VerifyOptions{Roots: roots, DNSName: "my-shop." + DefaultDomain})
+	_, err = cert.Verify(x509.VerifyOptions{
+		Roots:   roots,
+		DNSName: "my-shop." + DefaultDomain,
+	})
 	assert.NoError(t, err)
 }
 

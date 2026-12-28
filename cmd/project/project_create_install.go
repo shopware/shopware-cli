@@ -61,7 +61,11 @@ func installAndFinalize(cmd *cobra.Command, opts *createOptions, phpConstraint *
 	}
 
 	if opts.useDocker {
-		env, err := dockerpkg.NewEnvironment(opts.projectFolder, dockerpkg.Options{PHP: dockerpkg.PHP{Version: composerInstallPHP}})
+		env, err := dockerpkg.NewEnvironment(opts.projectFolder, dockerpkg.Options{
+			PHP: dockerpkg.PHP{
+				Version: composerInstallPHP,
+			},
+		})
 		if err != nil {
 			return tracking.FailedAt(createStepDockerSetup, err)
 		}
@@ -97,7 +101,9 @@ func newProjectConfig(opts *createOptions, composerInstallPHP string) *shop.Conf
 	if opts.useDocker {
 		shopCfg.Environments["local"].Type = "docker"
 		shopCfg.Docker = &shop.ConfigDocker{
-			PHP: &shop.ConfigDockerPHP{Version: composerInstallPHP},
+			PHP: &shop.ConfigDockerPHP{
+				Version: composerInstallPHP,
+			},
 		}
 	} else if opts.phpVersion != "" {
 		// The version, not the executable path: the same PHP lives elsewhere on
@@ -107,7 +113,9 @@ func newProjectConfig(opts *createOptions, composerInstallPHP string) *shop.Conf
 
 	if opts.selectedDeployment == shop.DeploymentShopwarePaaS {
 		shopCfg.ConfigDeployment = &shop.ConfigDeployment{
-			OpenSearch: &shop.ConfigDeploymentOpenSearch{IndexOnInstall: true},
+			OpenSearch: &shop.ConfigDeploymentOpenSearch{
+				IndexOnInstall: true,
+			},
 		}
 	}
 

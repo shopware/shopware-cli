@@ -34,11 +34,30 @@ func TestProjectDeploymentList(t *testing.T) {
 	var output bytes.Buffer
 	cmd.SetOut(&output)
 	deployedAt := time.Date(2026, 9, 22, 11, 29, 12, 123000000, time.UTC)
-	target := &rolloutHistoryFakeBackend{rollouts: []deployment.Rollout{
-		{Reference: "release-new", Deployment: deployment.Deployment{Reference: "focused-turing"}, Active: true, DeployedAt: &deployedAt},
-		{Reference: "release-old", Deployment: deployment.Deployment{Reference: "clever-hopper"}},
-		{Reference: "release-first", Deployment: deployment.Deployment{Reference: "focused-turing"}},
-	}}
+	target := &rolloutHistoryFakeBackend{
+		rollouts: []deployment.Rollout{
+			{
+				Reference: "release-new",
+				Deployment: deployment.Deployment{
+					Reference: "focused-turing",
+				},
+				Active:     true,
+				DeployedAt: &deployedAt,
+			},
+			{
+				Reference: "release-old",
+				Deployment: deployment.Deployment{
+					Reference: "clever-hopper",
+				},
+			},
+			{
+				Reference: "release-first",
+				Deployment: deployment.Deployment{
+					Reference: "focused-turing",
+				},
+			},
+		},
+	}
 
 	require.NoError(t, runProjectDeploymentList(cmd, target, tui.TableFormatJSON))
 	assert.JSONEq(t, `[
@@ -69,13 +88,15 @@ func TestProjectDeploymentListDisplayNamePreservesJSONReference(t *testing.T) {
 	cmd.SetContext(t.Context())
 	var output bytes.Buffer
 	cmd.SetOut(&output)
-	target := &rolloutHistoryFakeBackend{rollouts: []deployment.Rollout{{
-		Reference: "release-id",
-		Deployment: deployment.Deployment{
-			Reference: "/Users/shyim/Downloads/my-fancy-shop/.shopware-cli/deployments/happy-euclid.tar.gz",
-			Name:      "happy-euclid",
-		},
-	}}}
+	target := &rolloutHistoryFakeBackend{
+		rollouts: []deployment.Rollout{{
+			Reference: "release-id",
+			Deployment: deployment.Deployment{
+				Reference: "/Users/shyim/Downloads/my-fancy-shop/.shopware-cli/deployments/happy-euclid.tar.gz",
+				Name:      "happy-euclid",
+			},
+		}},
+	}
 	require.NoError(t, runProjectDeploymentList(cmd, target, tui.TableFormatTable))
 	assert.Contains(t, output.String(), "happy-euclid")
 	assert.NotContains(t, output.String(), "/Users/")
@@ -99,8 +120,12 @@ func TestProjectDeploymentListShowsPartialHostHistory(t *testing.T) {
 	listErr := errors.New("web-2 state unknown: unreachable")
 	target := &rolloutHistoryFakeBackend{
 		rollouts: []deployment.Rollout{{
-			Host: "web-1", Reference: "release-id",
-			Deployment: deployment.Deployment{Reference: "happy-euclid"}, Active: true,
+			Host:      "web-1",
+			Reference: "release-id",
+			Deployment: deployment.Deployment{
+				Reference: "happy-euclid",
+			},
+			Active: true,
 		}},
 		err: listErr,
 	}

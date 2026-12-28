@@ -56,7 +56,9 @@ func (m *Model) beginPrepare() (app.Content, tea.Cmd) {
 	if m.activePrepareGen != nil {
 		m.activePrepareGen.Store(int64(m.prepareGen))
 	}
-	m.prepare = prepareState{gen: m.prepareGen}
+	m.prepare = prepareState{
+		gen: m.prepareGen,
+	}
 	target := m.check.target()
 	return m, tea.Batch(
 		envStatusCmd(m.commandContext(), m.opts.Executor, m.prepareGen),
@@ -270,8 +272,14 @@ func newSecurityAuditPrompt() *prompt.Overlay {
 		Danger:  true,
 		Default: 1,
 		Choices: []prompt.Choice{
-			{ID: "continue", Label: "Continue without security audit"},
-			{ID: "cancel", Label: "Cancel"},
+			{
+				ID:    "continue",
+				Label: "Continue without security audit",
+			},
+			{
+				ID:    "cancel",
+				Label: "Cancel",
+			},
 		},
 	})
 }
@@ -454,7 +462,10 @@ func (m *Model) viewPrepareLeft() string {
 
 	table := strings.Join(rows, "\n")
 	bar := tui.NewScrollbar(tui.ScrollbarOptions{
-		Total: len(m.prepare.results), Visible: visible, Offset: m.prepare.scroll, Height: len(rows),
+		Total:   len(m.prepare.results),
+		Visible: visible,
+		Offset:  m.prepare.scroll,
+		Height:  len(rows),
 	}).Render()
 	if bar != "" {
 		table = tui.JoinColumns(table, bar, 1)
@@ -526,7 +537,10 @@ func (m *Model) renderSystemChecks() string {
 			style = okStyle
 		}
 		b.WriteString(tui.NewCheckRow(tui.CheckRowOptions{
-			State: dotState(state), Label: label, Value: style.Render(value), LabelWidth: 36,
+			State:      dotState(state),
+			Label:      label,
+			Value:      style.Render(value),
+			LabelWidth: 36,
 		}).Render())
 		b.WriteString("\n")
 	}

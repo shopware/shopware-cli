@@ -12,7 +12,9 @@ func TestConfigDeploymentHookUnmarshalString(t *testing.T) {
 	var d ConfigDeployment
 	require.NoError(t, yaml.Unmarshal([]byte("hooks:\n  pre: |\n    echo hi\n"), &d))
 
-	assert.Equal(t, []ConfigDeploymentHookStep{{Script: "echo hi\n"}}, d.Hooks.Pre.Steps)
+	assert.Equal(t, []ConfigDeploymentHookStep{{
+		Script: "echo hi\n",
+	}}, d.Hooks.Pre.Steps)
 }
 
 func TestConfigDeploymentHookUnmarshalEmptyString(t *testing.T) {
@@ -34,8 +36,14 @@ func TestConfigDeploymentHookUnmarshalStepList(t *testing.T) {
 	require.NoError(t, yaml.Unmarshal([]byte(yml), &d))
 
 	assert.Equal(t, []ConfigDeploymentHookStep{
-		{Title: "Warm up the cache", Script: "bin/console cache:warmup"},
-		{Title: "Notify the team", Script: "./notify.sh"},
+		{
+			Title:  "Warm up the cache",
+			Script: "bin/console cache:warmup",
+		},
+		{
+			Title:  "Notify the team",
+			Script: "./notify.sh",
+		},
 	}, d.Hooks.Post.Steps)
 }
 
@@ -49,8 +57,12 @@ func TestConfigDeploymentHookUnmarshalStringListShorthand(t *testing.T) {
 	require.NoError(t, yaml.Unmarshal([]byte(yml), &d))
 
 	assert.Equal(t, []ConfigDeploymentHookStep{
-		{Script: "echo first"},
-		{Script: "echo second"},
+		{
+			Script: "echo first",
+		},
+		{
+			Script: "echo second",
+		},
 	}, d.Hooks.PreUpdate.Steps)
 }
 

@@ -123,11 +123,15 @@ func (p *process) reap(stopCancellation func()) {
 // outcome reports the exit code in the result and only the runtime's own
 // failures as the error. The consumer decides what an unsuccessful exit means.
 func (p *process) outcome(waitErr, outputErr, cancellation error) (runtime.Result, error) {
-	result := runtime.Result{ExitCode: -1}
+	result := runtime.Result{
+		ExitCode: -1,
+	}
 	if state := p.cmd.ProcessState; state != nil {
 		result.ExitCode = state.ExitCode()
 		result.Signal = terminationSignal(state)
-		result.Usage = &runtime.ResourceUsage{CPUTime: state.UserTime() + state.SystemTime()}
+		result.Usage = &runtime.ResourceUsage{
+			CPUTime: state.UserTime() + state.SystemTime(),
+		}
 	}
 
 	var exitErr *exec.ExitError

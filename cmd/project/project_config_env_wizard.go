@@ -55,7 +55,12 @@ type envWizard struct {
 }
 
 func newEnvWizard(cmd *cobra.Command, configPath string) *envWizard {
-	return &envWizard{cmd: cmd, configPath: configPath, out: cmd.OutOrStdout(), notReady: map[string]bool{}}
+	return &envWizard{
+		cmd:        cmd,
+		configPath: configPath,
+		out:        cmd.OutOrStdout(),
+		notReady:   map[string]bool{},
+	}
 }
 
 // direct maps the outcome of a single workflow to the result of a subcommand.
@@ -81,7 +86,10 @@ func (w *envWizard) run(groups ...*huh.Group) error {
 			if field, ok := form.GetFocusedField().(interface{ GetFiltering() bool }); ok && field.GetFiltering() {
 				return msg
 			}
-			return tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
+			return tea.KeyPressMsg{
+				Code: 'c',
+				Mod:  tea.ModCtrl,
+			}
 		}
 		return msg
 	})).

@@ -268,7 +268,9 @@ func (c *ConfigAnonymize) UnmarshalYAML(value *yaml.Node) error {
 	decoded := struct {
 		*plain  `yaml:",inline"`
 		Unknown map[string]yaml.Node `yaml:",inline"`
-	}{plain: (*plain)(c)}
+	}{
+		plain: (*plain)(c),
+	}
 	// Node.Decode has no KnownFields option. An inline map captures unknown keys
 	// using the struct's YAML tags without making the rest of the config strict.
 	if err := value.Decode(&decoded); err != nil {
@@ -323,12 +325,18 @@ func readExtensionConfig(ctx context.Context, dir string) (*Config, error) {
 
 	fileHandle, err := os.ReadFile(config.storageLocation)
 	if err != nil {
-		return nil, &ConfigError{Path: config.storageLocation, Err: err}
+		return nil, &ConfigError{
+			Path: config.storageLocation,
+			Err:  err,
+		}
 	}
 
 	err = yaml.Unmarshal(fileHandle, &config)
 	if err != nil {
-		return nil, &ConfigError{Path: config.storageLocation, Err: err}
+		return nil, &ConfigError{
+			Path: config.storageLocation,
+			Err:  err,
+		}
 	}
 
 	if config.CompatibilityDate == "" {
@@ -338,7 +346,10 @@ func readExtensionConfig(ctx context.Context, dir string) (*Config, error) {
 
 	err = validateExtensionConfig(config)
 	if err != nil {
-		return nil, &ConfigError{Path: config.storageLocation, Err: err}
+		return nil, &ConfigError{
+			Path: config.storageLocation,
+			Err:  err,
+		}
 	}
 
 	return config, nil

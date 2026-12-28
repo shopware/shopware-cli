@@ -139,7 +139,10 @@ func TestCreateThemeFiles(t *testing.T) {
 func TestCreateFileWithScaffoldingErrors(t *testing.T) {
 	t.Run("destination file already exists", func(t *testing.T) {
 		extensionDir := filepath.Join(t.TempDir(), "MyVendorMyExtension")
-		file := scaffoldingFile{Path: filepath.Join("src", "MyExtension.php"), StubPath: "stubs/plugin_class.php.tmpl"}
+		file := scaffoldingFile{
+			Path:     filepath.Join("src", "MyExtension.php"),
+			StubPath: "stubs/plugin_class.php.tmpl",
+		}
 		data := createScaffoldingData("MyVendor", "MyExtension")
 
 		require.NoError(t, createFileWithScaffolding(extensionDir, file, data))
@@ -148,7 +151,10 @@ func TestCreateFileWithScaffoldingErrors(t *testing.T) {
 
 	t.Run("stub file does not exist", func(t *testing.T) {
 		extensionDir := filepath.Join(t.TempDir(), "MyVendorMyExtension")
-		file := scaffoldingFile{Path: filepath.Join("src", "MyExtension.php"), StubPath: "stubs/does_not_exist.tmpl"}
+		file := scaffoldingFile{
+			Path:     filepath.Join("src", "MyExtension.php"),
+			StubPath: "stubs/does_not_exist.tmpl",
+		}
 		data := createScaffoldingData("MyVendor", "MyExtension")
 
 		assert.ErrorContains(t, createFileWithScaffolding(extensionDir, file, data), "stub")
@@ -157,7 +163,10 @@ func TestCreateFileWithScaffoldingErrors(t *testing.T) {
 
 func TestCreateFileWithScaffolding(t *testing.T) {
 	extensionDir := filepath.Join(t.TempDir(), "MyVendorMyExtension")
-	file := scaffoldingFile{Path: filepath.Join("src", "MyExtension.php"), StubPath: "stubs/plugin_class.php.tmpl"}
+	file := scaffoldingFile{
+		Path:     filepath.Join("src", "MyExtension.php"),
+		StubPath: "stubs/plugin_class.php.tmpl",
+	}
 	data := createScaffoldingData("MyVendor", "MyExtension")
 
 	require.NoError(t, createFileWithScaffolding(extensionDir, file, data))

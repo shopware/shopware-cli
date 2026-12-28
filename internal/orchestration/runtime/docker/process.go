@@ -132,7 +132,9 @@ func (p *disposableProcess) reap(ctx context.Context) {
 	_, clientErr := p.client.Wait()
 	close(p.exited)
 
-	result := runtime.Result{ExitCode: -1}
+	result := runtime.Result{
+		ExitCode: -1,
+	}
 
 	// A client that cancellation ended leaves no exit code to read. A client
 	// that returned by itself does, also when the context ended just after.

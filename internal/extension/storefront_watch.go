@@ -273,7 +273,9 @@ func ResolveStorefrontWatcherOptions(ctx context.Context, cmdExecutor executor.E
 		return StorefrontWatcherOptions{}, fmt.Errorf("no theme assigned to sales channel %s", picked.Name)
 	}
 
-	out := StorefrontWatcherOptions{ThemeID: theme.Id}
+	out := StorefrontWatcherOptions{
+		ThemeID: theme.Id,
+	}
 	if len(picked.Domains) > 0 {
 		out.DomainURL = picked.Domains[0].Url
 	}
@@ -307,7 +309,11 @@ func pickSalesChannel(ctx context.Context, channels []adminSdk.SalesChannel, sal
 		if len(sc.Domains) > 0 {
 			detail = sc.Domains[0].Url
 		}
-		items[i] = tui.FilterSelectItem{Label: sc.Name, Detail: detail, Value: sc.Id}
+		items[i] = tui.FilterSelectItem{
+			Label:  sc.Name,
+			Detail: detail,
+			Value:  sc.Id,
+		}
 	}
 
 	chosenID, err := tui.FilterSelect(ctx,

@@ -194,12 +194,18 @@ func applyProfilerEnv(webEnv yamlMap[string], e *Environment) yamlMap[string] {
 
 func webDependencies(e *Environment) yamlMap[composeDependency] {
 	dependsOn := yamlMap[composeDependency]{}.
-		set(ServiceDatabase, composeDependency{Condition: "service_healthy"})
+		set(ServiceDatabase, composeDependency{
+			Condition: "service_healthy",
+		})
 	if e.features.needsRedis() {
-		dependsOn = dependsOn.set(ServiceCache, composeDependency{Condition: "service_healthy"})
+		dependsOn = dependsOn.set(ServiceCache, composeDependency{
+			Condition: "service_healthy",
+		})
 	}
 	if e.features.S3 {
-		dependsOn = dependsOn.set(ServiceStorageInit, composeDependency{Condition: "service_completed_successfully"})
+		dependsOn = dependsOn.set(ServiceStorageInit, composeDependency{
+			Condition: "service_completed_successfully",
+		})
 	}
 
 	return dependsOn

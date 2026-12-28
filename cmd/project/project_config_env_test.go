@@ -114,7 +114,11 @@ environments:
 	require.NoError(t, err)
 	env, err := project.Config.ResolveEnvironment("staging")
 	require.NoError(t, err)
-	require.NoError(t, project.Store.Record(env, environment.Result{Name: "staging", Ready: false, Reason: "unreachable"}))
+	require.NoError(t, project.Store.Record(env, environment.Result{
+		Name:   "staging",
+		Ready:  false,
+		Reason: "unreachable",
+	}))
 
 	cmd := &cobra.Command{}
 	cmd.SetOut(&bytes.Buffer{})

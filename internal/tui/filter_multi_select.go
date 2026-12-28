@@ -250,10 +250,22 @@ func (m *filterMultiSelectModel) render() string {
 
 	b.WriteString("\n")
 	b.WriteString(ShortcutBar(
-		Shortcut{Key: "↑/↓", Label: "Move"},
-		Shortcut{Key: "space", Label: "Toggle"},
-		Shortcut{Key: "enter", Label: "Confirm"},
-		Shortcut{Key: "esc", Label: "Cancel"},
+		Shortcut{
+			Key:   "↑/↓",
+			Label: "Move",
+		},
+		Shortcut{
+			Key:   "space",
+			Label: "Toggle",
+		},
+		Shortcut{
+			Key:   "enter",
+			Label: "Confirm",
+		},
+		Shortcut{
+			Key:   "esc",
+			Label: "Cancel",
+		},
 	))
 
 	return b.String()

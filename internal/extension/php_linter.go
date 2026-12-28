@@ -93,7 +93,9 @@ func validatePHPFiles(c context.Context, ext Extension, check validation.Check, 
 				return nil //nolint:nilerr
 			}
 
-			diags, err := phplint.Lint(relPath, content, phplint.Options{PHPVersion: ver})
+			diags, err := phplint.Lint(relPath, content, phplint.Options{
+				PHPVersion: ver,
+			})
 			if err != nil {
 				check.AddResult(validation.CheckResult{
 					Path:       relPath,

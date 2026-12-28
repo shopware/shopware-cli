@@ -171,9 +171,13 @@ func (c *Checker) Check(ctx context.Context) Status {
 	case err != nil && onDisk == "":
 		// The plugin can be known to the shop alone, so without the shop its
 		// absence from the project files proves nothing.
-		return Status{State: StateUnknown}
+		return Status{
+			State: StateUnknown,
+		}
 	case listed == nil && onDisk == "":
-		return Status{State: StateMissing}
+		return Status{
+			State: StateMissing,
+		}
 	}
 
 	installed := onDisk
@@ -182,7 +186,11 @@ func (c *Checker) Check(ctx context.Context) Status {
 		installed = listed.Version
 	}
 
-	status := Status{Version: strings.TrimPrefix(installed, "v"), Latest: c.latestVersion(ctx), Package: pkg}
+	status := Status{
+		Version: strings.TrimPrefix(installed, "v"),
+		Latest:  c.latestVersion(ctx),
+		Package: pkg,
+	}
 
 	switch {
 	case err == nil && !listed.active():

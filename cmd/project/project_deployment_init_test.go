@@ -42,17 +42,23 @@ func TestRunProjectDeploymentInit(t *testing.T) {
 	assert.True(t, fake.guided)
 
 	expected := errors.New("initialization failed")
-	fake = &deploymentInitFakeBackend{err: expected}
+	fake = &deploymentInitFakeBackend{
+		err: expected,
+	}
 	require.ErrorIs(t, runProjectDeploymentInit(cmd, fake), expected)
 	assert.True(t, fake.called)
 	assert.False(t, fake.guided)
 
-	fake = &deploymentInitFakeBackend{err: deployment.ErrInitializationCanceled}
+	fake = &deploymentInitFakeBackend{
+		err: deployment.ErrInitializationCanceled,
+	}
 	require.NoError(t, runProjectDeploymentInit(cmd, fake))
 	assert.True(t, fake.called)
 	assert.False(t, fake.guided)
 
-	fake = &deploymentInitFakeBackend{guideErr: io.ErrClosedPipe}
+	fake = &deploymentInitFakeBackend{
+		guideErr: io.ErrClosedPipe,
+	}
 	require.ErrorIs(t, runProjectDeploymentInit(cmd, fake), io.ErrClosedPipe)
 	assert.True(t, fake.guided)
 

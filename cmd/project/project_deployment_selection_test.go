@@ -37,8 +37,16 @@ func (f *deploymentCandidateFakeBackend) RollbackCandidates(context.Context) ([]
 
 func TestDeploymentCandidateSources(t *testing.T) {
 	backend := &deploymentCandidateFakeBackend{
-		local:  []deployment.Candidate{{Deployment: deployment.Deployment{Reference: "local-build"}}},
-		remote: []deployment.Candidate{{Deployment: deployment.Deployment{Reference: "remote-build"}}},
+		local: []deployment.Candidate{{
+			Deployment: deployment.Deployment{
+				Reference: "local-build",
+			},
+		}},
+		remote: []deployment.Candidate{{
+			Deployment: deployment.Deployment{
+				Reference: "remote-build",
+			},
+		}},
 	}
 	local, err := deploymentSelectionCandidates(t.Context(), backend, rolloutSelection)
 	require.NoError(t, err)
@@ -113,8 +121,22 @@ func TestDeploymentPicker(t *testing.T) {
 		built := activated.Add(-4 * time.Minute)
 		created := activated.Add(-time.Hour)
 		candidates := []deployment.Candidate{
-			{Deployment: deployment.Deployment{Reference: "current-id", Name: "Current build"}, Active: true, BuiltAt: &built, CreatedAt: &created, DeployedAt: &activated},
-			{Deployment: deployment.Deployment{Reference: "older-id", Name: "Previous build"}},
+			{
+				Deployment: deployment.Deployment{
+					Reference: "current-id",
+					Name:      "Current build",
+				},
+				Active:     true,
+				BuiltAt:    &built,
+				CreatedAt:  &created,
+				DeployedAt: &activated,
+			},
+			{
+				Deployment: deployment.Deployment{
+					Reference: "older-id",
+					Name:      "Previous build",
+				},
+			},
 		}
 		var selected deployment.Deployment
 		form := deploymentPickerForm(cmd, candidates, kind, &selected).WithAccessible(true)
@@ -137,8 +159,13 @@ func TestDeploymentCandidateRelativeAges(t *testing.T) {
 	built := now.Add(-5 * time.Minute)
 	created := now.Add(-48 * time.Hour)
 	candidate := deployment.Candidate{
-		Deployment: deployment.Deployment{Reference: "build-id"},
-		BuiltAt:    &built, CreatedAt: &created, DeployedAt: &now, Active: true,
+		Deployment: deployment.Deployment{
+			Reference: "build-id",
+		},
+		BuiltAt:    &built,
+		CreatedAt:  &created,
+		DeployedAt: &now,
+		Active:     true,
 	}
 	assert.Equal(t, "build-id — built 5 minutes ago (active)", deploymentCandidateLabel(candidate, rolloutSelection, now))
 	assert.Equal(t, "build-id — created 2 days ago (active)", deploymentCandidateLabel(candidate, rollbackSelection, now))
@@ -161,8 +188,16 @@ func TestDeploymentPickerPreselectsNewestBuild(t *testing.T) {
 	cmd.SetIn(strings.NewReader("\n"))
 	cmd.SetErr(new(bytes.Buffer))
 	candidates := []deployment.Candidate{
-		{Deployment: deployment.Deployment{Reference: "newest-build"}},
-		{Deployment: deployment.Deployment{Reference: "older-build"}},
+		{
+			Deployment: deployment.Deployment{
+				Reference: "newest-build",
+			},
+		},
+		{
+			Deployment: deployment.Deployment{
+				Reference: "older-build",
+			},
+		},
 	}
 	var selected deployment.Deployment
 	form := deploymentPickerForm(cmd, candidates, rolloutSelection, &selected).WithAccessible(true)
@@ -180,8 +215,15 @@ func TestDeploymentPickerCancellation(t *testing.T) {
 		cmd.SetIn(strings.NewReader("\x03"))
 		cmd.SetOut(new(bytes.Buffer))
 		cmd.SetErr(new(bytes.Buffer))
-		candidates := []deployment.Candidate{{Deployment: deployment.Deployment{Reference: "unused"}}}
-		backend := &deploymentCandidateFakeBackend{local: candidates, remote: candidates}
+		candidates := []deployment.Candidate{{
+			Deployment: deployment.Deployment{
+				Reference: "unused",
+			},
+		}}
+		backend := &deploymentCandidateFakeBackend{
+			local:  candidates,
+			remote: candidates,
+		}
 		selected, ok, err := selectDeployment(cmd, backend, nil, kind)
 		require.NoError(t, err)
 		assert.False(t, ok)

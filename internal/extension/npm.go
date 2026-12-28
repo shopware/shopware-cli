@@ -122,7 +122,9 @@ func InstallNodeModulesOfConfigs(ctx context.Context, cfgs ExtensionAssetConfig,
 func processNpmInstallJob(ctx context.Context, assetConfig AssetBuildConfig, job npmInstallJob) npmInstallResult {
 	npmPackage, err := npm.ReadPackage(job.npmPath)
 	if err != nil {
-		return npmInstallResult{err: err}
+		return npmInstallResult{
+			err: err,
+		}
 	}
 
 	logging.FromContext(ctx).Infof("Installing npm dependencies in %s %s\n", job.npmPath, job.additionalText)
@@ -135,7 +137,9 @@ func processNpmInstallJob(ctx context.Context, assetConfig AssetBuildConfig, job
 	}
 
 	if err := npm.InstallDependencies(ctx, exec, npmPackage, job.additionalNpmParams...); err != nil {
-		return npmInstallResult{err: err}
+		return npmInstallResult{
+			err: err,
+		}
 	}
 
 	return npmInstallResult{

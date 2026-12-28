@@ -25,11 +25,17 @@ func getTestPlugin(tempDir string) PlatformPlugin {
 			Autoload: struct {
 				Psr0 map[string]string `json:"psr-0"`
 				Psr4 map[string]string `json:"psr-4"`
-			}{Psr0: map[string]string{"FroshTools\\": "src/"}, Psr4: map[string]string{"FroshTools\\": "src/"}},
+			}{
+				Psr0: map[string]string{"FroshTools\\": "src/"},
+				Psr4: map[string]string{"FroshTools\\": "src/"},
+			},
 			Authors: []struct {
 				Name     string `json:"name"`
 				Homepage string `json:"homepage"`
-			}{{Name: "Frosh", Homepage: "https://frosh.io"}},
+			}{{
+				Name:     "Frosh",
+				Homepage: "https://frosh.io",
+			}},
 			Type: "shopware-platform-plugin",
 			Extra: platformComposerJsonExtra{
 				ShopwarePluginClass: "FroshTools\\FroshTools",

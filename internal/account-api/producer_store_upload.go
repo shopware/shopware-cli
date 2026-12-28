@@ -103,8 +103,14 @@ func UploadExtension(ctx context.Context, producer ProducerAPI, zipExt extension
 			Version:          zipVersion.String(),
 			SoftwareVersions: matchingVersions,
 			Changelogs: []ExtensionUpdateChangelog{
-				{Locale: "de_DE", Text: changelog.German},
-				{Locale: "en_GB", Text: changelog.English},
+				{
+					Locale: "de_DE",
+					Text:   changelog.German,
+				},
+				{
+					Locale: "en_GB",
+					Text:   changelog.English,
+				},
 			},
 		}
 
@@ -125,8 +131,14 @@ func UploadExtension(ctx context.Context, producer ProducerAPI, zipExt extension
 		Id:               foundBinary.Id,
 		SoftwareVersions: matchingVersions,
 		Changelogs: []ExtensionUpdateChangelog{
-			{Locale: "de_DE", Text: changelog.German},
-			{Locale: "en_GB", Text: changelog.English},
+			{
+				Locale: "de_DE",
+				Text:   changelog.German,
+			},
+			{
+				Locale: "en_GB",
+				Text:   changelog.English,
+			},
 		},
 	}
 

@@ -63,13 +63,23 @@ type yamlMap[T any] []yamlEntry[T]
 // Set appends a key/value pair and returns the extended map, so entries can be
 // chained in emission order.
 func (m yamlMap[T]) set(key string, value T) yamlMap[T] {
-	return append(m, yamlEntry[T]{Key: key, Value: value})
+	return append(m, yamlEntry[T]{
+		Key:   key,
+		Value: value,
+	})
 }
 
 func (m yamlMap[T]) MarshalYAML() (any, error) {
-	node := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	node := &yaml.Node{
+		Kind: yaml.MappingNode,
+		Tag:  "!!map",
+	}
 	for _, entry := range m {
-		key := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: entry.Key}
+		key := &yaml.Node{
+			Kind:  yaml.ScalarNode,
+			Tag:   "!!str",
+			Value: entry.Key,
+		}
 		var value yaml.Node
 		if err := value.Encode(entry.Value); err != nil {
 			return nil, err

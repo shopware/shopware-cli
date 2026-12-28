@@ -216,25 +216,53 @@ func TestNamespaceHelpers(t *testing.T) {
 
 	assert.Equal(t, "plain", localName("plain"))
 	assert.Equal(t, "name", localName("x:name"))
-	assert.Equal(t, xml.Name{Space: "urn:missing", Local: "flag"}, attrNameForMarshal(xml.Name{Space: "urn:missing", Local: "flag"}, nil))
+	assert.Equal(t, xml.Name{
+		Space: "urn:missing",
+		Local: "flag",
+	}, attrNameForMarshal(xml.Name{
+		Space: "urn:missing",
+		Local: "flag",
+	}, nil))
 }
 
 func TestMarshalErrorPaths(t *testing.T) {
-	_, err := (&Document{nodes: []node{tokenNode(xml.EndElement{Name: xml.Name{Local: "orphan"}})}}).MarshalIndent("", "")
+	_, err := (&Document{
+		nodes: []node{tokenNode(xml.EndElement{
+			Name: xml.Name{
+				Local: "orphan",
+			},
+		})},
+	}).MarshalIndent("", "")
 	require.Error(t, err)
 
-	_, err = (&Document{nodes: []node{tokenNode(xml.StartElement{Name: xml.Name{Local: "open"}})}}).MarshalIndent("", "")
+	_, err = (&Document{
+		nodes: []node{tokenNode(xml.StartElement{
+			Name: xml.Name{
+				Local: "open",
+			},
+		})},
+	}).MarshalIndent("", "")
 	require.Error(t, err)
 
 	encoder := xml.NewEncoder(&bytes.Buffer{})
-	err = encodeElement(encoder, &Element{start: xml.StartElement{Name: xml.Name{}}})
+	err = encodeElement(encoder, &Element{
+		start: xml.StartElement{
+			Name: xml.Name{},
+		},
+	})
 	require.Error(t, err)
 
 	encoder = xml.NewEncoder(&bytes.Buffer{})
 	err = encodeElement(encoder, &Element{
-		start: xml.StartElement{Name: xml.Name{Local: "root"}},
+		start: xml.StartElement{
+			Name: xml.Name{
+				Local: "root",
+			},
+		},
 		children: []node{
-			tokenNode(xml.ProcInst{Target: "xml"}),
+			tokenNode(xml.ProcInst{
+				Target: "xml",
+			}),
 		},
 	})
 	require.Error(t, err)
@@ -245,11 +273,22 @@ func TestCloneTokenCases(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, xml.Directive("DOCTYPE manifest"), cloned)
 
-	cloned, ok = cloneToken(xml.StartElement{Name: xml.Name{Local: "manifest"}})
+	cloned, ok = cloneToken(xml.StartElement{
+		Name: xml.Name{
+			Local: "manifest",
+		},
+	})
 	require.True(t, ok)
-	assert.Equal(t, xml.StartElement{Name: xml.Name{Local: "manifest"}}, cloned)
+	assert.Equal(t, xml.StartElement{
+		Name: xml.Name{
+			Local: "manifest",
+		},
+	}, cloned)
 
-	cloned, ok = cloneToken(xml.ProcInst{Target: "xml", Inst: []byte(`version="1.0"`)})
+	cloned, ok = cloneToken(xml.ProcInst{
+		Target: "xml",
+		Inst:   []byte(`version="1.0"`),
+	})
 	assert.False(t, ok)
 	assert.Nil(t, cloned)
 }

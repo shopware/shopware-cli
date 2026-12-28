@@ -60,7 +60,9 @@ func (s StyleLint) run(
 	runDirectories(ctx, paths, func(directory string) {
 		hasSCSS, err := hasSCSSFiles(ctx, directory)
 		if err != nil {
-			execution.Fail(&ToolError{Err: fmt.Errorf("cannot find SCSS files: %w", err)})
+			execution.Fail(&ToolError{
+				Err: fmt.Errorf("cannot find SCSS files: %w", err),
+			})
 			return
 		}
 		if !hasSCSS {
@@ -70,10 +72,14 @@ func (s StyleLint) run(
 		s.runDirectory(ctx, config, execution, directory, fix)
 	})
 	if !ran.Load() {
-		return ToolSummary{SkipReason: "no SCSS source files"}
+		return ToolSummary{
+			SkipReason: "no SCSS source files",
+		}
 	}
 	if fix {
-		return ToolSummary{ChangeAction: ChangeActionFixed}
+		return ToolSummary{
+			ChangeAction: ChangeActionFixed,
+		}
 	}
 	return ToolSummary{}
 }
@@ -119,9 +125,11 @@ func (s StyleLint) runDirectory(
 
 func parseStylelintReport(subprocess SubprocessResult, root string) parsedToolReport {
 	if !expectedExit(subprocess.Err, 2) {
-		return parsedToolReport{errors: []error{
-			fmt.Errorf("cannot run stylelint in %s: %w", subprocess.Dir, subprocess.Err),
-		}}
+		return parsedToolReport{
+			errors: []error{
+				fmt.Errorf("cannot run stylelint in %s: %w", subprocess.Dir, subprocess.Err),
+			},
+		}
 	}
 
 	output := subprocess.Stdout
@@ -130,14 +138,18 @@ func parseStylelintReport(subprocess SubprocessResult, root string) parsedToolRe
 	}
 	var parsed stylelintOutput
 	if err := json.Unmarshal([]byte(output), &parsed); err != nil {
-		return parsedToolReport{errors: []error{
-			fmt.Errorf("cannot parse stylelint output in %s: %w", subprocess.Dir, err),
-		}}
+		return parsedToolReport{
+			errors: []error{
+				fmt.Errorf("cannot parse stylelint output in %s: %w", subprocess.Dir, err),
+			},
+		}
 	}
 	if parsed == nil {
-		return parsedToolReport{errors: []error{
-			errors.New("cannot parse stylelint output: expected a report array"),
-		}}
+		return parsedToolReport{
+			errors: []error{
+				errors.New("cannot parse stylelint output: expected a report array"),
+			},
+		}
 	}
 
 	var report parsedToolReport

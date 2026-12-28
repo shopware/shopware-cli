@@ -79,7 +79,10 @@ func TestPHPCSFixerGetConfigPath(t *testing.T) {
 
 func TestPHPCSFixerFormatComposerManifest(t *testing.T) {
 	t.Run("missing manifest skips formatting", func(t *testing.T) {
-		result := runFormatTool(t, local.New(), PHPCSFixer{}, ToolConfig{RootDir: t.TempDir(), SourceDirectories: []string{"src"}}, false)
+		result := runFormatTool(t, local.New(), PHPCSFixer{}, ToolConfig{
+			RootDir:           t.TempDir(),
+			SourceDirectories: []string{"src"},
+		}, false)
 
 		assert.Empty(t, result.Errors)
 		assert.Empty(t, result.Findings)
@@ -90,7 +93,10 @@ func TestPHPCSFixerFormatComposerManifest(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "not-a-directory")
 		require.NoError(t, os.WriteFile(root, nil, 0o644))
 
-		result := runFormatTool(t, local.New(), PHPCSFixer{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}}, false)
+		result := runFormatTool(t, local.New(), PHPCSFixer{}, ToolConfig{
+			RootDir:           root,
+			SourceDirectories: []string{root},
+		}, false)
 
 		var pathErr *os.PathError
 		require.ErrorAs(t, result.Errors[0], &pathErr)
@@ -111,12 +117,38 @@ func TestPHPCSFixerDiagnostics(t *testing.T) {
 		err    error
 		want   string
 	}{
-		{name: "extracts diagnostics after progress", stderr: "Progress\n\n" + diagnostics + "\n", want: diagnostics},
-		{name: "ignores normal stderr and formatting differences", stderr: "Progress\n", err: formattingDifferences},
-		{name: "invalid syntax falls back to stderr", stderr: " Syntax error \n", err: invalidSyntax, want: "Syntax error"},
-		{name: "invalid syntax falls back to process error", err: invalidSyntax, want: invalidSyntax.Error()},
-		{name: "combined findings include invalid syntax", err: combinedFindings, want: combinedFindings.Error()},
-		{name: "wrapped invalid syntax error", stderr: "Syntax error", err: errors.Join(errors.New("formatter failed"), invalidSyntax), want: "Syntax error"},
+		{
+			name:   "extracts diagnostics after progress",
+			stderr: "Progress\n\n" + diagnostics + "\n",
+			want:   diagnostics,
+		},
+		{
+			name:   "ignores normal stderr and formatting differences",
+			stderr: "Progress\n",
+			err:    formattingDifferences,
+		},
+		{
+			name:   "invalid syntax falls back to stderr",
+			stderr: " Syntax error \n",
+			err:    invalidSyntax,
+			want:   "Syntax error",
+		},
+		{
+			name: "invalid syntax falls back to process error",
+			err:  invalidSyntax,
+			want: invalidSyntax.Error(),
+		},
+		{
+			name: "combined findings include invalid syntax",
+			err:  combinedFindings,
+			want: combinedFindings.Error(),
+		},
+		{
+			name:   "wrapped invalid syntax error",
+			stderr: "Syntax error",
+			err:    errors.Join(errors.New("formatter failed"), invalidSyntax),
+			want:   "Syntax error",
+		},
 	}
 
 	for _, tt := range tests {

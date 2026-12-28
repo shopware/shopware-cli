@@ -67,7 +67,9 @@ func generateProjectSchema() error {
 }
 
 func generateExtensionSchema() error {
-	r := jsonschema.Reflector{Namer: nameGenerics}
+	r := jsonschema.Reflector{
+		Namer: nameGenerics,
+	}
 	r.FieldNameTag = "yaml"
 	r.RequiredFromJSONSchemaTags = true
 

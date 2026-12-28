@@ -18,7 +18,9 @@ import (
 func TestStopConfirm_DefaultConfirmsStop(t *testing.T) {
 	sc := newStopConfirm()
 
-	next, cmd := sc.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	next, cmd := sc.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Nil(t, next, "enter should dismiss the modal")
 	require.NotNil(t, cmd)
 
@@ -31,7 +33,9 @@ func TestStopConfirm_DefaultConfirmsStop(t *testing.T) {
 func TestStopConfirm_EscDismissesWithoutChoice(t *testing.T) {
 	sc := newStopConfirm()
 
-	next, cmd := sc.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
+	next, cmd := sc.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEsc,
+	}))
 	assert.Nil(t, next)
 	require.NotNil(t, cmd)
 
@@ -52,26 +56,38 @@ func TestStopConfirm_ViewRendersAllChoices(t *testing.T) {
 func TestHandleStopConfirmResult_Choices(t *testing.T) {
 	// Cancel (or dismissal) keeps the dashboard running.
 	m := newTestModel(t)
-	updated, cmd := m.handleStopConfirmResult(prompt.ResultMsg{ID: stopConfirmID, Choice: stopConfirmCancel})
+	updated, cmd := m.handleStopConfirmResult(prompt.ResultMsg{
+		ID:     stopConfirmID,
+		Choice: stopConfirmCancel,
+	})
 	assert.Equal(t, phaseDashboard, updated.(Model).phase)
 	assert.Nil(t, cmd)
 
 	// Quit keeps containers running and exits.
 	m = newTestModel(t)
-	_, cmd = m.handleStopConfirmResult(prompt.ResultMsg{ID: stopConfirmID, Choice: stopConfirmQuit})
+	_, cmd = m.handleStopConfirmResult(prompt.ResultMsg{
+		ID:     stopConfirmID,
+		Choice: stopConfirmQuit,
+	})
 	require.NotNil(t, cmd)
 	_, isQuit := cmd().(tea.QuitMsg)
 	assert.True(t, isQuit)
 
 	// Stop enters the stopping phase instead of quitting outright.
 	m = newTestModel(t)
-	updated, cmd = m.handleStopConfirmResult(prompt.ResultMsg{ID: stopConfirmID, Choice: stopConfirmStop})
+	updated, cmd = m.handleStopConfirmResult(prompt.ResultMsg{
+		ID:     stopConfirmID,
+		Choice: stopConfirmStop,
+	})
 	assert.Equal(t, phaseStopping, updated.(Model).phase)
 	assert.NotNil(t, cmd)
 
 	// Results from other prompts are ignored.
 	m = newTestModel(t)
-	updated, cmd = m.handleStopConfirmResult(prompt.ResultMsg{ID: "other", Choice: stopConfirmStop})
+	updated, cmd = m.handleStopConfirmResult(prompt.ResultMsg{
+		ID:     "other",
+		Choice: stopConfirmStop,
+	})
 	assert.Equal(t, phaseDashboard, updated.(Model).phase)
 	assert.Nil(t, cmd)
 }

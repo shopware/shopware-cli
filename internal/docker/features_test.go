@@ -15,11 +15,21 @@ func TestFeaturesFromLock(t *testing.T) {
 
 	f := featuresFromLock(&composer.Lock{
 		Packages: []composer.LockPackage{
-			{Name: "shopware/core"},
-			{Name: "symfony/amqp-messenger"},
-			{Name: "shopware/elasticsearch"},
-			{Name: "symfony/redis-messenger"},
-			{Name: "shopware/k8s-meta"},
+			{
+				Name: "shopware/core",
+			},
+			{
+				Name: "symfony/amqp-messenger",
+			},
+			{
+				Name: "shopware/elasticsearch",
+			},
+			{
+				Name: "symfony/redis-messenger",
+			},
+			{
+				Name: "shopware/k8s-meta",
+			},
 		},
 	})
 	assert.Equal(t, features{
@@ -35,6 +45,10 @@ func TestFeaturesNeedsRedis(t *testing.T) {
 	t.Parallel()
 
 	assert.False(t, features{}.needsRedis())
-	assert.True(t, features{RedisMessenger: true}.needsRedis())
-	assert.True(t, features{S3: true}.needsRedis())
+	assert.True(t, features{
+		RedisMessenger: true,
+	}.needsRedis())
+	assert.True(t, features{
+		S3: true,
+	}.needsRedis())
 }

@@ -158,12 +158,23 @@ func TestDescriptionMissingUsesTranslationIdentifier(t *testing.T) {
 
 func TestDescriptionIgnoreMatchesSpecificAndPrefixIdentifiers(t *testing.T) {
 	check := &testCheck{}
-	check.AddResult(validation.CheckResult{Identifier: "metadata.description.length.de-DE", Message: "too long"})
-	check.AddResult(validation.CheckResult{Identifier: "metadata.description.translation.en-GB", Message: "missing"})
-	check.AddResult(validation.CheckResult{Identifier: "metadata.name", Message: "required"})
+	check.AddResult(validation.CheckResult{
+		Identifier: "metadata.description.length.de-DE",
+		Message:    "too long",
+	})
+	check.AddResult(validation.CheckResult{
+		Identifier: "metadata.description.translation.en-GB",
+		Message:    "missing",
+	})
+	check.AddResult(validation.CheckResult{
+		Identifier: "metadata.name",
+		Message:    "required",
+	})
 
 	check.RemoveByIdentifier([]validation.ToolConfigIgnore{
-		{Identifier: "metadata.description.length"},
+		{
+			Identifier: "metadata.description.length",
+		},
 	})
 
 	assert.Len(t, check.Results, 2)
@@ -173,7 +184,9 @@ func TestDescriptionIgnoreMatchesSpecificAndPrefixIdentifiers(t *testing.T) {
 	)
 
 	check.RemoveByIdentifier([]validation.ToolConfigIgnore{
-		{Identifier: "metadata.description"},
+		{
+			Identifier: "metadata.description",
+		},
 	})
 
 	assert.Len(t, check.Results, 1)
@@ -206,12 +219,23 @@ func TestLabelMissingUsesTranslationIdentifier(t *testing.T) {
 
 func TestLabelIgnoreMatchesSpecificAndPrefixIdentifiers(t *testing.T) {
 	check := &testCheck{}
-	check.AddResult(validation.CheckResult{Identifier: "metadata.label.translation.de-DE", Message: "missing de"})
-	check.AddResult(validation.CheckResult{Identifier: "metadata.label.translation.en-GB", Message: "missing en"})
-	check.AddResult(validation.CheckResult{Identifier: "metadata.name", Message: "required"})
+	check.AddResult(validation.CheckResult{
+		Identifier: "metadata.label.translation.de-DE",
+		Message:    "missing de",
+	})
+	check.AddResult(validation.CheckResult{
+		Identifier: "metadata.label.translation.en-GB",
+		Message:    "missing en",
+	})
+	check.AddResult(validation.CheckResult{
+		Identifier: "metadata.name",
+		Message:    "required",
+	})
 
 	check.RemoveByIdentifier([]validation.ToolConfigIgnore{
-		{Identifier: "metadata.label.translation.de-DE"},
+		{
+			Identifier: "metadata.label.translation.de-DE",
+		},
 	})
 
 	assert.Len(t, check.Results, 2)
@@ -221,7 +245,9 @@ func TestLabelIgnoreMatchesSpecificAndPrefixIdentifiers(t *testing.T) {
 	)
 
 	check.RemoveByIdentifier([]validation.ToolConfigIgnore{
-		{Identifier: "metadata.label"},
+		{
+			Identifier: "metadata.label",
+		},
 	})
 
 	assert.Len(t, check.Results, 1)
@@ -239,7 +265,9 @@ func TestIgnores(t *testing.T) {
 	assert.True(t, len(check.Results) > 0)
 
 	check.RemoveByIdentifier([]validation.ToolConfigIgnore{
-		{Identifier: "metadata.name"},
+		{
+			Identifier: "metadata.name",
+		},
 	})
 	assert.False(t, len(check.Results) > 0)
 }
@@ -324,7 +352,10 @@ func TestIgnoresWithMessage(t *testing.T) {
 	assert.True(t, len(check.Results) > 0)
 
 	check.RemoveByIdentifier([]validation.ToolConfigIgnore{
-		{Identifier: "metadata.name", Message: "Key `name` is required"},
+		{
+			Identifier: "metadata.name",
+			Message:    "Key `name` is required",
+		},
 	})
 	assert.False(t, len(check.Results) > 0)
 }

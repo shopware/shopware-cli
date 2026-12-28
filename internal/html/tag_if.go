@@ -31,7 +31,11 @@ func parseIfTag(p *parser, openTok token) (Node, error) {
 		return nil, err
 	}
 
-	branches := []TwigIfBranch{{Condition: condition, Body: ifBody, Trim: ifTrim}}
+	branches := []TwigIfBranch{{
+		Condition: condition,
+		Body:      ifBody,
+		Trim:      ifTrim,
+	}}
 	var elseChildren NodeList
 	var elseTrim TwigTrim
 
@@ -51,7 +55,11 @@ func parseIfTag(p *parser, openTok token) (Node, error) {
 			if err != nil {
 				return nil, err
 			}
-			branches = append(branches, TwigIfBranch{Condition: cond, Body: body, Trim: trim})
+			branches = append(branches, TwigIfBranch{
+				Condition: cond,
+				Body:      body,
+				Trim:      trim,
+			})
 			reason = r
 		case "else":
 			_, trim, err := p.consumeStmtHeader("else")
@@ -94,7 +102,9 @@ func (p *parser) consumeStmtHeader(name string) (string, TwigTrim, error) {
 	if openTok.Type != tokTwigStmtOpen {
 		return "", TwigTrim{}, errAt(p.source, p.filename, openTok.Pos, "expected '{%%' for '%s'", name)
 	}
-	trim := TwigTrim{Left: openTok.TrimLeft}
+	trim := TwigTrim{
+		Left: openTok.TrimLeft,
+	}
 	p.advance()
 	identTok := p.advance()
 	if identTok.Type != tokTwigIdent || identTok.Lit(p.source) != name {

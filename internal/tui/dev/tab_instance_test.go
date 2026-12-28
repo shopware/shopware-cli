@@ -35,13 +35,21 @@ func activeLines(m InstanceModel) []string {
 func TestInstanceModel_LogLineMsg_AppendsLine(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
-	m.sources = []logSource{{name: "web"}}
+	m.sources = []logSource{{
+		name: "web",
+	}}
 	m.active = 0
 
-	updated, _ := m.Update(logLineMsg{source: "web", line: "first line"})
+	updated, _ := m.Update(logLineMsg{
+		source: "web",
+		line:   "first line",
+	})
 	assert.Equal(t, []string{"first line"}, activeLines(updated))
 
-	updated, _ = updated.Update(logLineMsg{source: "web", line: "second line"})
+	updated, _ = updated.Update(logLineMsg{
+		source: "web",
+		line:   "second line",
+	})
 	assert.Equal(t, []string{"first line", "second line"}, activeLines(updated))
 }
 
@@ -51,10 +59,17 @@ func TestInstanceModel_LogLineMsg_RoutesToOwningSource(t *testing.T) {
 	// while viewing another source.
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
-	m.sources = []logSource{{name: "web"}, {name: "worker"}}
+	m.sources = []logSource{{
+		name: "web",
+	}, {
+		name: "worker",
+	}}
 	m.active = 0
 
-	updated, _ := m.Update(logLineMsg{source: "worker", line: "bg line"})
+	updated, _ := m.Update(logLineMsg{
+		source: "worker",
+		line:   "bg line",
+	})
 	assert.Empty(t, activeLines(updated), "active source buffer should be untouched")
 	assert.Equal(t, []string{"bg line"}, updated.sources[1].lines,
 		"line should be routed to the owning background source")
@@ -63,13 +78,18 @@ func TestInstanceModel_LogLineMsg_RoutesToOwningSource(t *testing.T) {
 func TestInstanceModel_LogLineMsg_NoCap(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
-	m.sources = []logSource{{name: "web"}}
+	m.sources = []logSource{{
+		name: "web",
+	}}
 	m.active = 0
 
 	const count = 1500
 	current := m
 	for i := 0; i < count; i++ {
-		current, _ = current.Update(logLineMsg{source: "web", line: "line"})
+		current, _ = current.Update(logLineMsg{
+			source: "web",
+			line:   "line",
+		})
 	}
 
 	assert.Len(t, activeLines(current), count, "InstanceModel does not currently cap line buffer")
@@ -78,12 +98,17 @@ func TestInstanceModel_LogLineMsg_NoCap(t *testing.T) {
 func TestInstanceModel_LogLineMsg_FollowAutoScrolls(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 10)
-	m.sources = []logSource{{name: "web"}}
+	m.sources = []logSource{{
+		name: "web",
+	}}
 	m.active = 0
 
 	current := m
 	for i := 0; i < 50; i++ {
-		current, _ = current.Update(logLineMsg{source: "web", line: "line"})
+		current, _ = current.Update(logLineMsg{
+			source: "web",
+			line:   "line",
+		})
 	}
 
 	assert.True(t, current.follow)
@@ -93,10 +118,14 @@ func TestInstanceModel_LogLineMsg_FollowAutoScrolls(t *testing.T) {
 func TestInstanceModel_LogErrMsg_StylesErrorLine(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
-	m.sources = []logSource{{name: "web"}}
+	m.sources = []logSource{{
+		name: "web",
+	}}
 	m.active = 0
 
-	updated, cmd := m.Update(logErrMsg{err: errors.New("boom")})
+	updated, cmd := m.Update(logErrMsg{
+		err: errors.New("boom"),
+	})
 	assert.Nil(t, cmd)
 	assert.Len(t, activeLines(updated), 1)
 	assert.Contains(t, activeLines(updated)[0], "Log stream error: boom")
@@ -108,10 +137,14 @@ func TestInstanceModel_LogErrMsg_StylesErrorLine(t *testing.T) {
 func TestInstanceModel_LogDoneMsg_AppendsTerminator(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
-	m.sources = []logSource{{name: "test"}}
+	m.sources = []logSource{{
+		name: "test",
+	}}
 	m.active = 0
 
-	updated, _ := m.Update(logDoneMsg{source: "test"})
+	updated, _ := m.Update(logDoneMsg{
+		source: "test",
+	})
 	assert.Len(t, activeLines(updated), 1)
 	assert.Contains(t, activeLines(updated)[0], "log stream ended")
 }
@@ -121,7 +154,10 @@ func TestInstanceModel_FollowToggle(t *testing.T) {
 	m.SetSize(120, 40)
 	assert.True(t, m.follow)
 
-	fKey := tea.KeyPressMsg(tea.Key{Code: 'f', Text: "f"})
+	fKey := tea.KeyPressMsg(tea.Key{
+		Code: 'f',
+		Text: "f",
+	})
 
 	updated, _ := m.Update(fKey)
 	assert.False(t, updated.follow)
@@ -134,10 +170,16 @@ func TestInstanceModel_SourcesLoadedMsg(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 
 	sources := []logSource{
-		{name: "web"},
-		{name: "db"},
+		{
+			name: "web",
+		},
+		{
+			name: "db",
+		},
 	}
-	updated, _ := m.Update(logSourcesLoadedMsg{sources: sources})
+	updated, _ := m.Update(logSourcesLoadedMsg{
+		sources: sources,
+	})
 
 	assert.Len(t, updated.sources, 2)
 	assert.Equal(t, 0, updated.active)
@@ -147,18 +189,30 @@ func TestInstanceModel_SourcesLoadedMsg(t *testing.T) {
 func TestInstanceModel_SourcesLoadedMsg_EmptyKeepsInactive(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 
-	updated, cmd := m.Update(logSourcesLoadedMsg{sources: nil})
+	updated, cmd := m.Update(logSourcesLoadedMsg{
+		sources: nil,
+	})
 	assert.Nil(t, cmd)
 	assert.Equal(t, -1, updated.active)
 }
 
 func TestInstanceModel_CursorNavigation(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
-	m.sources = []logSource{{name: "a"}, {name: "b"}, {name: "c"}}
+	m.sources = []logSource{{
+		name: "a",
+	}, {
+		name: "b",
+	}, {
+		name: "c",
+	}}
 	m.cursor = 0
 
-	down := tea.KeyPressMsg(tea.Key{Code: tea.KeyDown})
-	up := tea.KeyPressMsg(tea.Key{Code: tea.KeyUp})
+	down := tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyDown,
+	})
+	up := tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyUp,
+	})
 
 	updated, _ := m.Update(down)
 	assert.Equal(t, 1, updated.cursor)
@@ -184,15 +238,31 @@ func TestInstanceModel_CursorNavigation_FollowsVisualGroupOrder(t *testing.T) {
 	// raw slice order (otherwise the process appears unreachable).
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.sources = []logSource{
-		{name: "web", kind: sourceContainer},
-		{name: "worker", kind: sourceContainer},
-		{name: "dev.log", kind: sourceFile},
-		{name: "Admin Watcher", kind: sourceProcess},
+		{
+			name: "web",
+			kind: sourceContainer,
+		},
+		{
+			name: "worker",
+			kind: sourceContainer,
+		},
+		{
+			name: "dev.log",
+			kind: sourceFile,
+		},
+		{
+			name: "Admin Watcher",
+			kind: sourceProcess,
+		},
 	}
 	m.cursor = 1 // "worker", the last container
 
-	down := tea.KeyPressMsg(tea.Key{Code: tea.KeyDown})
-	up := tea.KeyPressMsg(tea.Key{Code: tea.KeyUp})
+	down := tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyDown,
+	})
+	up := tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyUp,
+	})
 
 	// Down from the last container should land on the process, not the file.
 	updated, _ := m.Update(down)
@@ -218,14 +288,22 @@ func TestInstanceModel_EnterFocusesAndFollows(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
 	m.sources = []logSource{
-		{name: "a", filePath: "/nonexistent/a.log"},
-		{name: "b", filePath: "/nonexistent/b.log"},
+		{
+			name:     "a",
+			filePath: "/nonexistent/a.log",
+		},
+		{
+			name:     "b",
+			filePath: "/nonexistent/b.log",
+		},
 	}
 	m.active = 0
 	m.cursor = 1
 	m.follow = false
 
-	enter := tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter})
+	enter := tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	})
 	updated, _ := m.Update(enter)
 
 	assert.Equal(t, 1, updated.active)
@@ -240,13 +318,21 @@ func TestInstanceModel_EnterPreservesEachSourceBuffer(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
 	m.sources = []logSource{
-		{name: "a", lines: []string{"a-1", "a-2"}},
-		{name: "b", lines: []string{"b-1"}},
+		{
+			name:  "a",
+			lines: []string{"a-1", "a-2"},
+		},
+		{
+			name:  "b",
+			lines: []string{"b-1"},
+		},
 	}
 	m.active = 0
 	m.cursor = 1
 
-	enter := tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter})
+	enter := tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	})
 
 	// Switch to b, then back to a.
 	updated, _ := m.Update(enter)
@@ -264,11 +350,16 @@ func TestInstanceModel_EnterPreservesEachSourceBuffer(t *testing.T) {
 
 func TestInstanceModel_EnterNoChangeWhenCursorEqualsActive(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
-	m.sources = []logSource{{name: "a", lines: []string{"keep"}}}
+	m.sources = []logSource{{
+		name:  "a",
+		lines: []string{"keep"},
+	}}
 	m.active = 0
 	m.cursor = 0
 
-	enter := tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter})
+	enter := tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	})
 	updated, cmd := m.Update(enter)
 	assert.Nil(t, cmd)
 	assert.Equal(t, []string{"keep"}, activeLines(updated))
@@ -296,8 +387,15 @@ func TestInstanceModel_RemoveSource_DropsActiveAndReselects(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
 	m.sources = []logSource{
-		{name: "worker", lines: []string{"w-1"}},
-		{name: "Admin Watcher", kind: sourceProcess, lines: []string{"a-1"}},
+		{
+			name:  "worker",
+			lines: []string{"w-1"},
+		},
+		{
+			name:  "Admin Watcher",
+			kind:  sourceProcess,
+			lines: []string{"a-1"},
+		},
 	}
 	m.active = 1
 	m.cursor = 1
@@ -320,9 +418,17 @@ func TestInstanceModel_RemoveSource_KeepsActiveWhenRemovingOther(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
 	m.sources = []logSource{
-		{name: "worker"},
-		{name: "Admin Watcher", kind: sourceProcess},
-		{name: "dev.log", kind: sourceFile},
+		{
+			name: "worker",
+		},
+		{
+			name: "Admin Watcher",
+			kind: sourceProcess,
+		},
+		{
+			name: "dev.log",
+			kind: sourceFile,
+		},
 	}
 	m.active = 2 // dev.log
 	m.cursor = 2
@@ -338,7 +444,10 @@ func TestInstanceModel_RemoveSource_KeepsActiveWhenRemovingOther(t *testing.T) {
 func TestInstanceModel_RemoveSource_LastSourceGoesInactive(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
-	m.sources = []logSource{{name: "Admin Watcher", kind: sourceProcess}}
+	m.sources = []logSource{{
+		name: "Admin Watcher",
+		kind: sourceProcess,
+	}}
 	m.active = 0
 	m.cursor = 0
 
@@ -350,7 +459,9 @@ func TestInstanceModel_RemoveSource_LastSourceGoesInactive(t *testing.T) {
 
 func TestInstanceModel_RemoveSource_UnknownIsNoOp(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
-	m.sources = []logSource{{name: "worker"}}
+	m.sources = []logSource{{
+		name: "worker",
+	}}
 	m.active = 0
 
 	assert.NotPanics(t, func() { m.RemoveSource("ghost") })
@@ -376,7 +487,11 @@ func TestInstanceModel_View_NoSourceSelected(t *testing.T) {
 func TestInstanceModel_View_ShowsActiveSourceAndLive(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
-	m.sources = []logSource{{name: "varnish"}, {name: "mysql"}}
+	m.sources = []logSource{{
+		name: "varnish",
+	}, {
+		name: "mysql",
+	}}
 	m.active = 0
 	m.cursor = 0
 
@@ -391,8 +506,15 @@ func TestInstanceModel_View_RunningProcessUsesHollowDot(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
 	m.sources = []logSource{
-		{name: "worker", kind: sourceContainer},
-		{name: "Admin Watcher", kind: sourceProcess, lineChan: ch},
+		{
+			name: "worker",
+			kind: sourceContainer,
+		},
+		{
+			name:     "Admin Watcher",
+			kind:     sourceProcess,
+			lineChan: ch,
+		},
 	}
 	m.active = 0 // worker is the active source, not the running process
 
@@ -438,10 +560,15 @@ func TestInstanceModel_View_NoSourcesShowsHelp(t *testing.T) {
 func TestInstanceModel_LogLineMsg_RendersInViewport(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 40)
-	m.sources = []logSource{{name: "web"}}
+	m.sources = []logSource{{
+		name: "web",
+	}}
 	m.active = 0
 
-	updated, _ := m.Update(logLineMsg{source: "web", line: "hello world"})
+	updated, _ := m.Update(logLineMsg{
+		source: "web",
+		line:   "hello world",
+	})
 	content := updated.viewport.GetContent()
 	assert.True(t, strings.Contains(content, "hello world"),
 		"viewport content should include appended log line, got %q", content)
@@ -455,9 +582,15 @@ func TestInstanceModel_Init(t *testing.T) {
 func TestInstanceModel_SidebarKeepsCursorInView(t *testing.T) {
 	m := NewInstanceModel(t.Context(), "/tmp", false)
 	m.SetSize(120, 20)
-	m.sources = []logSource{{name: "admin-watcher", kind: sourceProcess}}
+	m.sources = []logSource{{
+		name: "admin-watcher",
+		kind: sourceProcess,
+	}}
 	for i := range 30 {
-		m.sources = append(m.sources, logSource{name: fmt.Sprintf("file-%02d.log", i), kind: sourceFile})
+		m.sources = append(m.sources, logSource{
+			name: fmt.Sprintf("file-%02d.log", i),
+			kind: sourceFile,
+		})
 	}
 	m.active = 0
 
@@ -475,11 +608,20 @@ func TestInstanceModel_SidebarKeepsWrappedCursorInView(t *testing.T) {
 	m.SetSize(120, 10)
 	long := "business_events_consumer_queue_stats_2026-10-22.log"
 	for i := range 10 {
-		m.sources = append(m.sources, logSource{name: fmt.Sprintf("file-%02d.log", i), kind: sourceFile})
+		m.sources = append(m.sources, logSource{
+			name: fmt.Sprintf("file-%02d.log", i),
+			kind: sourceFile,
+		})
 	}
-	m.sources = append(m.sources, logSource{name: long, kind: sourceFile})
+	m.sources = append(m.sources, logSource{
+		name: long,
+		kind: sourceFile,
+	})
 	for i := range 10 {
-		m.sources = append(m.sources, logSource{name: fmt.Sprintf("tail-%02d.log", i), kind: sourceFile})
+		m.sources = append(m.sources, logSource{
+			name: fmt.Sprintf("tail-%02d.log", i),
+			kind: sourceFile,
+		})
 	}
 	m.active = 10
 	m.cursor = 10
@@ -521,6 +663,9 @@ func TestInstanceModel_RemovedStreamingSourceDoesNotReportDone(t *testing.T) {
 	m.AddStreamingSource("Storefront Watcher", crashed)
 	close(crashed)
 
-	assert.Equal(t, taggedLine{source: "Storefront Watcher", done: true}, <-m.linesChan)
+	assert.Equal(t, taggedLine{
+		source: "Storefront Watcher",
+		done:   true,
+	}, <-m.linesChan)
 	assert.Empty(t, m.linesChan, "the removed source must stay silent")
 }

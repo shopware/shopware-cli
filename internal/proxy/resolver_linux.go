@@ -35,14 +35,23 @@ func hasSystemdResolved(ctx context.Context) bool {
 func CheckResolverConfigured(baseDomain string) ResolverStatus {
 	content, err := os.ReadFile(resolvedDropInPath)
 	if err != nil {
-		return ResolverStatus{Configured: false, Detail: resolvedDropInPath + " does not exist"}
+		return ResolverStatus{
+			Configured: false,
+			Detail:     resolvedDropInPath + " does not exist",
+		}
 	}
 
 	if !strings.Contains(string(content), fmt.Sprintf("127.0.0.1:%d", DNSPort)) || !strings.Contains(string(content), "~"+baseDomain) {
-		return ResolverStatus{Configured: false, Detail: resolvedDropInPath + " exists but does not match the expected configuration"}
+		return ResolverStatus{
+			Configured: false,
+			Detail:     resolvedDropInPath + " exists but does not match the expected configuration",
+		}
 	}
 
-	return ResolverStatus{Configured: true, Detail: resolvedDropInPath + " is configured"}
+	return ResolverStatus{
+		Configured: true,
+		Detail:     resolvedDropInPath + " is configured",
+	}
 }
 
 // ConfigureResolver wires systemd-resolved split-DNS routing for the proxy

@@ -30,14 +30,23 @@ func CheckResolverConfigured(baseDomain string) ResolverStatus {
 
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return ResolverStatus{Configured: false, Detail: path + " does not exist"}
+		return ResolverStatus{
+			Configured: false,
+			Detail:     path + " does not exist",
+		}
 	}
 
 	if !strings.Contains(string(content), fmt.Sprintf("port %d", DNSPort)) {
-		return ResolverStatus{Configured: false, Detail: path + " exists but points at a different DNS server"}
+		return ResolverStatus{
+			Configured: false,
+			Detail:     path + " exists but points at a different DNS server",
+		}
 	}
 
-	return ResolverStatus{Configured: true, Detail: path + " is configured"}
+	return ResolverStatus{
+		Configured: true,
+		Detail:     path + " is configured",
+	}
 }
 
 // ConfigureResolver writes the macOS resolver file for the proxy domain via

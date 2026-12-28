@@ -69,7 +69,9 @@ func NewProjectFolder(name string) (*ProjectFolder, error) {
 	if path == filepath.Dir(path) || (err == nil && resolved == filepath.Dir(resolved)) {
 		return nil, errors.New("cannot create project in the filesystem root")
 	}
-	return &ProjectFolder{path: path}, nil
+	return &ProjectFolder{
+		path: path,
+	}, nil
 }
 
 // Prepare validates the target immediately before writing and records only

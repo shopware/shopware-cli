@@ -144,11 +144,25 @@ func (d *DockerExecutor) WithEnv(env map[string]string) Executor {
 		}
 	}
 
-	return &DockerExecutor{env: mergeEnv(d.env, env), projectRoot: d.projectRoot, relDir: d.relDir, shopCfg: d.shopCfg, envCfg: d.envCfg, composeProjectName: d.composeProjectName}
+	return &DockerExecutor{
+		env:                mergeEnv(d.env, env),
+		projectRoot:        d.projectRoot,
+		relDir:             d.relDir,
+		shopCfg:            d.shopCfg,
+		envCfg:             d.envCfg,
+		composeProjectName: d.composeProjectName,
+	}
 }
 
 func (d *DockerExecutor) WithRelDir(relDir string) Executor {
-	return &DockerExecutor{env: d.env, projectRoot: d.projectRoot, relDir: relDir, shopCfg: d.shopCfg, envCfg: d.envCfg, composeProjectName: d.composeProjectName}
+	return &DockerExecutor{
+		env:                d.env,
+		projectRoot:        d.projectRoot,
+		relDir:             relDir,
+		shopCfg:            d.shopCfg,
+		envCfg:             d.envCfg,
+		composeProjectName: d.composeProjectName,
+	}
 }
 
 func (d *DockerExecutor) AdminAPIClient(ctx context.Context) (*adminSdk.Client, error) {

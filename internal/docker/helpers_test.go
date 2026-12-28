@@ -29,9 +29,18 @@ func writeLock(t *testing.T, dir string, packages ...string) {
 	lock := struct {
 		Packages    []pkg `json:"packages"`
 		PackagesDev []pkg `json:"packages-dev"`
-	}{Packages: []pkg{{Name: "shopware/core", Version: "6.6.0.0"}}, PackagesDev: []pkg{}}
+	}{
+		Packages: []pkg{{
+			Name:    "shopware/core",
+			Version: "6.6.0.0",
+		}},
+		PackagesDev: []pkg{},
+	}
 	for _, name := range packages {
-		lock.Packages = append(lock.Packages, pkg{Name: name, Version: "1.0.0"})
+		lock.Packages = append(lock.Packages, pkg{
+			Name:    name,
+			Version: "1.0.0",
+		})
 	}
 
 	content, err := json.Marshal(lock)

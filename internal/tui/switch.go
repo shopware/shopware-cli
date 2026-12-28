@@ -22,7 +22,9 @@ type Switch struct {
 
 // NewSwitch creates a switch.
 func NewSwitch(opts SwitchOptions) Switch {
-	return Switch{opts: opts}
+	return Switch{
+		opts: opts,
+	}
 }
 
 // Render implements the component contract.

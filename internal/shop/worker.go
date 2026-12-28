@@ -82,7 +82,10 @@ func ParseWorkerSpec(spec string) ([]WorkerQueue, error) {
 		}
 		seen[name] = struct{}{}
 
-		queues = append(queues, WorkerQueue{Name: name, Count: count})
+		queues = append(queues, WorkerQueue{
+			Name:  name,
+			Count: count,
+		})
 	}
 
 	return queues, nil

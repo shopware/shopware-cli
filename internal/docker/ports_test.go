@@ -23,7 +23,12 @@ func TestActivePublishedEndpoints(t *testing.T) {
 		return keys
 	}
 
-	base := &composer.Lock{Packages: []composer.LockPackage{{Name: "shopware/core", Version: "6.6.0.0"}}}
+	base := &composer.Lock{
+		Packages: []composer.LockPackage{{
+			Name:    "shopware/core",
+			Version: "6.6.0.0",
+		}},
+	}
 	keys := keysOf(envFor(base, Environment{}).activeServices())
 	assert.Contains(t, keys, "web.http")
 	assert.Contains(t, keys, "database.mysql")
@@ -31,12 +36,26 @@ func TestActivePublishedEndpoints(t *testing.T) {
 	assert.NotContains(t, keys, "search.http")
 	assert.NotContains(t, keys, "storage.s3")
 
-	full := &composer.Lock{Packages: []composer.LockPackage{
-		{Name: "shopware/core", Version: "6.6.0.0"},
-		{Name: "symfony/amqp-messenger", Version: "v7.0.0"},
-		{Name: "shopware/elasticsearch", Version: "6.6.0.0"},
-		{Name: "shopware/k8s-meta", Version: "1.0.0"},
-	}}
+	full := &composer.Lock{
+		Packages: []composer.LockPackage{
+			{
+				Name:    "shopware/core",
+				Version: "6.6.0.0",
+			},
+			{
+				Name:    "symfony/amqp-messenger",
+				Version: "v7.0.0",
+			},
+			{
+				Name:    "shopware/elasticsearch",
+				Version: "6.6.0.0",
+			},
+			{
+				Name:    "shopware/k8s-meta",
+				Version: "1.0.0",
+			},
+		},
+	}
 	keys = keysOf(envFor(full, Environment{}).activeServices())
 	assert.ElementsMatch(t, []string{
 		"web.http", "web.http_alt", "web.storefront_watcher_assets", "web.storefront_watcher", "web.admin_watcher", "web.admin_watcher_hmr",
@@ -65,20 +84,35 @@ func TestFindConflicts(t *testing.T) {
 	t.Parallel()
 
 	webPorts := func(port Port) Settings {
-		return Settings{ServiceWeb: {Ports: Ports{PortHTTP: port}}}
+		return Settings{
+			ServiceWeb: {
+				Ports: Ports{
+					PortHTTP: port,
+				},
+			},
+		}
 	}
 
 	t.Run("busy port is reported with its service and endpoint", func(t *testing.T) {
 		t.Parallel()
 		conflicts := (&Environment{}).findConflicts(nil, freeExcept(8000))
 		require.Len(t, conflicts, 1)
-		assert.Equal(t, PortConflict{Service: ServiceWeb, Endpoint: PortHTTP, Label: "Shop (Caddy)", HostPort: 8000}, conflicts[0])
+		assert.Equal(t, PortConflict{
+			Service:  ServiceWeb,
+			Endpoint: PortHTTP,
+			Label:    "Shop (Caddy)",
+			HostPort: 8000,
+		}, conflicts[0])
 		assert.Equal(t, "docker.services.web.ports.http", conflicts[0].ConfigPath())
 	})
 
 	t.Run("nameless endpoint is never probed", func(t *testing.T) {
 		t.Parallel()
-		env := &Environment{features: features{S3: true}}
+		env := &Environment{
+			features: features{
+				S3: true,
+			},
+		}
 		assert.Empty(t, env.findConflicts(nil, freeExcept(6379)), "the cache has no ports key and is not published by the generator")
 	})
 
@@ -86,7 +120,15 @@ func TestFindConflicts(t *testing.T) {
 		t.Parallel()
 		assert.Empty(t, (&Environment{}).findConflicts(nil, freeExcept(3306)))
 
-		pinned := &Environment{settings: Settings{ServiceDatabase: {Ports: Ports{PortMySQL: 3306}}}}
+		pinned := &Environment{
+			settings: Settings{
+				ServiceDatabase: {
+					Ports: Ports{
+						PortMySQL: 3306,
+					},
+				},
+			},
+		}
 		conflicts := pinned.findConflicts(nil, freeExcept(3306))
 		require.Len(t, conflicts, 1)
 		assert.Equal(t, ServiceDatabase, conflicts[0].Service)
@@ -100,7 +142,9 @@ func TestFindConflicts(t *testing.T) {
 
 	t.Run("configured override is probed instead of the default", func(t *testing.T) {
 		t.Parallel()
-		env := &Environment{settings: webPorts(9500)}
+		env := &Environment{
+			settings: webPorts(9500),
+		}
 		assert.Empty(t, env.findConflicts(nil, freeExcept(8000)), "default 8000 busy, but web is remapped to free 9500")
 
 		conflicts := env.findConflicts(nil, freeExcept(9500))
@@ -110,15 +154,25 @@ func TestFindConflicts(t *testing.T) {
 
 	t.Run("disabled port is never probed", func(t *testing.T) {
 		t.Parallel()
-		env := &Environment{settings: webPorts(PortDisabled)}
+		env := &Environment{
+			settings: webPorts(PortDisabled),
+		}
 		assert.Empty(t, env.findConflicts(nil, freeExcept(8000)), "a disabled port is not published and cannot conflict")
 	})
 
 	t.Run("proxy mode probes only unrouted services", func(t *testing.T) {
 		t.Parallel()
 		env := &Environment{
-			proxy:    &Proxy{Hostname: "my-shop.shopware.local"},
-			settings: Settings{ServiceDatabase: {Ports: Ports{PortMySQL: 3306}}},
+			proxy: &Proxy{
+				Hostname: "my-shop.shopware.local",
+			},
+			settings: Settings{
+				ServiceDatabase: {
+					Ports: Ports{
+						PortMySQL: 3306,
+					},
+				},
+			},
 		}
 		conflicts := env.findConflicts(nil, freeExcept(8000, 9080, 3306))
 		require.Len(t, conflicts, 1, "routed services publish nothing; only the pinned database port is probed")
@@ -144,9 +198,15 @@ func TestPortConflictsCoversS3Ports(t *testing.T) {
 	t.Cleanup(func() { _ = listener.Close() })
 	busyPort := listener.Addr().(*net.TCPAddr).Port
 
-	env, err := NewEnvironment(dir, Options{Services: Settings{
-		ServiceStorage: {Ports: Ports{PortS3: Port(busyPort)}},
-	}})
+	env, err := NewEnvironment(dir, Options{
+		Services: Settings{
+			ServiceStorage: {
+				Ports: Ports{
+					PortS3: Port(busyPort),
+				},
+			},
+		},
+	})
 	require.NoError(t, err)
 
 	paths := make([]string, 0)
@@ -182,9 +242,24 @@ func TestAllocateRandomPorts(t *testing.T) {
 	t.Parallel()
 
 	conflicts := []PortConflict{
-		{Service: ServiceWeb, Endpoint: PortHTTP, Label: "Shop (Caddy)", HostPort: 8000},
-		{Service: ServiceMailer, Endpoint: PortHTTP, Label: "Mailpit UI", HostPort: 8025},
-		{Service: ServiceAdminer, Endpoint: PortHTTP, Label: "Adminer", HostPort: 9080},
+		{
+			Service:  ServiceWeb,
+			Endpoint: PortHTTP,
+			Label:    "Shop (Caddy)",
+			HostPort: 8000,
+		},
+		{
+			Service:  ServiceMailer,
+			Endpoint: PortHTTP,
+			Label:    "Mailpit UI",
+			HostPort: 8025,
+		},
+		{
+			Service:  ServiceAdminer,
+			Endpoint: PortHTTP,
+			Label:    "Adminer",
+			HostPort: 9080,
+		},
 	}
 
 	ctx := t.Context()

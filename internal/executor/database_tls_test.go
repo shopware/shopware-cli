@@ -34,8 +34,10 @@ func newTestCert(t *testing.T, dnsName string, isCA bool, parent *x509.Certifica
 	require.NoError(t, err)
 
 	tmpl := &x509.Certificate{
-		SerialNumber:          big.NewInt(time.Now().UnixNano()),
-		Subject:               pkix.Name{CommonName: dnsName},
+		SerialNumber: big.NewInt(time.Now().UnixNano()),
+		Subject: pkix.Name{
+			CommonName: dnsName,
+		},
 		NotBefore:             time.Now().Add(-time.Hour),
 		NotAfter:              time.Now().Add(time.Hour),
 		BasicConstraintsValid: true,
@@ -62,8 +64,14 @@ func newTestCert(t *testing.T, dnsName string, isCA bool, parent *x509.Certifica
 	require.NoError(t, err)
 
 	return testCert{
-		certPEM: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
-		keyPEM:  pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}),
+		certPEM: pem.EncodeToMemory(&pem.Block{
+			Type:  "CERTIFICATE",
+			Bytes: der,
+		}),
+		keyPEM: pem.EncodeToMemory(&pem.Block{
+			Type:  "EC PRIVATE KEY",
+			Bytes: keyDER,
+		}),
 	}, cert, key
 }
 
@@ -77,7 +85,10 @@ func handshake(t *testing.T, clientCfg *tls.Config, serverCert testCert) error {
 
 	// A real socket buffers the alert of a failed handshake; net.Pipe would
 	// deadlock with both sides writing.
-	listener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12})
+	listener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
+		Certificates: []tls.Certificate{pair},
+		MinVersion:   tls.VersionTLS12,
+	})
 	require.NoError(t, err)
 	defer func() { _ = listener.Close() }()
 
@@ -90,7 +101,9 @@ func handshake(t *testing.T, clientCfg *tls.Config, serverCert testCert) error {
 		_ = conn.Close()
 	}()
 
-	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	dialer := &net.Dialer{
+		Timeout: 5 * time.Second,
+	}
 	conn, err := dialer.DialContext(t.Context(), "tcp", listener.Addr().String())
 	require.NoError(t, err)
 	defer func() { _ = conn.Close() }()
@@ -203,7 +216,10 @@ func TestDatabaseTLSExplicitSettingsSkipEnvFiles(t *testing.T) {
 		return nil, nil
 	}
 
-	conn := &DatabaseConnection{Host: "db", Port: "3306"}
+	conn := &DatabaseConnection{
+		Host: "db",
+		Port: "3306",
+	}
 	applyDatabaseTLSEnv(conn, func(key string) string {
 		if key == envDatabaseSSLCA {
 			return "/unreadable/ca.pem"
@@ -248,13 +264,35 @@ func TestDatabaseTLSModes(t *testing.T) {
 		host    string
 		wantErr bool
 	}{
-		{"verify-identity matching host", DatabaseTLS{Mode: TLSModeVerifyIdentity, CA: caCert.certPEM}, "db.internal", false},
-		{"verify-identity wrong host", DatabaseTLS{Mode: TLSModeVerifyIdentity, CA: caCert.certPEM}, "127.0.0.1", true},
-		{"verify-identity server name override", DatabaseTLS{Mode: TLSModeVerifyIdentity, CA: caCert.certPEM, ServerName: "db.internal"}, "127.0.0.1", false},
-		{"verify-ca ignores host", DatabaseTLS{Mode: TLSModeVerifyCA, CA: caCert.certPEM}, "127.0.0.1", false},
-		{"verify-ca untrusted", DatabaseTLS{Mode: TLSModeVerifyCA, CA: otherCA.certPEM}, "db.internal", true},
-		{"verify-identity untrusted", DatabaseTLS{Mode: TLSModeVerifyIdentity, CA: otherCA.certPEM}, "db.internal", true},
-		{"required skips verification", DatabaseTLS{Mode: TLSModeRequired, CA: otherCA.certPEM}, "127.0.0.1", false},
+		{"verify-identity matching host", DatabaseTLS{
+			Mode: TLSModeVerifyIdentity,
+			CA:   caCert.certPEM,
+		}, "db.internal", false},
+		{"verify-identity wrong host", DatabaseTLS{
+			Mode: TLSModeVerifyIdentity,
+			CA:   caCert.certPEM,
+		}, "127.0.0.1", true},
+		{"verify-identity server name override", DatabaseTLS{
+			Mode:       TLSModeVerifyIdentity,
+			CA:         caCert.certPEM,
+			ServerName: "db.internal",
+		}, "127.0.0.1", false},
+		{"verify-ca ignores host", DatabaseTLS{
+			Mode: TLSModeVerifyCA,
+			CA:   caCert.certPEM,
+		}, "127.0.0.1", false},
+		{"verify-ca untrusted", DatabaseTLS{
+			Mode: TLSModeVerifyCA,
+			CA:   otherCA.certPEM,
+		}, "db.internal", true},
+		{"verify-identity untrusted", DatabaseTLS{
+			Mode: TLSModeVerifyIdentity,
+			CA:   otherCA.certPEM,
+		}, "db.internal", true},
+		{"required skips verification", DatabaseTLS{
+			Mode: TLSModeRequired,
+			CA:   otherCA.certPEM,
+		}, "127.0.0.1", false},
 	}
 
 	for _, tc := range cases {
@@ -273,24 +311,42 @@ func TestDatabaseTLSModes(t *testing.T) {
 }
 
 func TestDatabaseTLSConfigErrors(t *testing.T) {
-	_, err := DatabaseTLS{Mode: TLSModeDisabled}.tlsConfig("db")
+	_, err := DatabaseTLS{
+		Mode: TLSModeDisabled,
+	}.tlsConfig("db")
 	assert.ErrorIs(t, err, errTLSDisabled)
 
-	_, err = DatabaseTLS{Mode: TLSModeVerifyIdentity, CA: []byte("garbage")}.tlsConfig("db")
+	_, err = DatabaseTLS{
+		Mode: TLSModeVerifyIdentity,
+		CA:   []byte("garbage"),
+	}.tlsConfig("db")
 	assert.ErrorContains(t, err, "CA certificate")
 
 	client, _, _ := newTestCert(t, "client", false, nil, nil)
 
-	_, err = DatabaseTLS{Mode: TLSModeRequired, Cert: client.certPEM}.tlsConfig("db")
+	_, err = DatabaseTLS{
+		Mode: TLSModeRequired,
+		Cert: client.certPEM,
+	}.tlsConfig("db")
 	assert.ErrorContains(t, err, "together")
 
-	cfg, err := DatabaseTLS{Mode: TLSModeRequired, Cert: client.certPEM, Key: client.keyPEM}.tlsConfig("db")
+	cfg, err := DatabaseTLS{
+		Mode: TLSModeRequired,
+		Cert: client.certPEM,
+		Key:  client.keyPEM,
+	}.tlsConfig("db")
 	require.NoError(t, err)
 	assert.Len(t, cfg.Certificates, 1)
 }
 
 func TestDatabaseConnectionPreferredAllowsFallback(t *testing.T) {
-	conn := &DatabaseConnection{Host: "db", Port: "3306", TLS: DatabaseTLS{Mode: TLSModePreferred}}
+	conn := &DatabaseConnection{
+		Host: "db",
+		Port: "3306",
+		TLS: DatabaseTLS{
+			Mode: TLSModePreferred,
+		},
+	}
 
 	cfg, err := conn.MySQLConfig()
 	require.NoError(t, err)

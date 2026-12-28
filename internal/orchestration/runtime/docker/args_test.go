@@ -14,8 +14,13 @@ import (
 func TestMinimalCommandAddsNoOptionalSettings(t *testing.T) {
 	host := &fakeHost{}
 
-	process, err := docker.New(host, docker.Options{Binary: "podman", Image: "tools:1"}).
-		Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+	process, err := docker.New(host, docker.Options{
+		Binary: "podman",
+		Image:  "tools:1",
+	}).
+		Start(t.Context(), runtime.Command{
+			Name: "true",
+		}, runtime.Options{})
 	require.NoError(t, err)
 
 	_, err = process.Wait()
@@ -30,10 +35,16 @@ func TestMinimalCommandAddsNoOptionalSettings(t *testing.T) {
 
 func TestConfiguredEntrypointStartsTheCommand(t *testing.T) {
 	host := &fakeHost{}
-	options := docker.Options{Image: "tools:1", Entrypoint: []string{"/entrypoint", "/prepare.sh"}}
+	options := docker.Options{
+		Image:      "tools:1",
+		Entrypoint: []string{"/entrypoint", "/prepare.sh"},
+	}
 
 	process, err := docker.New(host, options).
-		Start(t.Context(), runtime.Command{Name: "php", Args: []string{"-v"}}, runtime.Options{})
+		Start(t.Context(), runtime.Command{
+			Name: "php",
+			Args: []string{"-v"},
+		}, runtime.Options{})
 	require.NoError(t, err)
 
 	_, err = process.Wait()
@@ -46,9 +57,17 @@ func TestConfiguredEntrypointStartsTheCommand(t *testing.T) {
 
 func TestMountPathWithCommaStaysOneField(t *testing.T) {
 	host := &fakeHost{}
-	options := docker.Options{Image: "tools:1", Mounts: []runtime.ContainerMount{{Source: "/home/a,b", Target: "/workspace"}}}
+	options := docker.Options{
+		Image: "tools:1",
+		Mounts: []runtime.ContainerMount{{
+			Source: "/home/a,b",
+			Target: "/workspace",
+		}},
+	}
 
-	_, err := run(t, host, options, runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := run(t, host, options, runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.NoError(t, err)
 	assert.Contains(t, host.called("create")[0].args, `type=bind,"source=/home/a,b",target=/workspace`)
@@ -56,11 +75,21 @@ func TestMountPathWithCommaStaysOneField(t *testing.T) {
 
 func TestNamedVolumeIsMountedByName(t *testing.T) {
 	host := &fakeHost{}
-	options := docker.Options{Image: "tools:1", Mounts: []runtime.ContainerMount{
-		{Type: runtime.MountVolume, Source: "tool-cache", Target: "/tools", ReadOnly: true},
-	}}
+	options := docker.Options{
+		Image: "tools:1",
+		Mounts: []runtime.ContainerMount{
+			{
+				Type:     runtime.MountVolume,
+				Source:   "tool-cache",
+				Target:   "/tools",
+				ReadOnly: true,
+			},
+		},
+	}
 
-	_, err := run(t, host, options, runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := run(t, host, options, runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.NoError(t, err)
 	assert.Contains(t, host.called("create")[0].args, "type=volume,source=tool-cache,target=/tools,readonly")
@@ -82,7 +111,12 @@ func TestEnvironmentThatTheEnvFileCannotHoldIsRejected(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			host := &fakeHost{}
 
-			_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true", Env: env}, runtime.Options{})
+			_, err := docker.New(host, docker.Options{
+				Image: "tools:1",
+			}).Start(t.Context(), runtime.Command{
+				Name: "true",
+				Env:  env,
+			}, runtime.Options{})
 
 			require.Error(t, err)
 			assert.NotContains(t, err.Error(), "second", "values can be credentials")
@@ -93,10 +127,16 @@ func TestEnvironmentThatTheEnvFileCannotHoldIsRejected(t *testing.T) {
 
 func TestConfiguredEnvironmentReachesEveryCommand(t *testing.T) {
 	host := &fakeHost{}
-	options := docker.Options{Image: "tools:1", Env: map[string]string{"HOME": "/home/tools", "APP_ENV": "prod"}}
+	options := docker.Options{
+		Image: "tools:1",
+		Env:   map[string]string{"HOME": "/home/tools", "APP_ENV": "prod"},
+	}
 
 	process, err := docker.New(host, options).
-		Start(t.Context(), runtime.Command{Name: "php", Env: map[string]string{"APP_ENV": "dev"}}, runtime.Options{})
+		Start(t.Context(), runtime.Command{
+			Name: "php",
+			Env:  map[string]string{"APP_ENV": "dev"},
+		}, runtime.Options{})
 	require.NoError(t, err)
 
 	_, err = process.Wait()

@@ -15,10 +15,17 @@ func TestResetIdentityExclusionsUseAppSchema(t *testing.T) {
 			name = "pending registrations supported"
 		}
 		t.Run(name, func(t *testing.T) {
-			app := &mysqldump.TableSchema{Name: "app", Columns: []mysqldump.ColumnSchema{{Name: "app_secret"}}}
+			app := &mysqldump.TableSchema{
+				Name: "app",
+				Columns: []mysqldump.ColumnSchema{{
+					Name: "app_secret",
+				}},
+			}
 			condition := "`app_secret` IS NOT NULL"
 			if pending {
-				app.Columns = append(app.Columns, mysqldump.ColumnSchema{Name: "unconfirmed_app_secrets"})
+				app.Columns = append(app.Columns, mysqldump.ColumnSchema{
+					Name: "unconfirmed_app_secrets",
+				})
 				condition += " OR JSON_LENGTH(`unconfirmed_app_secrets`) > 0"
 			}
 			assert.Equal(t, map[string]string{

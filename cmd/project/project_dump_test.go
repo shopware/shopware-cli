@@ -125,7 +125,9 @@ func TestAnonymizationFromInstalledExtensions(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(projectRoot, "bin"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(projectRoot, "bin", "console"), nil, 0o755))
 	testhelper.WriteFile(t, filepath.Join(projectRoot, "composer.json"),
-		testhelper.ComposerJSON{Require: map[string]string{"shopware/core": "6.6.0"}}.String())
+		testhelper.ComposerJSON{
+			Require: map[string]string{"shopware/core": "6.6.0"},
+		}.String())
 
 	pluginDir := filepath.Join(projectRoot, "custom", "plugins", "SwagExample")
 	testhelper.WriteFile(t, filepath.Join(pluginDir, "composer.json"), testhelper.PluginComposer("swag/example", "1.0.0", `Swag\Example\SwagExample`).String())
@@ -148,7 +150,10 @@ anonymize:
 		"swag_example_token": {"access_token": "''"},
 	}, tables)
 	assert.Equal(t, []shop.SystemConfigRule{
-		{Key: "SwagExample.config.clientSecret", Omit: true},
+		{
+			Key:  "SwagExample.config.clientSecret",
+			Omit: true,
+		},
 	}, rules)
 }
 
@@ -157,7 +162,9 @@ func TestAssembleConnectionURIDatabaseURLInsideProject(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(projectRoot, "bin"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(projectRoot, "bin", "console"), nil, 0o755))
 	testhelper.WriteFile(t, filepath.Join(projectRoot, "composer.json"),
-		testhelper.ComposerJSON{Require: map[string]string{"shopware/core": "6.6.0"}}.String())
+		testhelper.ComposerJSON{
+			Require: map[string]string{"shopware/core": "6.6.0"},
+		}.String())
 	testhelper.WriteFile(t, filepath.Join(projectRoot, ".env"), "DATABASE_URL=mysql://app:secret@db.example.com:3307/shop\n")
 
 	t.Setenv("PROJECT_ROOT", "")
@@ -204,7 +211,11 @@ func TestApplyTLSFlagsCAImpliesVerifyCA(t *testing.T) {
 	assert.Equal(t, []byte("pem"), dbConn.TLS.CA)
 
 	// An already stricter mode from DATABASE_SSL_CA is kept.
-	dbConn = &executor.DatabaseConnection{TLS: executor.DatabaseTLS{Mode: executor.TLSModeVerifyIdentity}}
+	dbConn = &executor.DatabaseConnection{
+		TLS: executor.DatabaseTLS{
+			Mode: executor.TLSModeVerifyIdentity,
+		},
+	}
 	require.NoError(t, applyTLSFlags(newDumpFlagCommand(t, map[string]string{"ssl-ca": caFile}), dbConn))
 	assert.Equal(t, executor.TLSModeVerifyIdentity, dbConn.TLS.Mode)
 

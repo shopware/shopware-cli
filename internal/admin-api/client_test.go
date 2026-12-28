@@ -11,7 +11,9 @@ import (
 )
 
 func TestNewRawRequestSetsUserAgent(t *testing.T) {
-	client := &Client{url: "https://example.com"}
+	client := &Client{
+		url: "https://example.com",
+	}
 	request, err := client.NewRawRequest(NewApiContext(t.Context()), http.MethodGet, "/api/test", nil)
 
 	require.NoError(t, err)

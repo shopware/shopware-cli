@@ -27,7 +27,9 @@ func TestEnvironmentWritesRespectYAMLMerges(t *testing.T) {
 			if tc.remove {
 				err = RemoveEnvironment(path, "staging")
 			} else {
-				err = AddEnvironment(path, "staging", &EnvironmentConfig{Type: "docker"})
+				err = AddEnvironment(path, "staging", &EnvironmentConfig{
+					Type: "docker",
+				})
 			}
 			require.Error(t, err)
 			assert.Equal(t, tc.content, readFile(t, path))
@@ -59,7 +61,9 @@ func TestEnvironmentWritesRespectExternalMappings(t *testing.T) {
 			cfg, err := ReadConfig(t.Context(), path, false)
 			require.NoError(t, err)
 			require.Contains(t, cfg.Environments, "staging")
-			assert.ErrorContains(t, AddEnvironment(path, "staging", &EnvironmentConfig{Type: "docker"}), source)
+			assert.ErrorContains(t, AddEnvironment(path, "staging", &EnvironmentConfig{
+				Type: "docker",
+			}), source)
 			assert.Equal(t, content, readFile(t, path))
 			content += "environments:\n  staging: {type: docker}\n"
 			require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
@@ -70,19 +74,30 @@ func TestEnvironmentWritesRespectExternalMappings(t *testing.T) {
 }
 
 func TestAddEnvironmentRejectsInvalidCachetool(t *testing.T) {
-	invalid := &EnvironmentSSHCachetoolConfig{Adapter: "invalid"}
+	invalid := &EnvironmentSSHCachetoolConfig{
+		Adapter: "invalid",
+	}
 	shared := sshEnvironment("shop.example.com", "/srv/shop")
 	shared.SSH.Cachetool = invalid
-	group := &EnvironmentConfig{Type: "ssh", SSH: &EnvironmentSSHConfig{
-		Directory: "/srv/shop",
-		Hosts: map[string]*EnvironmentSSHHostConfig{
-			"web": {Host: "shop.example.com", Cachetool: invalid},
+	group := &EnvironmentConfig{
+		Type: "ssh",
+		SSH: &EnvironmentSSHConfig{
+			Directory: "/srv/shop",
+			Hosts: map[string]*EnvironmentSSHHostConfig{
+				"web": {
+					Host:      "shop.example.com",
+					Cachetool: invalid,
+				},
+			},
 		},
-	}}
+	}
 	for name, env := range map[string]*EnvironmentConfig{
 		"shared": shared,
 		"host":   group,
-		"local":  {Type: "local", SSH: shared.SSH},
+		"local": {
+			Type: "local",
+			SSH:  shared.SSH,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := writeEnvironmentsFixture(t)
@@ -96,7 +111,9 @@ func TestEnvironmentWritesPreserveUnrelatedInheritedNames(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "project.yml")
 	const content = "defaults: &targets {local: {type: local}}\nenvironments:\n  <<: *targets\n"
 	require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
-	require.NoError(t, AddEnvironment(path, "staging", &EnvironmentConfig{Type: "docker"}))
+	require.NoError(t, AddEnvironment(path, "staging", &EnvironmentConfig{
+		Type: "docker",
+	}))
 	cfg, err := ReadConfig(t.Context(), path, false)
 	require.NoError(t, err)
 	require.Contains(t, cfg.Environments, "local")
@@ -118,6 +135,8 @@ func TestEnvironmentWritesRespectResetInclude(t *testing.T) {
 	cfg, err := ReadConfig(t.Context(), path, false)
 	require.NoError(t, err)
 	require.Contains(t, cfg.Environments, "staging")
-	require.ErrorContains(t, AddEnvironment(path, "staging", &EnvironmentConfig{Type: "docker"}), inc)
+	require.ErrorContains(t, AddEnvironment(path, "staging", &EnvironmentConfig{
+		Type: "docker",
+	}), inc)
 	assert.Equal(t, content, readFile(t, path))
 }

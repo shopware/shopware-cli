@@ -116,7 +116,9 @@ dump:
 	stop := errors.New("stop after filtered query")
 	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM `system_config` WHERE \\(a\\) AND \\(b\\)").WillReturnError(stop)
 	dumper := mysqldump.NewMySQLDumper(db)
-	configureDumper(dumper, cfg.ConfigDump, DumpDatabaseOptions{SkipLockTables: true})
+	configureDumper(dumper, cfg.ConfigDump, DumpDatabaseOptions{
+		SkipLockTables: true,
+	})
 	require.ErrorIs(t, dumper.Dump(t.Context(), io.Discard), stop)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

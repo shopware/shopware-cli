@@ -45,7 +45,10 @@ func TestUnzipStopsDuringEntry(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	r.RegisterDecompressor(zip.Deflate, func(source io.Reader) io.ReadCloser {
-		return &cancellingZipReader{reader: flate.NewReader(source), cancel: cancel}
+		return &cancellingZipReader{
+			reader: flate.NewReader(source),
+			cancel: cancel,
+		}
 	})
 
 	err = Unzip(ctx, r, t.TempDir())

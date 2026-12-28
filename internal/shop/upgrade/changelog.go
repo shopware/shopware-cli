@@ -53,7 +53,10 @@ func (u *ProjectUpgrader) LoadExtensionChangelogs(ctx context.Context, target st
 		if fromErr != nil || toErr != nil || !to.GreaterThan(from) {
 			continue
 		}
-		updates[res.Extension.Name] = window{from: from, to: to}
+		updates[res.Extension.Name] = window{
+			from: from,
+			to:   to,
+		}
 		names = append(names, res.Extension.Name)
 	}
 	if len(names) == 0 {

@@ -22,7 +22,9 @@ func NewProgress(format string) *Progress {
 	if format != "" && !strings.EqualFold(format, "summary") {
 		output = io.Discard
 	}
-	return &Progress{output: output}
+	return &Progress{
+		output: output,
+	}
 }
 
 // Start reports an operation immediately and returns its completion callback.

@@ -49,7 +49,9 @@ func runProjectDeploymentRollback(cmd *cobra.Command, backend deployment.Backend
 	}
 	environment, _ := cmd.Flags().GetString("env")
 	if err := deployment.WritePreflight(cmd.Context(), backend, deployment.PreflightOptions{
-		Action: deployment.PreflightRollback, Environment: environment, Deployment: artifact,
+		Action:      deployment.PreflightRollback,
+		Environment: environment,
+		Deployment:  artifact,
 	}, cmd.ErrOrStderr()); err != nil {
 		return err
 	}

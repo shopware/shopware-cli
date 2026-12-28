@@ -12,7 +12,9 @@ func TestIsProxyProjectForDomain(t *testing.T) {
 	t.Parallel()
 
 	proxied := func(url string) *shop.Config {
-		return &shop.Config{URL: url}
+		return &shop.Config{
+			URL: url,
+		}
 	}
 
 	assert.True(t, IsProxyProjectForDomain(proxied("https://my-shop.shopware.local"), "shopware.local"))
@@ -21,8 +23,10 @@ func TestIsProxyProjectForDomain(t *testing.T) {
 
 	// The local environment url overrides the top-level one.
 	envProxied := &shop.Config{
-		URL:          "http://127.0.0.1:8000",
-		Environments: map[string]*shop.EnvironmentConfig{"local": {URL: "https://my-shop.shopware.local"}},
+		URL: "http://127.0.0.1:8000",
+		Environments: map[string]*shop.EnvironmentConfig{"local": {
+			URL: "https://my-shop.shopware.local",
+		}},
 	}
 	assert.True(t, IsProxyProjectForDomain(envProxied, "shopware.local"))
 

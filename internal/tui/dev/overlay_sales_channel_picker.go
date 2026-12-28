@@ -49,7 +49,11 @@ func newSalesChannelPicker(ctx context.Context, exec executor.Executor) *salesCh
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return &salesChannelPicker{ctx: ctx, executor: exec, loading: true}
+	return &salesChannelPicker{
+		ctx:      ctx,
+		executor: exec,
+		loading:  true,
+	}
 }
 
 func (sp *salesChannelPicker) ID() string { return "sales-channel-picker" }
@@ -60,29 +64,41 @@ func (sp *salesChannelPicker) Init() tea.Cmd {
 	return func() tea.Msg {
 		client, err := exec.AdminAPIClient(ctx)
 		if err != nil {
-			return salesChannelsLoadedMsg{err: err}
+			return salesChannelsLoadedMsg{
+				err: err,
+			}
 		}
 
 		apiCtx := adminSdk.NewApiContext(ctx)
 		channels, err := client.SalesChannel.ListStorefront(apiCtx)
 		if err != nil {
-			return salesChannelsLoadedMsg{err: err}
+			return salesChannelsLoadedMsg{
+				err: err,
+			}
 		}
 
 		entries := make([]salesChannelEntry, 0, len(channels))
 		for _, sc := range channels {
 			theme, err := client.SalesChannel.FindThemeForSalesChannel(apiCtx, sc.Id)
 			if err != nil {
-				return salesChannelsLoadedMsg{err: err}
+				return salesChannelsLoadedMsg{
+					err: err,
+				}
 			}
-			entry := salesChannelEntry{id: sc.Id, name: sc.Name, theme: theme}
+			entry := salesChannelEntry{
+				id:    sc.Id,
+				name:  sc.Name,
+				theme: theme,
+			}
 			if len(sc.Domains) > 0 {
 				entry.domain = sc.Domains[0].Url
 			}
 			entries = append(entries, entry)
 		}
 
-		return salesChannelsLoadedMsg{channels: entries}
+		return salesChannelsLoadedMsg{
+			channels: entries,
+		}
 	}
 }
 
@@ -95,7 +111,11 @@ func (sp *salesChannelPicker) Update(msg tea.Msg) (app.Overlay, tea.Cmd) {
 		if sp.err == nil && len(sp.channels) > 0 {
 			items := make([]picker.Item, len(sp.channels))
 			for i, c := range sp.channels {
-				items[i] = picker.Item{Label: c.name, Detail: c.domain, Value: c.id}
+				items[i] = picker.Item{
+					Label:  c.name,
+					Detail: c.domain,
+					Value:  c.id,
+				}
 			}
 			sp.inner = picker.New(picker.Options{
 				Key:   salesChannelPickerKey{},
@@ -118,7 +138,9 @@ func (sp *salesChannelPicker) Update(msg tea.Msg) (app.Overlay, tea.Cmd) {
 		// waiting on a view with no obvious way out.
 		if sp.inner == nil {
 			if tui.KeyString(msg) == "esc" || tui.KeyString(msg) == tui.KeyEnter || tui.KeyString(msg) == "q" {
-				return nil, app.Emit(salesChannelPickerResultMsg{Cancelled: true})
+				return nil, app.Emit(salesChannelPickerResultMsg{
+					Cancelled: true,
+				})
 			}
 			return sp, nil
 		}
@@ -140,14 +162,20 @@ func (sp *salesChannelPicker) Update(msg tea.Msg) (app.Overlay, tea.Cmd) {
 // sales-channel result, mapping the selected index back to watcher options.
 func (sp *salesChannelPicker) resultFor(msg picker.ResultMsg) salesChannelPickerResultMsg {
 	if msg.Cancelled {
-		return salesChannelPickerResultMsg{Cancelled: true}
+		return salesChannelPickerResultMsg{
+			Cancelled: true,
+		}
 	}
 	entry := sp.channels[msg.Index]
-	opts := extension.StorefrontWatcherOptions{DomainURL: entry.domain}
+	opts := extension.StorefrontWatcherOptions{
+		DomainURL: entry.domain,
+	}
 	if entry.theme != nil {
 		opts.ThemeID = entry.theme.Id
 	}
-	return salesChannelPickerResultMsg{Opts: opts}
+	return salesChannelPickerResultMsg{
+		Opts: opts,
+	}
 }
 
 func (sp *salesChannelPicker) View(width, height int) string {
@@ -169,19 +197,28 @@ func (sp *salesChannelPicker) View(width, height int) string {
 		b.WriteString(" ")
 		b.WriteString(helpStyle.Render("Fetching sales channels from the admin API…"))
 		b.WriteString("\n\n")
-		b.WriteString(tui.ShortcutBar(tui.Shortcut{Key: "esc/q", Label: "Cancel"}))
+		b.WriteString(tui.ShortcutBar(tui.Shortcut{
+			Key:   "esc/q",
+			Label: "Cancel",
+		}))
 
 	case sp.err != nil:
 		b.WriteString(errorStyle.Render("Could not load sales channels:"))
 		b.WriteString("\n")
 		b.WriteString(errorStyle.Render(sp.err.Error()))
 		b.WriteString("\n\n")
-		b.WriteString(tui.ShortcutBar(tui.Shortcut{Key: "esc/q", Label: "Close"}))
+		b.WriteString(tui.ShortcutBar(tui.Shortcut{
+			Key:   "esc/q",
+			Label: "Close",
+		}))
 
 	default:
 		b.WriteString(helpStyle.Render("No storefront sales channels found."))
 		b.WriteString("\n\n")
-		b.WriteString(tui.ShortcutBar(tui.Shortcut{Key: "esc/q", Label: "Close"}))
+		b.WriteString(tui.ShortcutBar(tui.Shortcut{
+			Key:   "esc/q",
+			Label: "Close",
+		}))
 	}
 
 	return centeredModal(b.String(), modalWidth, width, height)

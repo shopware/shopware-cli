@@ -22,7 +22,9 @@ type Scrollbar struct {
 
 // NewScrollbar creates a scrollbar.
 func NewScrollbar(opts ScrollbarOptions) Scrollbar {
-	return Scrollbar{opts: opts}
+	return Scrollbar{
+		opts: opts,
+	}
 }
 
 // Render implements the component contract.

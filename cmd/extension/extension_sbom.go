@@ -61,7 +61,9 @@ extension package, which adds the SBOM of the packaged files to the ZIP.`,
 			return err
 		}
 
-		if err := extension.WriteSBOM(cmd.Context(), ext, extPath, extension.SBOMOptions{ToolVersion: cliversion.Version}, output); err != nil {
+		if err := extension.WriteSBOM(cmd.Context(), ext, extPath, extension.SBOMOptions{
+			ToolVersion: cliversion.Version,
+		}, output); err != nil {
 			return fmt.Errorf("cannot generate SBOM: %w", err)
 		}
 

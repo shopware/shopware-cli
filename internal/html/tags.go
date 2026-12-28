@@ -89,7 +89,10 @@ func isFollower(name string, followers []string) bool {
 //
 // Panics if name is empty or already registered.
 func RegisterStandaloneTag(name string) {
-	registerTag(TagSpec{Name: name, Parse: makeStandaloneTagParser(name)})
+	registerTag(TagSpec{
+		Name:  name,
+		Parse: makeStandaloneTagParser(name),
+	})
 }
 
 // RegisterBlockTag registers a Twig tag that wraps a body, e.g.

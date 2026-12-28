@@ -60,20 +60,27 @@ func TestConfigExtraBundleResolvePath(t *testing.T) {
 		expected string
 	}{
 		{
-			name:     "both path and name set - uses path",
-			bundle:   ConfigExtraBundle{Path: "custom/path", Name: "MyBundle"},
+			name: "both path and name set - uses path",
+			bundle: ConfigExtraBundle{
+				Path: "custom/path",
+				Name: "MyBundle",
+			},
 			rootDir:  "/root",
 			expected: filepath.Join("/root", "custom/path"),
 		},
 		{
-			name:     "only path set",
-			bundle:   ConfigExtraBundle{Path: "src/Bundle"},
+			name: "only path set",
+			bundle: ConfigExtraBundle{
+				Path: "src/Bundle",
+			},
 			rootDir:  "/root",
 			expected: filepath.Join("/root", "src/Bundle"),
 		},
 		{
-			name:     "only name set - falls back to name",
-			bundle:   ConfigExtraBundle{Name: "MyBundle"},
+			name: "only name set - falls back to name",
+			bundle: ConfigExtraBundle{
+				Name: "MyBundle",
+			},
 			rootDir:  "/root",
 			expected: filepath.Join("/root", "MyBundle"),
 		},
@@ -100,18 +107,25 @@ func TestConfigExtraBundleResolveName(t *testing.T) {
 		expected string
 	}{
 		{
-			name:     "both path and name set - uses name",
-			bundle:   ConfigExtraBundle{Path: "custom/path/SomeBundle", Name: "MyBundle"},
+			name: "both path and name set - uses name",
+			bundle: ConfigExtraBundle{
+				Path: "custom/path/SomeBundle",
+				Name: "MyBundle",
+			},
 			expected: "MyBundle",
 		},
 		{
-			name:     "only name set",
-			bundle:   ConfigExtraBundle{Name: "MyBundle"},
+			name: "only name set",
+			bundle: ConfigExtraBundle{
+				Name: "MyBundle",
+			},
 			expected: "MyBundle",
 		},
 		{
-			name:     "only path set - uses base of path",
-			bundle:   ConfigExtraBundle{Path: "src/MyBundle"},
+			name: "only path set - uses base of path",
+			bundle: ConfigExtraBundle{
+				Path: "src/MyBundle",
+			},
 			expected: "MyBundle",
 		},
 		{
@@ -132,9 +146,17 @@ func TestConfigExtraBundleResolveName(t *testing.T) {
 func TestConfigValidationList_Identifiers(t *testing.T) {
 	t.Run("returns list of identifiers", func(t *testing.T) {
 		list := ConfigValidationList{
-			{Identifier: "error.one", Path: "/path/one"},
-			{Identifier: "error.two", Message: "some message"},
-			{Identifier: "error.three"},
+			{
+				Identifier: "error.one",
+				Path:       "/path/one",
+			},
+			{
+				Identifier: "error.two",
+				Message:    "some message",
+			},
+			{
+				Identifier: "error.three",
+			},
 		}
 
 		identifiers := list.Identifiers()
@@ -366,7 +388,9 @@ compatibility_date: "11-02-2026"
 }
 
 func TestConfigCompatibilityDateHelpers(t *testing.T) {
-	cfg := &Config{CompatibilityDate: "2026-02-11"}
+	cfg := &Config{
+		CompatibilityDate: "2026-02-11",
+	}
 	assert.True(t, cfg.HasCompatibilityDate())
 
 	ok, err := cfg.IsCompatibilityDateAtLeast("2026-02-01")

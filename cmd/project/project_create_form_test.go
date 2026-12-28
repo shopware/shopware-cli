@@ -45,12 +45,18 @@ func TestDockerUnavailableReason(t *testing.T) {
 
 	t.Run("not running", func(t *testing.T) {
 		t.Parallel()
-		assert.Equal(t, "Docker is not running", dockerUnavailableReason([]system.MissingDependency{{Name: "Docker", Reason: "not running"}}))
+		assert.Equal(t, "Docker is not running", dockerUnavailableReason([]system.MissingDependency{{
+			Name:   "Docker",
+			Reason: "not running",
+		}}))
 	})
 
 	t.Run("not installed", func(t *testing.T) {
 		t.Parallel()
-		assert.Equal(t, "Docker is not installed", dockerUnavailableReason([]system.MissingDependency{{Name: "Docker", Reason: "not installed"}}))
+		assert.Equal(t, "Docker is not installed", dockerUnavailableReason([]system.MissingDependency{{
+			Name:   "Docker",
+			Reason: "not installed",
+		}}))
 	})
 }
 
@@ -65,34 +71,52 @@ func TestValidateDockerChoice(t *testing.T) {
 
 	t.Run("local php allowed when docker unavailable", func(t *testing.T) {
 		t.Parallel()
-		missing := []system.MissingDependency{{Name: "Docker", Reason: "not running"}}
+		missing := []system.MissingDependency{{
+			Name:   "Docker",
+			Reason: "not running",
+		}}
 		assert.NoError(t, validateDockerChoice(tui.No, missing))
 	})
 
 	t.Run("docker blocked when daemon not running", func(t *testing.T) {
 		t.Parallel()
-		missing := []system.MissingDependency{{Name: "Docker", Reason: "not running"}}
+		missing := []system.MissingDependency{{
+			Name:   "Docker",
+			Reason: "not running",
+		}}
 		err := validateDockerChoice(tui.Yes, missing)
 		assert.Error(t, err)
 	})
 
 	t.Run("docker blocked when the compose plugin is missing", func(t *testing.T) {
 		t.Parallel()
-		missing := []system.MissingDependency{{Name: "Docker Compose plugin", Reason: "not installed"}}
+		missing := []system.MissingDependency{{
+			Name:   "Docker Compose plugin",
+			Reason: "not installed",
+		}}
 		assert.Error(t, validateDockerChoice(tui.Yes, missing))
 		assert.NoError(t, validateDockerChoice(tui.No, missing))
 	})
 
 	t.Run("docker blocked when the daemon is down and the compose plugin is missing", func(t *testing.T) {
 		t.Parallel()
-		missing := []system.MissingDependency{{Name: "Docker", Reason: "not running"}, {Name: "Docker Compose plugin", Reason: "not installed"}}
+		missing := []system.MissingDependency{{
+			Name:   "Docker",
+			Reason: "not running",
+		}, {
+			Name:   "Docker Compose plugin",
+			Reason: "not installed",
+		}}
 		assert.Error(t, validateDockerChoice(tui.Yes, missing))
 		assert.NoError(t, validateDockerChoice(tui.No, missing))
 	})
 
 	t.Run("docker blocked when not installed", func(t *testing.T) {
 		t.Parallel()
-		missing := []system.MissingDependency{{Name: "Docker", Reason: "not installed"}}
+		missing := []system.MissingDependency{{
+			Name:   "Docker",
+			Reason: "not installed",
+		}}
 		err := validateDockerChoice(tui.Yes, missing)
 		assert.Error(t, err)
 	})
@@ -100,7 +124,10 @@ func TestValidateDockerChoice(t *testing.T) {
 
 func TestRecheckDockerChoice(t *testing.T) {
 	t.Parallel()
-	down := []system.MissingDependency{{Name: "Docker", Reason: "not running"}}
+	down := []system.MissingDependency{{
+		Name:   "Docker",
+		Reason: "not running",
+	}}
 
 	t.Run("probes again when docker is chosen while unavailable", func(t *testing.T) {
 		t.Parallel()
@@ -130,7 +157,11 @@ func TestDockerUnavailableError(t *testing.T) {
 
 	t.Run("returns missing dependencies error", func(t *testing.T) {
 		t.Parallel()
-		err := dockerUnavailableError([]system.MissingDependency{{Name: "Docker", Reason: "not running", ID: "docker_not_running"}})
+		err := dockerUnavailableError([]system.MissingDependency{{
+			Name:   "Docker",
+			Reason: "not running",
+			ID:     "docker_not_running",
+		}})
 		var missing *system.MissingDependenciesError
 		require.ErrorAs(t, err, &missing)
 		assert.Equal(t, []string{"docker_not_running"}, missing.IDs())

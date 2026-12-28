@@ -19,7 +19,10 @@ func TestWriteInfoTable(t *testing.T) {
 		Status:        directory.StatusActive,
 		Description:   "desc",
 		Documentation: "https://example.test/dh",
-		Delivery:      directory.Delivery{Kind: directory.DeliveryGit, Repository: "shopware/deployment-helper"},
+		Delivery: directory.Delivery{
+			Kind:       directory.DeliveryGit,
+			Repository: "shopware/deployment-helper",
+		},
 	}
 
 	var buf bytes.Buffer
@@ -31,10 +34,17 @@ func TestWriteInfoTable(t *testing.T) {
 
 func TestWriteInfoJSON(t *testing.T) {
 	e := directory.Integration{
-		Name: "deployment-helper", DisplayName: "DH", Type: directory.TypeSkill,
-		Provider: "shopware", Status: directory.StatusActive, Description: "d",
+		Name:          "deployment-helper",
+		DisplayName:   "DH",
+		Type:          directory.TypeSkill,
+		Provider:      "shopware",
+		Status:        directory.StatusActive,
+		Description:   "d",
 		Documentation: "https://example.test/dh",
-		Delivery:      directory.Delivery{Kind: directory.DeliveryGit, Repository: "shopware/deployment-helper"},
+		Delivery: directory.Delivery{
+			Kind:       directory.DeliveryGit,
+			Repository: "shopware/deployment-helper",
+		},
 	}
 
 	var buf bytes.Buffer
@@ -45,6 +55,11 @@ func TestWriteInfoJSON(t *testing.T) {
 }
 
 func TestDeliveryLabel(t *testing.T) {
-	assert.Equal(t, "git (shopware/deployment-helper)", deliveryLabel(directory.Delivery{Kind: directory.DeliveryGit, Repository: "shopware/deployment-helper"}))
-	assert.Equal(t, "git", deliveryLabel(directory.Delivery{Kind: directory.DeliveryGit}))
+	assert.Equal(t, "git (shopware/deployment-helper)", deliveryLabel(directory.Delivery{
+		Kind:       directory.DeliveryGit,
+		Repository: "shopware/deployment-helper",
+	}))
+	assert.Equal(t, "git", deliveryLabel(directory.Delivery{
+		Kind: directory.DeliveryGit,
+	}))
 }

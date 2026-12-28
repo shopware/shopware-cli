@@ -45,7 +45,10 @@ func OpenStore(configPath string) *Store {
 
 	path := filepath.Join(system.GetShopwareCliCacheDir(), "environments", hex.EncodeToString(sum[:8])+".json")
 	statuses, _ := readStatuses(path)
-	return &Store{path: path, statuses: statuses}
+	return &Store{
+		path:     path,
+		statuses: statuses,
+	}
 }
 
 func readStatuses(path string) (map[string]Status, error) {
@@ -166,7 +169,11 @@ type Overview struct {
 
 // Describe combines an environment with its remembered status.
 func (s *Store) Describe(name string, env *shop.EnvironmentConfig, now time.Time) Overview {
-	overview := Overview{Name: name, Type: env.Type, Config: env}
+	overview := Overview{
+		Name:   name,
+		Type:   env.Type,
+		Config: env,
+	}
 	if overview.Type == "" {
 		overview.Type = "local"
 	}

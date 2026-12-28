@@ -243,7 +243,9 @@ const watcherProbeDeadline = 3 * time.Minute
 var watcherProbeClient = &http.Client{
 	Timeout: 3 * time.Second,
 	Transport: &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // local readiness probe against a self-signed dev cert
+		TLSClientConfig: &tls.Config{
+			InsecureSkipVerify: true,
+		}, //nolint:gosec // local readiness probe against a self-signed dev cert
 	},
 }
 
@@ -252,7 +254,11 @@ var watcherProbeClient = &http.Client{
 // when probing began, which the deadline is measured from.
 func probeWatcher(ctx context.Context, name, url string, since time.Time) tea.Cmd {
 	return tea.Tick(watcherProbeInterval, func(time.Time) tea.Msg {
-		msg := watcherProbeMsg{name: name, url: url, since: since}
+		msg := watcherProbeMsg{
+			name:  name,
+			url:   url,
+			since: since,
+		}
 
 		reason := "invalid URL"
 		if req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil); err == nil {
@@ -450,7 +456,10 @@ func loadInstances(parent context.Context) tea.Cmd {
 		ctx, cancel := context.WithTimeout(parent, instancesTimeout)
 		defer cancel()
 		instances, combinedMem, _ := proxy.InstanceStats(ctx)
-		return instancesLoadedMsg{instances: instances, combinedMem: combinedMem}
+		return instancesLoadedMsg{
+			instances:   instances,
+			combinedMem: combinedMem,
+		}
 	}
 }
 
@@ -601,7 +610,11 @@ func (m OverviewModel) activate() (OverviewModel, tea.Cmd) {
 	switch m.cursor {
 	case 0: // Admin watcher
 		if m.adminWatchRunning {
-			return m, func() tea.Msg { return stopWatcherRequestMsg{name: watcherAdmin} }
+			return m, func() tea.Msg {
+				return stopWatcherRequestMsg{
+					name: watcherAdmin,
+				}
+			}
 		}
 		if !m.adminWatchStarting {
 			m.adminWatchStarting = true
@@ -609,7 +622,11 @@ func (m OverviewModel) activate() (OverviewModel, tea.Cmd) {
 		}
 	case 1: // Storefront watcher
 		if m.sfWatchRunning {
-			return m, func() tea.Msg { return stopWatcherRequestMsg{name: watcherStorefront} }
+			return m, func() tea.Msg {
+				return stopWatcherRequestMsg{
+					name: watcherStorefront,
+				}
+			}
 		}
 		if !m.sfWatchStarting {
 			return m, func() tea.Msg { return startStorefrontWatchRequestMsg{} }
@@ -1074,7 +1091,10 @@ func (m OverviewModel) startAdminWatch() tea.Cmd {
 	return startWatcher(watcherAdmin, m.ctx, m.adminWatchProxied(), func(ctx context.Context, out io.Writer) (*executor.Process, error) {
 		logStep(out, "Preparing plugins.json...")
 		if err := extension.WriteProjectPluginJson(ctx, projectRoot, shopCfg, e); err != nil {
-			return nil, &extension.WatcherStepError{Step: extension.WatcherStepPluginsJSON, Err: fmt.Errorf("preparing plugins.json: %w", err)}
+			return nil, &extension.WatcherStepError{
+				Step: extension.WatcherStepPluginsJSON,
+				Err:  fmt.Errorf("preparing plugins.json: %w", err),
+			}
 		}
 
 		watchProcess, err := extension.PrepareAdminWatcher(ctx, projectRoot, e, out)
@@ -1108,7 +1128,10 @@ func (m OverviewModel) startStorefrontWatch(opts extension.StorefrontWatcherOpti
 
 		logStep(out, "Preparing plugins.json...")
 		if err := extension.WriteProjectPluginJson(ctx, projectRoot, shopCfg, e); err != nil {
-			return nil, &extension.WatcherStepError{Step: extension.WatcherStepPluginsJSON, Err: fmt.Errorf("preparing plugins.json: %w", err)}
+			return nil, &extension.WatcherStepError{
+				Step: extension.WatcherStepPluginsJSON,
+				Err:  fmt.Errorf("preparing plugins.json: %w", err),
+			}
 		}
 
 		watchProcess, err := extension.PrepareStorefrontWatcher(ctx, projectRoot, e, opts, nil, out)
@@ -1215,12 +1238,20 @@ func startWatcher(name string, parent context.Context, proxied bool, prepare fun
 			}
 		}()
 
-		return watcherStartedMsg{name: name, handle: handle, lines: lines, proxied: proxied}
+		return watcherStartedMsg{
+			name:    name,
+			handle:  handle,
+			lines:   lines,
+			proxied: proxied,
+		}
 	}
 
 	runningCmd := func() tea.Msg {
 		err := <-running
-		return watcherRunningMsg{name: name, err: err}
+		return watcherRunningMsg{
+			name: name,
+			err:  err,
+		}
 	}
 
 	return tea.Batch(startedCmd, runningCmd)
@@ -1289,13 +1320,20 @@ func discoverServices(ctx context.Context, env *dockerpkg.Environment) tea.Cmd {
 			return servicesLoadedMsg{}
 		}
 		running, err := env.Discover(ctx)
-		return servicesLoadedMsg{services: running.Services, background: running.Background, webPort: running.WebPort, err: err}
+		return servicesLoadedMsg{
+			services:   running.Services,
+			background: running.Background,
+			webPort:    running.WebPort,
+			err:        err,
+		}
 	}
 }
 
 func loadShopwareVersion(projectRoot string) tea.Cmd {
 	return func() tea.Msg {
-		return shopwareVersionLoadedMsg{version: shop.DetectShopwareVersion(projectRoot)}
+		return shopwareVersionLoadedMsg{
+			version: shop.DetectShopwareVersion(projectRoot),
+		}
 	}
 }
 
@@ -1307,7 +1345,9 @@ func loadSecurityEnd(parent context.Context, version string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(parent, securityEndTimeout)
 		defer cancel()
-		return securityEndLoadedMsg{securityEnd: fetchSecurityEnd(ctx, version)}
+		return securityEndLoadedMsg{
+			securityEnd: fetchSecurityEnd(ctx, version),
+		}
 	}
 }
 
@@ -1339,7 +1379,9 @@ func loadSecurityPlugin(parent context.Context, projectRoot, shopwareVersion str
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(parent, securityPluginTimeout)
 		defer cancel()
-		return securityPluginLoadedMsg{status: securityplugin.NewChecker(projectRoot, shopwareVersion, exec).Check(ctx)}
+		return securityPluginLoadedMsg{
+			status: securityplugin.NewChecker(projectRoot, shopwareVersion, exec).Check(ctx),
+		}
 	}
 }
 

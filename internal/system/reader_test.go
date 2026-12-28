@@ -10,7 +10,9 @@ import (
 )
 
 func TestCountingReader(t *testing.T) {
-	counting := &CountingReader{Reader: strings.NewReader("hello world")}
+	counting := &CountingReader{
+		Reader: strings.NewReader("hello world"),
+	}
 
 	content, err := io.ReadAll(counting)
 	require.NoError(t, err)

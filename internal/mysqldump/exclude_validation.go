@@ -85,7 +85,9 @@ func (d *Dumper) validateExcludedReferences(ctx context.Context, schemas map[str
 			return strings.Compare(a.ForeignKey, b.ForeignKey)
 		})
 
-		return &ExcludedReferenceError{Conflicts: conflicts}
+		return &ExcludedReferenceError{
+			Conflicts: conflicts,
+		}
 	}
 
 	return nil
@@ -139,9 +141,13 @@ func (d *Dumper) validateExcludedReference(ctx context.Context, schema, parent *
 	}
 
 	if dangling {
-		return &ExcludedReferenceError{Conflicts: []ExcludedReferenceConflict{{
-			ChildTable: schema.Name, ParentTable: parent.Name, ForeignKey: fk.Name,
-		}}}
+		return &ExcludedReferenceError{
+			Conflicts: []ExcludedReferenceConflict{{
+				ChildTable:  schema.Name,
+				ParentTable: parent.Name,
+				ForeignKey:  fk.Name,
+			}},
+		}
 	}
 	return nil
 }

@@ -26,7 +26,10 @@ func TestGenerateConfigWithAdminAndStorefrontFiles(t *testing.T) {
 	assert.NoError(t, os.MkdirAll(filepath.Join(dir, "Resources", "app", "storefront", "src"), 0o755))
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "Resources", "app", "storefront", "src", "main.js"), []byte("test"), 0o644))
 
-	config := BuildAssetConfigFromExtensions(getTestContext(), []asset.Source{{Name: "FroshTools", Path: dir}}, AssetBuildConfig{})
+	config := BuildAssetConfigFromExtensions(getTestContext(), []asset.Source{{
+		Name: "FroshTools",
+		Path: dir,
+	}}, AssetBuildConfig{})
 
 	assert.True(t, config.Has("FroshTools"))
 	assert.True(t, config.RequiresAdminBuild())
@@ -56,7 +59,10 @@ func TestGenerateConfigWithTypeScript(t *testing.T) {
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "Resources", "app", "storefront", "src", "main.ts"), []byte("test"), 0o644))
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "Resources", "app", "storefront", "build", "webpack.config.js"), []byte("test"), 0o644))
 
-	config := BuildAssetConfigFromExtensions(getTestContext(), []asset.Source{{Name: "FroshTools", Path: dir}}, AssetBuildConfig{})
+	config := BuildAssetConfigFromExtensions(getTestContext(), []asset.Source{{
+		Name: "FroshTools",
+		Path: dir,
+	}}, AssetBuildConfig{})
 
 	assert.True(t, config.Has("FroshTools"))
 	assert.True(t, config.RequiresAdminBuild())
@@ -86,7 +92,10 @@ func TestGenerateWebpackCJS(t *testing.T) {
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "Resources", "app", "storefront", "src", "main.ts"), []byte("test"), 0o644))
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "Resources", "app", "storefront", "build", "webpack.config.cjs"), []byte("test"), 0o644))
 
-	config := BuildAssetConfigFromExtensions(getTestContext(), []asset.Source{{Name: "FroshTools", Path: dir}}, AssetBuildConfig{})
+	config := BuildAssetConfigFromExtensions(getTestContext(), []asset.Source{{
+		Name: "FroshTools",
+		Path: dir,
+	}}, AssetBuildConfig{})
 
 	assert.True(t, config.Has("FroshTools"))
 	assert.True(t, config.RequiresAdminBuild())
@@ -110,7 +119,10 @@ func TestGenerateConfigAddsStorefrontAlwaysAsEntrypoint(t *testing.T) {
 func TestGenerateConfigDoesNotAddExtensionWithoutConfig(t *testing.T) {
 	dir := t.TempDir()
 
-	config := BuildAssetConfigFromExtensions(getTestContext(), []asset.Source{{Name: "FroshApp", Path: dir}}, AssetBuildConfig{})
+	config := BuildAssetConfigFromExtensions(getTestContext(), []asset.Source{{
+		Name: "FroshApp",
+		Path: dir,
+	}}, AssetBuildConfig{})
 
 	assert.False(t, config.Has("FroshApp"))
 }
@@ -118,7 +130,10 @@ func TestGenerateConfigDoesNotAddExtensionWithoutConfig(t *testing.T) {
 func TestGenerateConfigDoesNotAddExtensionWithoutName(t *testing.T) {
 	dir := t.TempDir()
 
-	config := BuildAssetConfigFromExtensions(getTestContext(), []asset.Source{{Name: "", Path: dir}}, AssetBuildConfig{})
+	config := BuildAssetConfigFromExtensions(getTestContext(), []asset.Source{{
+		Name: "",
+		Path: dir,
+	}}, AssetBuildConfig{})
 
 	assert.Len(t, config, 0)
 }
@@ -153,7 +168,12 @@ func TestBuildAssetsForExtensionsWithEsbuild(t *testing.T) {
 	assert.NoError(t, os.MkdirAll(filepath.Join(dir, "Resources", "app", "administration", "src"), 0o755))
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "Resources", "app", "administration", "src", "main.js"), []byte("console.log('test')"), 0o644))
 
-	sources := []asset.Source{{Name: "FroshTools", Path: dir, AdminEsbuildCompatible: true, DisableSass: true}}
+	sources := []asset.Source{{
+		Name:                   "FroshTools",
+		Path:                   dir,
+		AdminEsbuildCompatible: true,
+		DisableSass:            true,
+	}}
 	assetCfg := AssetBuildConfig{
 		DisableStorefrontBuild: true,
 	}

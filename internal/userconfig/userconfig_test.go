@@ -46,12 +46,38 @@ func TestLoadKeys(t *testing.T) {
 		telemetry    bool
 		noUpdateHint bool
 	}{
-		{name: "empty file", content: "", telemetry: true},
-		{name: "telemetry disabled", content: "telemetry: false\n", telemetry: false},
-		{name: "telemetry enabled", content: "telemetry: true\n", telemetry: true},
-		{name: "update hint disabled", content: "no_update_hint: true\n", telemetry: true, noUpdateHint: true},
-		{name: "both keys", content: "telemetry: false\nno_update_hint: true\n", telemetry: false, noUpdateHint: true},
-		{name: "unknown keys ignored", content: "verbose: true\n", telemetry: true},
+		{
+			name:      "empty file",
+			content:   "",
+			telemetry: true,
+		},
+		{
+			name:      "telemetry disabled",
+			content:   "telemetry: false\n",
+			telemetry: false,
+		},
+		{
+			name:      "telemetry enabled",
+			content:   "telemetry: true\n",
+			telemetry: true,
+		},
+		{
+			name:         "update hint disabled",
+			content:      "no_update_hint: true\n",
+			telemetry:    true,
+			noUpdateHint: true,
+		},
+		{
+			name:         "both keys",
+			content:      "telemetry: false\nno_update_hint: true\n",
+			telemetry:    false,
+			noUpdateHint: true,
+		},
+		{
+			name:      "unknown keys ignored",
+			content:   "verbose: true\n",
+			telemetry: true,
+		},
 	}
 
 	for _, tt := range tests {

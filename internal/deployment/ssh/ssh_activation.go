@@ -56,9 +56,12 @@ func (s *SSH) ActivateDeployment(ctx context.Context, deployment Deployment, out
 		return Rollout{}, err
 	}
 	input := sshRolloutInput{
-		Action: sshDeploymentActivate, Root: root, Current: s.activeLinkName(),
-		Reference: time.Now().UTC().Format("20060102T150405Z") + "-" + rand.Text(),
-		Release:   deployment.Reference, Deployment: deployment.Reference,
+		Action:       sshDeploymentActivate,
+		Root:         root,
+		Current:      s.activeLinkName(),
+		Reference:    time.Now().UTC().Format("20060102T150405Z") + "-" + rand.Text(),
+		Release:      deployment.Reference,
+		Deployment:   deployment.Reference,
 		Cachetool:    cachetool,
 		ProbePHPHost: cachetool == nil,
 	}

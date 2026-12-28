@@ -20,7 +20,9 @@ type Node struct {
 
 // Node returns command builders for Node.js and npm.
 func (e *Executor) Node() Node {
-	return Node{executor: e}
+	return Node{
+		executor: e,
+	}
 }
 
 // Command creates a node invocation, for example of a script and its arguments.

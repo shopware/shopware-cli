@@ -43,23 +43,50 @@ func (m *Model) footerHint(width int) string {
 	switch m.panel {
 	case panelIntro:
 		return tui.ShortcutBarFit(fit,
-			tui.Shortcut{Key: "←/→", Label: "Select"},
-			tui.Shortcut{Key: "enter", Label: "Confirm"},
+			tui.Shortcut{
+				Key:   "←/→",
+				Label: "Select",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Confirm",
+			},
 		)
 	case panelReview:
 		return tui.ShortcutBarFit(fit,
-			tui.Shortcut{Key: "↑/↓", Label: "Select"},
-			tui.Shortcut{Key: "enter", Label: "Confirm"},
-			tui.Shortcut{Key: "esc", Label: "Back"},
+			tui.Shortcut{
+				Key:   "↑/↓",
+				Label: "Select",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Confirm",
+			},
+			tui.Shortcut{
+				Key:   "esc",
+				Label: "Back",
+			},
 		)
 	case panelCheck:
 		shortcuts := []tui.Shortcut{
-			{Key: "↑/↓", Label: "Navigate"},
-			{Key: "enter", Label: "Select & continue"},
-			{Key: "r", Label: "Recheck"},
+			{
+				Key:   "↑/↓",
+				Label: "Navigate",
+			},
+			{
+				Key:   "enter",
+				Label: "Select & continue",
+			},
+			{
+				Key:   "r",
+				Label: "Recheck",
+			},
 		}
 		if m.composerNameFailed() {
-			shortcuts = append(shortcuts, tui.Shortcut{Key: "n", Label: "Set package name"})
+			shortcuts = append(shortcuts, tui.Shortcut{
+				Key:   "n",
+				Label: "Set package name",
+			})
 		}
 		return tui.ShortcutBarFit(fit, shortcuts...)
 	case panelPrepare:
@@ -68,15 +95,33 @@ func (m *Model) footerHint(width int) string {
 			enterLabel = "Continue"
 		}
 		return tui.ShortcutBarFit(fit,
-			tui.Shortcut{Key: "↑/↓", Label: "Scroll"},
-			tui.Shortcut{Key: "enter", Label: enterLabel},
-			tui.Shortcut{Key: "r", Label: "Recheck"},
-			tui.Shortcut{Key: "esc", Label: "Back"},
+			tui.Shortcut{
+				Key:   "↑/↓",
+				Label: "Scroll",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: enterLabel,
+			},
+			tui.Shortcut{
+				Key:   "r",
+				Label: "Recheck",
+			},
+			tui.Shortcut{
+				Key:   "esc",
+				Label: "Back",
+			},
 		)
 	case panelRun:
-		return tui.ShortcutBarFit(fit, tui.Shortcut{Key: "l", Label: "Toggle full-width log"})
+		return tui.ShortcutBarFit(fit, tui.Shortcut{
+			Key:   "l",
+			Label: "Toggle full-width log",
+		})
 	case panelDone:
-		return tui.ShortcutBarFit(fit, tui.Shortcut{Key: "enter", Label: "Close"})
+		return tui.ShortcutBarFit(fit, tui.Shortcut{
+			Key:   "enter",
+			Label: "Close",
+		})
 	}
 	return ""
 }
@@ -127,25 +172,39 @@ func (m *Model) frameHeight() int {
 
 // statusStrip renders a status row in the wizard's status slot.
 func (m *Model) statusStrip(variant tui.Variant, label, message string) string {
-	return tui.NewStatusStrip(tui.StatusStripOptions{Variant: variant, Label: label, Message: message}).Render()
+	return tui.NewStatusStrip(tui.StatusStripOptions{
+		Variant: variant,
+		Label:   label,
+		Message: message,
+	}).Render()
 }
 
 // twoColumn renders the standard left/right panel body split.
 func (m *Model) twoColumn(leftWidth int, left, right string) string {
 	return tui.NewTwoColumn(tui.TwoColumnOptions{
-		Width: m.bodyWidth(), LeftWidth: leftWidth, Left: left, Right: right,
+		Width:     m.bodyWidth(),
+		LeftWidth: leftWidth,
+		Left:      left,
+		Right:     right,
 	}).Render()
 }
 
 // buttonRow renders action buttons in a horizontal row.
 func (m *Model) buttonRow(labels []string, active int) string {
-	return tui.NewButtonRow(tui.ButtonRowOptions{Labels: labels, Active: active}).Render()
+	return tui.NewButtonRow(tui.ButtonRowOptions{
+		Labels: labels,
+		Active: active,
+	}).Render()
 }
 
 // buttonWrap renders action buttons in a row, wrapping within width — for
 // the panel's user-action column.
 func (m *Model) buttonWrap(width int, labels []string, active int) string {
-	return tui.NewButtonRow(tui.ButtonRowOptions{Labels: labels, Active: active, MaxWidth: width}).Render()
+	return tui.NewButtonRow(tui.ButtonRowOptions{
+		Labels:   labels,
+		Active:   active,
+		MaxWidth: width,
+	}).Render()
 }
 
 // rightColumnWidth is the width of the user-action column for a given left

@@ -15,8 +15,15 @@ import (
 )
 
 var testComposerLock = testhelper.ComposerLock(
-	testhelper.LockPackage{Name: "shopware/core", Version: "v6.6.10.3"},
-	testhelper.LockPackage{Name: "swag/demo", Version: "2.0.0", Type: "shopware-platform-plugin"},
+	testhelper.LockPackage{
+		Name:    "shopware/core",
+		Version: "v6.6.10.3",
+	},
+	testhelper.LockPackage{
+		Name:    "swag/demo",
+		Version: "2.0.0",
+		Type:    "shopware-platform-plugin",
+	},
 )
 
 func setupPathPluginProject(t *testing.T) string {
@@ -38,9 +45,14 @@ func setupPathPluginProject(t *testing.T) string {
 			},
 		}.String()).
 		File("composer.lock", testhelper.ComposerLock(
-			testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.3.0"},
 			testhelper.LockPackage{
-				Name: "acme/custom-plugin", Version: "1.0.0", Type: "shopware-platform-plugin",
+				Name:    "shopware/core",
+				Version: "v6.7.3.0",
+			},
+			testhelper.LockPackage{
+				Name:    "acme/custom-plugin",
+				Version: "1.0.0",
+				Type:    "shopware-platform-plugin",
 				Require: map[string]string{"shopware/core": "~6.7.0"},
 				Dist:    map[string]string{"type": "path", "url": "custom/static-plugins/MyCustomPlugin"},
 			},
@@ -145,7 +157,10 @@ func TestDiscoverExtensionsUsesComposerLockPackageNameForStorePlugins(t *testing
 			},
 		}.String()).
 		File("composer.lock", testhelper.ComposerLock(
-			testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.16.0"},
+			testhelper.LockPackage{
+				Name:    "shopware/core",
+				Version: "v6.7.16.0",
+			},
 			testhelper.LockPackage{
 				Name:    "store.shopware.com/redmagnalistersw6",
 				Version: "3.3.139",
@@ -177,7 +192,10 @@ func TestDiscoverExtensionsUsesComposerLockPackageNameForComposerApps(t *testing
 			},
 		}.String()).
 		File("composer.lock", testhelper.ComposerLock(
-			testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.16.0"},
+			testhelper.LockPackage{
+				Name:    "shopware/core",
+				Version: "v6.7.16.0",
+			},
 			testhelper.LockPackage{
 				Name:    "store.shopware.com/demoapp",
 				Version: "1.2.0",
@@ -250,7 +268,9 @@ func TestReadinessMissingComposerLock(t *testing.T) {
 func TestReadinessComposerNameMissing(t *testing.T) {
 	dir := setupProject(t)
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.json"),
-		testhelper.ComposerJSON{Require: map[string]string{"shopware/core": "6.6.10.3"}}.String())
+		testhelper.ComposerJSON{
+			Require: map[string]string{"shopware/core": "6.6.10.3"},
+		}.String())
 
 	r := newTestUpgrader(t, dir).RunReadinessChecks(t.Context())
 
@@ -266,7 +286,10 @@ func TestReadinessComposerNameMissing(t *testing.T) {
 func TestReadinessComposerNameInvalid(t *testing.T) {
 	dir := setupProject(t)
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.json"),
-		testhelper.ComposerJSON{Name: "Acme Shop", Require: map[string]string{"shopware/core": "6.6.10.3"}}.String())
+		testhelper.ComposerJSON{
+			Name:    "Acme Shop",
+			Require: map[string]string{"shopware/core": "6.6.10.3"},
+		}.String())
 
 	r := newTestUpgrader(t, dir).RunReadinessChecks(t.Context())
 
@@ -333,7 +356,10 @@ func TestReadinessDeploymentHelperMissing(t *testing.T) {
 	// only cares about the deployment-helper check.
 	require.NoError(t, os.RemoveAll(filepath.Join(dir, "custom")))
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.json"),
-		testhelper.ComposerJSON{Name: "shopware/production", Require: map[string]string{"shopware/core": "6.6.10.3"}}.String())
+		testhelper.ComposerJSON{
+			Name:    "shopware/production",
+			Require: map[string]string{"shopware/core": "6.6.10.3"},
+		}.String())
 
 	r := newTestUpgrader(t, dir).RunReadinessChecks(t.Context())
 

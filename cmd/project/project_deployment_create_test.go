@@ -100,14 +100,20 @@ func TestProjectDeploymentCreate(t *testing.T) {
 			cmd.SetContext(t.Context())
 			cmd.SetOut(&out)
 			fake := &deploymentFakeBackend{
-				deployment: deployment.Deployment{Reference: tc.reference},
-				err:        tc.buildErr,
+				deployment: deployment.Deployment{
+					Reference: tc.reference,
+				},
+				err: tc.buildErr,
 				onCreate: func(ctx context.Context) {
 					assert.Equal(t, cmd.Context(), ctx)
 				},
 			}
 
-			options := deployment.CreateOptions{OutputPath: "./custom.tar.gz", WithDevDependencies: true, ToolVersion: "test"}
+			options := deployment.CreateOptions{
+				OutputPath:          "./custom.tar.gz",
+				WithDevDependencies: true,
+				ToolVersion:         "test",
+			}
 			err := runProjectDeploymentCreate(cmd, fake, "", options)
 			assert.Equal(t, options, fake.options)
 			if tc.wantErr != "" {
@@ -137,8 +143,14 @@ func TestProjectDeploymentCreateOutputError(t *testing.T) {
 	writeErr := errors.New("output closed")
 	cmd := &cobra.Command{}
 	cmd.SetContext(t.Context())
-	cmd.SetOut(deploymentErrorWriter{err: writeErr})
-	fake := &deploymentFakeBackend{deployment: deployment.Deployment{Reference: "build-id"}}
+	cmd.SetOut(deploymentErrorWriter{
+		err: writeErr,
+	})
+	fake := &deploymentFakeBackend{
+		deployment: deployment.Deployment{
+			Reference: "build-id",
+		},
+	}
 
 	require.ErrorIs(t, runProjectDeploymentCreate(cmd, fake, "", deployment.CreateOptions{}), writeErr)
 	assert.Equal(t, 1, fake.createCalls)
@@ -166,11 +178,18 @@ func TestProjectDeploymentCreateAndRollout(t *testing.T) {
 			var output, logs bytes.Buffer
 			cmd.SetOut(&output)
 			cmd.SetErr(&logs)
-			artifact := deployment.Deployment{Reference: tc.reference, Name: "exact created artifact"}
+			artifact := deployment.Deployment{
+				Reference: tc.reference,
+				Name:      "exact created artifact",
+			}
 			backend := &deploymentFakeBackend{
-				deployment: artifact, err: tc.createErr,
-				rolloutResult: deployment.Rollout{Reference: "activation-id"},
-				rolloutErr:    tc.rolloutErr, rolloutLogs: "deployment progress\n",
+				deployment: artifact,
+				err:        tc.createErr,
+				rolloutResult: deployment.Rollout{
+					Reference: "activation-id",
+				},
+				rolloutErr:  tc.rolloutErr,
+				rolloutLogs: "deployment progress\n",
 				onRollout: func(ctx context.Context) {
 					assert.Equal(t, cmd.Context(), ctx)
 				},

@@ -29,7 +29,9 @@ func TestResolveDeploymentArchive(t *testing.T) {
 }
 
 func TestSSHRolloutCandidates(t *testing.T) {
-	s := &SSH{root: t.TempDir()}
+	s := &SSH{
+		root: t.TempDir(),
+	}
 	references, err := s.RolloutCandidates(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, references)
@@ -49,10 +51,34 @@ func TestSSHRolloutCandidates(t *testing.T) {
 	references, err = s.RolloutCandidates(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []Candidate{
-		{Deployment: Deployment{Reference: "zebra", Name: "zebra"}, BuiltAt: &newest},
-		{Deployment: Deployment{Reference: "alpha", Name: "alpha"}, BuiltAt: &older},
-		{Deployment: Deployment{Reference: "alpha-one", Name: "alpha-one"}, BuiltAt: &older},
-		{Deployment: Deployment{Reference: "alpha-two", Name: "alpha-two"}, BuiltAt: &older},
+		{
+			Deployment: Deployment{
+				Reference: "zebra",
+				Name:      "zebra",
+			},
+			BuiltAt: &newest,
+		},
+		{
+			Deployment: Deployment{
+				Reference: "alpha",
+				Name:      "alpha",
+			},
+			BuiltAt: &older,
+		},
+		{
+			Deployment: Deployment{
+				Reference: "alpha-one",
+				Name:      "alpha-one",
+			},
+			BuiltAt: &older,
+		},
+		{
+			Deployment: Deployment{
+				Reference: "alpha-two",
+				Name:      "alpha-two",
+			},
+			BuiltAt: &older,
+		},
 	}, references)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

@@ -25,7 +25,12 @@ func parseSetTag(p *parser, openTok token) (Node, error) {
 	// and `==` only appears in expression contexts where `set` itself
 	// already implies the inline form.
 	if strings.Contains(args, "=") {
-		return &TwigStandaloneTagNode{Name: "set", Args: args, Trim: openTrim, Line: startLine}, nil
+		return &TwigStandaloneTagNode{
+			Name: "set",
+			Args: args,
+			Trim: openTrim,
+			Line: startLine,
+		}, nil
 	}
 	spec := lookupTag("set")
 	body, reason, err := p.parseNodesUntil(nodeContextTopLevel, "", spec)

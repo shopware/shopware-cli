@@ -51,7 +51,13 @@ func TestExtensionManagerLifecycleRequests(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	manager := ExtensionManagerService{Client: &Client{url: srv.URL, client: srv.Client(), ShopwareVersion: version.Must(version.NewVersion("6.6.10.2"))}}
+	manager := ExtensionManagerService{
+		Client: &Client{
+			url:             srv.URL,
+			client:          srv.Client(),
+			ShopwareVersion: version.Must(version.NewVersion("6.6.10.2")),
+		},
+	}
 
 	for _, tc := range lifecycleCalls() {
 		t.Run(tc.name, func(t *testing.T) {

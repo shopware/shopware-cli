@@ -155,7 +155,11 @@ func selectExtensionsInteractively(cmd *cobra.Command, sources []asset.Source) (
 		if s.Name == storefrontBundleName {
 			continue
 		}
-		items = append(items, tui.FilterMultiSelectItem{Label: s.Name, Detail: s.Path, Value: s.Name})
+		items = append(items, tui.FilterMultiSelectItem{
+			Label:  s.Name,
+			Detail: s.Path,
+			Value:  s.Name,
+		})
 	}
 
 	if len(items) == 0 {

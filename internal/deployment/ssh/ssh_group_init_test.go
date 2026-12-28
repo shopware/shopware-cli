@@ -22,7 +22,11 @@ func fixtureInitializationGroup(t *testing.T) (*sshGroup, map[string]*memoryInit
 			Directory: "/srv/shop/current", MigrationHost: "b", Parallelism: 2,
 			// Initialization also works when environment variables are provided externally.
 			Shared: &shop.EnvironmentSSHSharedConfig{Files: new([]string{})},
-			Hosts:  map[string]*shop.EnvironmentSSHHostConfig{"a": {Host: "a.invalid"}, "b": {Host: "b.invalid"}},
+			Hosts: map[string]*shop.EnvironmentSSHHostConfig{"a": {
+				Host: "a.invalid",
+			}, "b": {
+				Host: "b.invalid",
+			}},
 		},
 	})
 	require.NoError(t, err)
@@ -30,10 +34,14 @@ func fixtureInitializationGroup(t *testing.T) (*sshGroup, map[string]*memoryInit
 	stores := make(map[string]*memoryInitializationStore)
 	for _, host := range g.hosts {
 		state := sshDeploymentInitState{
-			HasSharedDirectory: true, HasRuntimeConfig: true, RuntimeSHA256: "same",
-			RuntimeKeys: []string{"APP_SECRET"},
+			HasSharedDirectory: true,
+			HasRuntimeConfig:   true,
+			RuntimeSHA256:      "same",
+			RuntimeKeys:        []string{"APP_SECRET"},
 		}
-		store := &memoryInitializationStore{states: [2]sshDeploymentInitState{state, state}}
+		store := &memoryInitializationStore{
+			states: [2]sshDeploymentInitState{state, state},
+		}
 		host.backend.initStore = store
 		stores[host.name] = store
 	}
@@ -43,7 +51,10 @@ func fixtureInitializationGroup(t *testing.T) (*sshGroup, map[string]*memoryInit
 // TestSSHGroupInitializationWritesOnceOnMigrationHost checks that only the migration host receives configuration.
 func TestSSHGroupInitializationWritesOnceOnMigrationHost(t *testing.T) {
 	g, stores := fixtureInitializationGroup(t)
-	stores["a"].states[0] = sshDeploymentInitState{HasSharedDirectory: true, HasCurrent: true}
+	stores["a"].states[0] = sshDeploymentInitState{
+		HasSharedDirectory: true,
+		HasCurrent:         true,
+	}
 	config := sshDeploymentInitConfig{
 		RuntimeValues: map[string]string{"APP_SECRET": "one-secret"},
 		InstallValues: map[string]string{"INSTALL_ADMIN_PASSWORD": "one-password"},
@@ -81,7 +92,9 @@ func TestSSHGroupInitializationPromptStopsWithoutWriting(t *testing.T) {
 			calls := 0
 			err := g.initializeDeployment(t.Context(), func(context.Context, sshDeploymentInitState) (sshDeploymentInitConfig, bool, error) {
 				calls++
-				return sshDeploymentInitConfig{RuntimeValues: map[string]string{"APP_SECRET": "not-written"}}, false, test.err
+				return sshDeploymentInitConfig{
+					RuntimeValues: map[string]string{"APP_SECRET": "not-written"},
+				}, false, test.err
 			})
 			require.ErrorIs(t, err, test.want)
 			assert.Equal(t, 1, calls)
@@ -98,7 +111,9 @@ func TestSSHGroupInitializationApplyError(t *testing.T) {
 	g, stores := fixtureInitializationGroup(t)
 	stores["b"].applyErr = errors.New("write failed")
 	err := g.initializeDeployment(t.Context(), func(context.Context, sshDeploymentInitState) (sshDeploymentInitConfig, bool, error) {
-		return sshDeploymentInitConfig{RuntimeValues: map[string]string{"APP_ENV": "prod"}}, true, nil
+		return sshDeploymentInitConfig{
+			RuntimeValues: map[string]string{"APP_ENV": "prod"},
+		}, true, nil
 	})
 	require.ErrorIs(t, err, stores["b"].applyErr)
 	assert.ErrorContains(t, err, "host b:")
@@ -144,7 +159,10 @@ func TestSSHGroupInitializationPreflight(t *testing.T) {
 		err   error
 	}{
 		{"missing shared directory", sshDeploymentInitState{}, nil},
-		{"stale install", sshDeploymentInitState{HasSharedDirectory: true, HasInstallConfig: true}, nil},
+		{"stale install", sshDeploymentInitState{
+			HasSharedDirectory: true,
+			HasInstallConfig:   true,
+		}, nil},
 		{"unreachable", sshDeploymentInitState{}, unreachable},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -174,17 +192,28 @@ func TestSSHGroupInitializationVerification(t *testing.T) {
 		state sshDeploymentInitState
 		err   error
 	}{
-		{"different", sshDeploymentInitState{HasRuntimeConfig: true, RuntimeSHA256: "different"}, nil},
+		{"different", sshDeploymentInitState{
+			HasRuntimeConfig: true,
+			RuntimeSHA256:    "different",
+		}, nil},
 		{"missing", sshDeploymentInitState{}, nil},
-		{"missing hash", sshDeploymentInitState{HasRuntimeConfig: true}, nil},
+		{"missing hash", sshDeploymentInitState{
+			HasRuntimeConfig: true,
+		}, nil},
 		{"unreachable", sshDeploymentInitState{}, unreachable},
-		{"stale install", sshDeploymentInitState{HasRuntimeConfig: true, RuntimeSHA256: "same", HasInstallConfig: true}, nil},
+		{"stale install", sshDeploymentInitState{
+			HasRuntimeConfig: true,
+			RuntimeSHA256:    "same",
+			HasInstallConfig: true,
+		}, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			g, stores := fixtureInitializationGroup(t)
 			stores["a"].states[1], stores["a"].inspectErrs[1] = test.state, test.err
 			err := g.initializeDeployment(t.Context(), func(context.Context, sshDeploymentInitState) (sshDeploymentInitConfig, bool, error) {
-				return sshDeploymentInitConfig{RuntimeValues: map[string]string{"APP_ENV": "prod"}}, true, nil
+				return sshDeploymentInitConfig{
+					RuntimeValues: map[string]string{"APP_ENV": "prod"},
+				}, true, nil
 			})
 			require.ErrorContains(t, err, "host a:")
 			if test.err != nil {

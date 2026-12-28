@@ -29,12 +29,19 @@ func New(output io.Writer) Helper {
 		output = io.Discard
 	}
 	if os.Getenv("GITHUB_ACTIONS") == "true" {
-		return &githubActions{output: output}
+		return &githubActions{
+			output: output,
+		}
 	}
 	if os.Getenv("GITLAB_CI") == "true" {
-		return &gitlabCI{output: output}
+		return &gitlabCI{
+			output: output,
+		}
 	}
-	return &terminalHelper{output: output, color: outputSupportsColor(output)}
+	return &terminalHelper{
+		output: output,
+		color:  outputSupportsColor(output),
+	}
 }
 
 func outputSupportsColor(output io.Writer) bool {

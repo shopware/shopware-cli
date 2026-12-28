@@ -75,8 +75,14 @@ func headlessCatalog() *Catalog {
 	return &Catalog{
 		Current: version.Must(version.NewVersion("6.6.10.3")),
 		Options: []VersionOption{
-			{Version: version.Must(version.NewVersion("6.7.11.0")), Tag: "recommended"},
-			{Version: version.Must(version.NewVersion("6.6.10.19")), Tag: "latest 6.6 patch"},
+			{
+				Version: version.Must(version.NewVersion("6.7.11.0")),
+				Tag:     "recommended",
+			},
+			{
+				Version: version.Must(version.NewVersion("6.6.10.19")),
+				Tag:     "latest 6.6 patch",
+			},
 		},
 		Recommended: 0,
 		LatestPatch: 1,
@@ -125,7 +131,12 @@ func TestSelectTargetRejectsInvalidCatalogIndexes(t *testing.T) {
 func TestConsumeRunEventsReturnsFailureThatAlsoHasOutput(t *testing.T) {
 	runErr := errors.New("upgrade failed")
 	events := make(chan StepEvent, 1)
-	events <- StepEvent{Step: StepFinished, State: StateFail, Line: "rollback detail", Err: runErr}
+	events <- StepEvent{
+		Step:  StepFinished,
+		State: StateFail,
+		Line:  "rollback detail",
+		Err:   runErr,
+	}
 	close(events)
 
 	var out bytes.Buffer
@@ -139,10 +150,25 @@ func TestConsumeRunEventsReturnsFailureThatAlsoHasOutput(t *testing.T) {
 func TestConsumeRunEventsReturnsFirstFailingStep(t *testing.T) {
 	runErr := errors.New("composer update failed")
 	events := make(chan StepEvent, 4)
-	events <- StepEvent{Step: StepRewriteComposer, State: StateOK}
-	events <- StepEvent{Step: StepComposerUpdate, State: StateFail, Err: runErr}
-	events <- StepEvent{Step: StepRecipesInstall, State: StateFail, Err: errors.New("skipped")}
-	events <- StepEvent{Step: StepFinished, State: StateFail, Err: runErr}
+	events <- StepEvent{
+		Step:  StepRewriteComposer,
+		State: StateOK,
+	}
+	events <- StepEvent{
+		Step:  StepComposerUpdate,
+		State: StateFail,
+		Err:   runErr,
+	}
+	events <- StepEvent{
+		Step:  StepRecipesInstall,
+		State: StateFail,
+		Err:   errors.New("skipped"),
+	}
+	events <- StepEvent{
+		Step:  StepFinished,
+		State: StateFail,
+		Err:   runErr,
+	}
 	close(events)
 
 	failedStep, err := (&ProjectUpgrader{}).consumeRunEvents(io.Discard, events)
@@ -172,7 +198,9 @@ func TestRunHeadlessRequiresTarget(t *testing.T) {
 	u := headlessUpgrader(t, dir, "true")
 
 	var out bytes.Buffer
-	err := u.RunHeadless(t.Context(), HeadlessOptions{Out: &out})
+	err := u.RunHeadless(t.Context(), HeadlessOptions{
+		Out: &out,
+	})
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "--target is required")
@@ -195,7 +223,11 @@ func TestRunHeadlessDryRun(t *testing.T) {
 	u := headlessUpgrader(t, dir, "true")
 
 	var out bytes.Buffer
-	err = u.RunHeadless(t.Context(), HeadlessOptions{Target: "6.7.11.0", DryRun: true, Out: &out})
+	err = u.RunHeadless(t.Context(), HeadlessOptions{
+		Target: "6.7.11.0",
+		DryRun: true,
+		Out:    &out,
+	})
 	require.NoError(t, err)
 
 	assert.Contains(t, ansi.Strip(out.String()), "Upgrade Shopware 6.6.10.3 -> 6.7.11.0")
@@ -219,7 +251,10 @@ func TestRunHeadlessSecurityBlockedNeedsOptIn(t *testing.T) {
 	u := headlessUpgrader(t, dir, "echo 'these were not loaded, because they are affected by security advisories'; exit 2")
 
 	var out bytes.Buffer
-	err := u.RunHeadless(t.Context(), HeadlessOptions{Target: "6.7.11.0", Out: &out})
+	err := u.RunHeadless(t.Context(), HeadlessOptions{
+		Target: "6.7.11.0",
+		Out:    &out,
+	})
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "re-run with --no-audit")
@@ -249,7 +284,10 @@ func TestRunHeadlessInterruptedUpdateReportsCancelled(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	err := u.RunHeadless(ctx, HeadlessOptions{Target: "6.7.11.0", Out: &out})
+	err := u.RunHeadless(ctx, HeadlessOptions{
+		Target: "6.7.11.0",
+		Out:    &out,
+	})
 
 	require.Error(t, err)
 	require.Len(t, *events, 1)
@@ -265,7 +303,10 @@ func TestRunHeadlessExecutes(t *testing.T) {
 	u := headlessUpgrader(t, dir, "true")
 
 	var out bytes.Buffer
-	err := u.RunHeadless(t.Context(), HeadlessOptions{Target: "6.7.11.0", Out: &out})
+	err := u.RunHeadless(t.Context(), HeadlessOptions{
+		Target: "6.7.11.0",
+		Out:    &out,
+	})
 	require.NoError(t, err)
 
 	assert.Contains(t, ansi.Strip(out.String()), "Executing upgrade")
@@ -310,7 +351,10 @@ func TestRunHeadlessFailingUpdateRollsBack(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	err = u.RunHeadless(t.Context(), HeadlessOptions{Target: "6.7.11.0", Out: &out})
+	err = u.RunHeadless(t.Context(), HeadlessOptions{
+		Target: "6.7.11.0",
+		Out:    &out,
+	})
 
 	require.Error(t, err)
 	assert.Contains(t, ansi.Strip(out.String()), "Upgrade failed and was rolled back.")
@@ -330,7 +374,10 @@ func TestRunHeadlessReadinessBlockNamesTheChecks(t *testing.T) {
 	// setupProject has a plugin outside Composer, which blocks the upgrade.
 	u := headlessUpgrader(t, setupProject(t), "true")
 
-	err := u.RunHeadless(t.Context(), HeadlessOptions{Target: "6.7.11.0", Out: io.Discard})
+	err := u.RunHeadless(t.Context(), HeadlessOptions{
+		Target: "6.7.11.0",
+		Out:    io.Discard,
+	})
 
 	require.Error(t, err)
 	require.Len(t, *events, 1)
@@ -343,7 +390,10 @@ func TestRunHeadlessFailingDryRunSendsNothing(t *testing.T) {
 	events := captureUpgradeEvents(t)
 	u := headlessUpgrader(t, setupComposerProject(t), "true")
 
-	err := u.RunHeadless(t.Context(), HeadlessOptions{DryRun: true, Out: io.Discard})
+	err := u.RunHeadless(t.Context(), HeadlessOptions{
+		DryRun: true,
+		Out:    io.Discard,
+	})
 
 	require.Error(t, err, "no target was given")
 	assert.Empty(t, *events)
@@ -371,7 +421,10 @@ func TestRunHeadlessBlocksExtensionDowngrade(t *testing.T) {
 			},
 		}.String()).
 		File("composer.lock", testhelper.ComposerLock(
-			testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.16.0"},
+			testhelper.LockPackage{
+				Name:    "shopware/core",
+				Version: "v6.7.16.0",
+			},
 			testhelper.LockPackage{
 				Name:    "store.shopware.com/redmagnalistersw6",
 				Version: "3.3.139",
@@ -389,9 +442,20 @@ func TestRunHeadlessBlocksExtensionDowngrade(t *testing.T) {
 		VendorPackage("store.shopware.com/tcinnadvancedcheckoutplugin", tcinn)
 
 	resolvedLock := testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.17.0"},
-		testhelper.LockPackage{Name: "store.shopware.com/redmagnalistersw6", Version: "3.3.100", Type: "shopware-platform-plugin"},
-		testhelper.LockPackage{Name: "store.shopware.com/tcinnadvancedcheckoutplugin", Version: "2.6.0", Type: "shopware-platform-plugin"},
+		testhelper.LockPackage{
+			Name:    "shopware/core",
+			Version: "v6.7.17.0",
+		},
+		testhelper.LockPackage{
+			Name:    "store.shopware.com/redmagnalistersw6",
+			Version: "3.3.100",
+			Type:    "shopware-platform-plugin",
+		},
+		testhelper.LockPackage{
+			Name:    "store.shopware.com/tcinnadvancedcheckoutplugin",
+			Version: "2.6.0",
+			Type:    "shopware-platform-plugin",
+		},
 	)
 	resolvedLockPath := filepath.Join(p.Root, lockNameFor(upgradeManifestName))
 
@@ -412,7 +476,10 @@ func TestRunHeadlessBlocksExtensionDowngrade(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	err := u.RunHeadless(t.Context(), HeadlessOptions{Target: "6.7.17.0", Out: &out})
+	err := u.RunHeadless(t.Context(), HeadlessOptions{
+		Target: "6.7.17.0",
+		Out:    &out,
+	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "downgrading or removing extensions")
 
@@ -444,8 +511,15 @@ func TestRunHeadlessDryRunDisclosesComposerChanges(t *testing.T) {
 	dir := setupComposerProject(t)
 
 	resolvedLock := testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.11.0"},
-		testhelper.LockPackage{Name: "swag/demo", Version: "2.1.3", Type: "shopware-platform-plugin"},
+		testhelper.LockPackage{
+			Name:    "shopware/core",
+			Version: "v6.7.11.0",
+		},
+		testhelper.LockPackage{
+			Name:    "swag/demo",
+			Version: "2.1.3",
+			Type:    "shopware-platform-plugin",
+		},
 	)
 	resolvedLockPath := filepath.Join(dir, lockNameFor(upgradeManifestName))
 
@@ -458,7 +532,12 @@ func TestRunHeadlessDryRunDisclosesComposerChanges(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	err := u.RunHeadless(t.Context(), HeadlessOptions{Target: "6.7.11.0", DryRun: true, NoAudit: true, Out: &out})
+	err := u.RunHeadless(t.Context(), HeadlessOptions{
+		Target:  "6.7.11.0",
+		DryRun:  true,
+		NoAudit: true,
+		Out:     &out,
+	})
 	require.NoError(t, err)
 
 	stripped := ansi.Strip(out.String())
@@ -476,12 +555,29 @@ func TestRunHeadlessDryRunDisclosesComposerChanges(t *testing.T) {
 }
 
 func TestBlockingCheckIDs(t *testing.T) {
-	r := Readiness{Checks: []ReadinessCheck{
-		{ID: "git-clean", Blocking: true, State: StateFail},
-		{ID: "composer-lock", Blocking: true, State: StateFail},
-		{ID: "tooling", Blocking: true, State: StateOK},
-		{ID: "deployment-helper", State: StateWarn},
-	}}
+	r := Readiness{
+		Checks: []ReadinessCheck{
+			{
+				ID:       "git-clean",
+				Blocking: true,
+				State:    StateFail,
+			},
+			{
+				ID:       "composer-lock",
+				Blocking: true,
+				State:    StateFail,
+			},
+			{
+				ID:       "tooling",
+				Blocking: true,
+				State:    StateOK,
+			},
+			{
+				ID:    "deployment-helper",
+				State: StateWarn,
+			},
+		},
+	}
 
 	assert.Equal(t, "composer_lock,git_clean", blockingCheckIDs(r))
 	assert.Empty(t, blockingCheckIDs(Readiness{}))

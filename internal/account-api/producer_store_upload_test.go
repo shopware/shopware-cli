@@ -46,7 +46,11 @@ func TestWaitForCodeReviewResultFailed(t *testing.T) {
 				Passed      bool   `json:"passed"`
 				Message     string `json:"message"`
 				HasWarnings bool   `json:"hasWarnings"`
-			}{SubCheck: "php", Passed: false, Message: "broken"})
+			}{
+				SubCheck: "php",
+				Passed:   false,
+				Message:  "broken",
+			})
 
 			return []BinaryReviewResult{reviewWithType(1), review}, nil
 		},
@@ -153,13 +157,22 @@ func TestUploadExtensionCreatesBinary(t *testing.T) {
 		getSoftwareVersionsFn: func(_ context.Context, generation string) (*SoftwareVersionList, error) {
 			assert.Equal(t, extension.TypePlatformPlugin, generation)
 			return &SoftwareVersionList{
-				{Name: "6.5.0.0", Selectable: true},
-				{Name: "6.4.0.0", Selectable: true},
+				{
+					Name:       "6.5.0.0",
+					Selectable: true,
+				},
+				{
+					Name:       "6.4.0.0",
+					Selectable: true,
+				},
 			}, nil
 		},
 		createExtensionBinaryFn: func(_ context.Context, _, _ int, create ExtensionCreate) (*ExtensionBinary, error) {
 			created = create
-			return &ExtensionBinary{Id: 9, Version: create.Version}, nil
+			return &ExtensionBinary{
+				Id:      9,
+				Version: create.Version,
+			}, nil
 		},
 		updateExtensionBinaryInfoFn: func(_ context.Context, _, _ int, update ExtensionUpdate) error {
 			updated = update
@@ -189,7 +202,10 @@ func TestUploadExtensionCreatesBinary(t *testing.T) {
 		path:       t.TempDir(),
 		extVersion: ver,
 		constraint: &constraint,
-		changelog:  &extension.ExtensionChangelog{German: "de notes", English: "en notes"},
+		changelog: &extension.ExtensionChangelog{
+			German:  "de notes",
+			English: "en notes",
+		},
 	}
 
 	require.NoError(t, UploadExtension(t.Context(), producer, zipExt, zipPath, UploadOptions{
@@ -217,10 +233,16 @@ func TestUploadExtensionUpdatesExistingBinary(t *testing.T) {
 			return &ext, nil
 		},
 		getExtensionBinariesFn: func(_ context.Context, _, _ int) ([]*ExtensionBinary, error) {
-			return []*ExtensionBinary{{Id: 3, Version: "1.0.0"}}, nil
+			return []*ExtensionBinary{{
+				Id:      3,
+				Version: "1.0.0",
+			}}, nil
 		},
 		getSoftwareVersionsFn: func(_ context.Context, _ string) (*SoftwareVersionList, error) {
-			return &SoftwareVersionList{{Name: "6.5.0.0", Selectable: true}}, nil
+			return &SoftwareVersionList{{
+				Name:       "6.5.0.0",
+				Selectable: true,
+			}}, nil
 		},
 		createExtensionBinaryFn: func(_ context.Context, _, _ int, _ ExtensionCreate) (*ExtensionBinary, error) {
 			created = true
@@ -248,7 +270,10 @@ func TestUploadExtensionUpdatesExistingBinary(t *testing.T) {
 	require.NoError(t, UploadExtension(t.Context(), producer, &fakeExtension{
 		extVersion: ver,
 		constraint: &constraint,
-	}, zipPath, UploadOptions{SkipReviewWait: true, Sleep: noopSleep}))
+	}, zipPath, UploadOptions{
+		SkipReviewWait: true,
+		Sleep:          noopSleep,
+	}))
 
 	assert.False(t, created)
 }
@@ -266,10 +291,16 @@ func TestUploadExtensionWaitsForReview(t *testing.T) {
 			return &ext, nil
 		},
 		getExtensionBinariesFn: func(_ context.Context, _, _ int) ([]*ExtensionBinary, error) {
-			return []*ExtensionBinary{{Id: 3, Version: "1.0.0"}}, nil
+			return []*ExtensionBinary{{
+				Id:      3,
+				Version: "1.0.0",
+			}}, nil
 		},
 		getSoftwareVersionsFn: func(_ context.Context, _ string) (*SoftwareVersionList, error) {
-			return &SoftwareVersionList{{Name: "6.5.0.0", Selectable: true}}, nil
+			return &SoftwareVersionList{{
+				Name:       "6.5.0.0",
+				Selectable: true,
+			}}, nil
 		},
 		updateExtensionBinaryInfoFn: func(_ context.Context, _, _ int, _ ExtensionUpdate) error { return nil },
 		updateExtensionBinaryFileFn: func(_ context.Context, _, _, _ int, _ string) error { return nil },
@@ -292,7 +323,9 @@ func TestUploadExtensionWaitsForReview(t *testing.T) {
 	require.NoError(t, UploadExtension(t.Context(), producer, &fakeExtension{
 		extVersion: ver,
 		constraint: &constraint,
-	}, zipPath, UploadOptions{Sleep: noopSleep}))
+	}, zipPath, UploadOptions{
+		Sleep: noopSleep,
+	}))
 
 	assert.GreaterOrEqual(t, reviewCalls, 2)
 }
@@ -309,10 +342,16 @@ func TestUploadExtensionSkipsPublishedBinary(t *testing.T) {
 			return &ext, nil
 		},
 		getExtensionBinariesFn: func(_ context.Context, _, _ int) ([]*ExtensionBinary, error) {
-			return []*ExtensionBinary{{Id: 3, Version: "1.0.0"}}, nil
+			return []*ExtensionBinary{{
+				Id:      3,
+				Version: "1.0.0",
+			}}, nil
 		},
 		getSoftwareVersionsFn: func(_ context.Context, _ string) (*SoftwareVersionList, error) {
-			return &SoftwareVersionList{{Name: "6.5.0.0", Selectable: true}}, nil
+			return &SoftwareVersionList{{
+				Name:       "6.5.0.0",
+				Selectable: true,
+			}}, nil
 		},
 		updateExtensionBinaryInfoFn: func(_ context.Context, _, _ int, _ ExtensionUpdate) error {
 			return nil
@@ -330,5 +369,7 @@ func TestUploadExtensionSkipsPublishedBinary(t *testing.T) {
 	require.NoError(t, UploadExtension(t.Context(), producer, &fakeExtension{
 		extVersion: ver,
 		constraint: &constraint,
-	}, zipPath, UploadOptions{Sleep: noopSleep}))
+	}, zipPath, UploadOptions{
+		Sleep: noopSleep,
+	}))
 }

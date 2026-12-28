@@ -26,7 +26,10 @@ func (s *SSH) WriteDeploymentLogs(ctx context.Context, deployment Deployment, ou
 	if output == nil {
 		output = io.Discard
 	}
-	if err := s.runDeploymentCommand(ctx, "logs", sshDeploymentLogsInput{Root: root, Release: release}, false, output); err != nil {
+	if err := s.runDeploymentCommand(ctx, "logs", sshDeploymentLogsInput{
+		Root:    root,
+		Release: release,
+	}, false, output); err != nil {
 		return fmt.Errorf("read SSH deployment logs: %w", err)
 	}
 	return nil
@@ -37,7 +40,10 @@ func (s *SSH) DeploymentLogReferences(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := s.deploymentCommandOutput(ctx, "logs", sshDeploymentLogsInput{Root: root, List: true})
+	data, err := s.deploymentCommandOutput(ctx, "logs", sshDeploymentLogsInput{
+		Root: root,
+		List: true,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("cannot list deployment logs: %w", err)
 	}

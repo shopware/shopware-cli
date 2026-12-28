@@ -42,7 +42,13 @@ build:
 	ctx := logging.DisableLogger(t.Context())
 	cfg, err := shop.ReadConfig(ctx, configPath, true)
 	require.NoError(t, err)
-	env := &shop.EnvironmentConfig{Type: "ssh", SSH: &shop.EnvironmentSSHConfig{Host: "example.invalid", Directory: "/var/www/shop/current"}}
+	env := &shop.EnvironmentConfig{
+		Type: "ssh",
+		SSH: &shop.EnvironmentSSHConfig{
+			Host:      "example.invalid",
+			Directory: "/var/www/shop/current",
+		},
+	}
 	backend, err := New(root, configPath, cfg, env)
 	require.NoError(t, err)
 	first, err := backend.CreateDeployment(ctx, deployment.CreateOptions{})
@@ -56,13 +62,17 @@ build:
 	assert.FileExists(t, filepath.Join(root, ".shopware-cli", "deployments", second.Reference+".tar.gz"))
 	assert.NoFileExists(t, sshArgsLog, "creation must not open SSH")
 	customPath := filepath.Join(t.TempDir(), "custom.tar.gz")
-	customDeployment, err := backend.CreateDeployment(ctx, deployment.CreateOptions{OutputPath: customPath})
+	customDeployment, err := backend.CreateDeployment(ctx, deployment.CreateOptions{
+		OutputPath: customPath,
+	})
 	require.NoError(t, err)
 	assert.Equal(t, customPath, customDeployment.Reference)
 	assert.FileExists(t, customPath)
 	before, err := os.ReadFile(customPath)
 	require.NoError(t, err)
-	_, err = backend.CreateDeployment(ctx, deployment.CreateOptions{OutputPath: customPath})
+	_, err = backend.CreateDeployment(ctx, deployment.CreateOptions{
+		OutputPath: customPath,
+	})
 	require.Error(t, err)
 	after, err := os.ReadFile(customPath)
 	require.NoError(t, err)
@@ -70,7 +80,9 @@ build:
 	canceledCtx, cancel := context.WithCancel(ctx)
 	cancel()
 	canceledPath := filepath.Join(t.TempDir(), "canceled.tar.gz")
-	artifact, err := backend.CreateDeployment(canceledCtx, deployment.CreateOptions{OutputPath: canceledPath})
+	artifact, err := backend.CreateDeployment(canceledCtx, deployment.CreateOptions{
+		OutputPath: canceledPath,
+	})
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Empty(t, artifact.Reference)
 	assert.NoFileExists(t, canceledPath)
@@ -92,11 +104,15 @@ func TestSSHInitializationValues(t *testing.T) {
 
 func TestSSHInitializationWithoutRuntimeConfig(t *testing.T) {
 	store := &memoryInitializationStore{}
-	backend := &SSH{initStore: store}
+	backend := &SSH{
+		initStore: store,
+	}
 	called := false
 	err := backend.initializeDeployment(t.Context(), func(context.Context, sshDeploymentInitState) (sshDeploymentInitConfig, bool, error) {
 		called = true
-		return sshDeploymentInitConfig{RuntimeValues: map[string]string{"APP_ENV": "prod"}}, true, nil
+		return sshDeploymentInitConfig{
+			RuntimeValues: map[string]string{"APP_ENV": "prod"},
+		}, true, nil
 	})
 	require.NoError(t, err)
 	assert.True(t, called)
@@ -106,9 +122,13 @@ func TestSSHInitializationWithoutRuntimeConfig(t *testing.T) {
 
 func TestSSHInitializationCancellationDoesNotWrite(t *testing.T) {
 	store := &memoryInitializationStore{}
-	backend := &SSH{initStore: store}
+	backend := &SSH{
+		initStore: store,
+	}
 	err := backend.initializeDeployment(t.Context(), func(context.Context, sshDeploymentInitState) (sshDeploymentInitConfig, bool, error) {
-		return sshDeploymentInitConfig{RuntimeValues: map[string]string{"APP_SECRET": "not-written"}}, false, nil
+		return sshDeploymentInitConfig{
+			RuntimeValues: map[string]string{"APP_SECRET": "not-written"},
+		}, false, nil
 	})
 	require.ErrorIs(t, err, deployment.ErrInitializationCanceled)
 	assert.Empty(t, store.writes)
@@ -118,7 +138,9 @@ func TestSSHInitializationCancellationDoesNotWrite(t *testing.T) {
 func TestSSHInitializationRepeatDoesNotPromptOrWrite(t *testing.T) {
 	store := &memoryInitializationStore{}
 	store.states[0].Initialized = true
-	backend := &SSH{initStore: store}
+	backend := &SSH{
+		initStore: store,
+	}
 	err := backend.initializeDeployment(logging.DisableLogger(t.Context()), func(context.Context, sshDeploymentInitState) (sshDeploymentInitConfig, bool, error) {
 		t.Fatal("completed initialization must not prompt")
 		return sshDeploymentInitConfig{}, false, nil

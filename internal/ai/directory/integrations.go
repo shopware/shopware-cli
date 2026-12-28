@@ -14,7 +14,10 @@ var integrations = Directory{
 			Description:   "Use Shopware CLI effectively for project, extension, and account workflows.",
 			Status:        StatusActive,
 			Documentation: "https://developer.shopware.com/docs/products/cli/",
-			Delivery:      Delivery{Kind: DeliveryGit, Repository: "shopware/shopware-cli"},
+			Delivery: Delivery{
+				Kind:       DeliveryGit,
+				Repository: "shopware/shopware-cli",
+			},
 		},
 		{
 			Name:          "shopware-cli-docker",
@@ -24,7 +27,10 @@ var integrations = Directory{
 			Description:   "Run commands in Docker-backed Shopware projects through Shopware CLI.",
 			Status:        StatusActive,
 			Documentation: "https://developer.shopware.com/docs/products/cli/",
-			Delivery:      Delivery{Kind: DeliveryGit, Repository: "shopware/shopware-cli"},
+			Delivery: Delivery{
+				Kind:       DeliveryGit,
+				Repository: "shopware/shopware-cli",
+			},
 		},
 		{
 			Name:          "shopware-cli-deployment",
@@ -47,7 +53,10 @@ var integrations = Directory{
 			Description:   "Use Shopware CLI and Deployment Helper together for build and deploy workflows.",
 			Status:        StatusActive,
 			Documentation: "https://developer.shopware.com/docs/guides/hosting/installation-updates/deployments/deployment-helper/index.html",
-			Delivery:      Delivery{Kind: DeliveryGit, Repository: "shopware/deployment-helper"},
+			Delivery: Delivery{
+				Kind:       DeliveryGit,
+				Repository: "shopware/deployment-helper",
+			},
 		},
 		{
 			Name:          "acceptance-test-suite",
@@ -57,7 +66,10 @@ var integrations = Directory{
 			Description:   "Write and run Playwright acceptance and accessibility tests for a Shopware project with the Acceptance Test Suite.",
 			Status:        StatusActive,
 			Documentation: "https://developer.shopware.com/docs/guides/development/testing/e2e-playwright/",
-			Delivery:      Delivery{Kind: DeliveryGit, Repository: "shopware/acceptance-test-suite"},
+			Delivery: Delivery{
+				Kind:       DeliveryGit,
+				Repository: "shopware/acceptance-test-suite",
+			},
 		},
 		{
 			Name:          "shopware-cli-extension-anonymize",
@@ -67,7 +79,10 @@ var integrations = Directory{
 			Description:   "Bootstrap an extension's anonymize config so project dump --anonymize clears its personal data and secrets.",
 			Status:        StatusActive,
 			Documentation: "https://developer.shopware.com/docs/products/cli/",
-			Delivery:      Delivery{Kind: DeliveryGit, Repository: "shopware/shopware-cli"},
+			Delivery: Delivery{
+				Kind:       DeliveryGit,
+				Repository: "shopware/shopware-cli",
+			},
 		},
 		{
 			Name:          "meteor",

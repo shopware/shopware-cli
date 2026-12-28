@@ -214,7 +214,10 @@ func (m InstanceModel) groupedSources() []sidebarGroup {
 			}
 		}
 		if len(indices) > 0 {
-			groups = append(groups, sidebarGroup{header: groupHeaders[kind], sources: indices})
+			groups = append(groups, sidebarGroup{
+				header:  groupHeaders[kind],
+				sources: indices,
+			})
 		}
 	}
 	return groups
@@ -410,13 +413,21 @@ func (m *InstanceModel) StartStreaming() tea.Cmd {
 }
 
 func (m *InstanceModel) AddProcessSource(name string, process *executor.Process) tea.Cmd {
-	return m.addSource(logSource{name: name, kind: sourceProcess, process: process})
+	return m.addSource(logSource{
+		name:    name,
+		kind:    sourceProcess,
+		process: process,
+	})
 }
 
 // AddStreamingSource registers a log source backed by an externally fed line
 // channel (e.g. a watcher's preparation steps) and starts displaying it live.
 func (m *InstanceModel) AddStreamingSource(name string, lineChan <-chan string) tea.Cmd {
-	return m.addSource(logSource{name: name, kind: sourceProcess, lineChan: lineChan})
+	return m.addSource(logSource{
+		name:     name,
+		kind:     sourceProcess,
+		lineChan: lineChan,
+	})
 }
 
 // addSource inserts or replaces a source by name, focuses it, and starts its
@@ -606,7 +617,10 @@ func (m *InstanceModel) pumpChan(name string, in <-chan string) tea.Cmd {
 		for line := range in {
 			select {
 			case <-ctx.Done():
-			case out <- taggedLine{source: name, line: line}:
+			case out <- taggedLine{
+				source: name,
+				line:   line,
+			}:
 			}
 		}
 		if ctx.Err() != nil {
@@ -614,7 +628,10 @@ func (m *InstanceModel) pumpChan(name string, in <-chan string) tea.Cmd {
 		}
 		select {
 		case <-ctx.Done():
-		case out <- taggedLine{source: name, done: true}:
+		case out <- taggedLine{
+			source: name,
+			done:   true,
+		}:
 		}
 	}()
 	return nil
@@ -627,12 +644,20 @@ func (m *InstanceModel) streamProcess(src logSource) tea.Cmd {
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return func() tea.Msg { return logDoneMsg{source: name} }
+		return func() tea.Msg {
+			return logDoneMsg{
+				source: name,
+			}
+		}
 	}
 	cmd.Stderr = cmd.Stdout
 
 	if err := cmd.Start(); err != nil {
-		return func() tea.Msg { return logDoneMsg{source: name} }
+		return func() tea.Msg {
+			return logDoneMsg{
+				source: name,
+			}
+		}
 	}
 
 	m.streaming[name] = true
@@ -640,11 +665,17 @@ func (m *InstanceModel) streamProcess(src logSource) tea.Cmd {
 		scanner := bufio.NewScanner(stdout)
 		scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 		for scanner.Scan() {
-			out <- taggedLine{source: name, line: scanner.Text()}
+			out <- taggedLine{
+				source: name,
+				line:   scanner.Text(),
+			}
 		}
 		_ = scanner.Err()
 		_ = cmd.Wait()
-		out <- taggedLine{source: name, done: true}
+		out <- taggedLine{
+			source: name,
+			done:   true,
+		}
 	}()
 
 	return nil
@@ -669,7 +700,12 @@ func (m *InstanceModel) streamCommand(ctx context.Context, name string, cmd *exe
 	m.streaming[name] = true
 
 	go func() {
-		defer func() { out <- taggedLine{source: name, done: true} }()
+		defer func() {
+			out <- taggedLine{
+				source: name,
+				done:   true,
+			}
+		}()
 
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {
@@ -689,7 +725,10 @@ func (m *InstanceModel) streamCommand(ctx context.Context, name string, cmd *exe
 			select {
 			case <-ctx.Done():
 				return
-			case out <- taggedLine{source: name, line: scanner.Text()}:
+			case out <- taggedLine{
+				source: name,
+				line:   scanner.Text(),
+			}:
 			}
 		}
 		_ = scanner.Err()
@@ -716,7 +755,9 @@ func (m *InstanceModel) readNextLine() tea.Cmd {
 	return func() tea.Msg {
 		tl := <-ch
 		if tl.done {
-			return logDoneMsg{source: tl.source}
+			return logDoneMsg{
+				source: tl.source,
+			}
 		}
 		return logLineMsg(tl)
 	}
@@ -735,7 +776,9 @@ func (m *InstanceModel) discoverSources() tea.Cmd {
 
 		sources = append(sources, discoverLogFiles(projectRoot)...)
 
-		return logSourcesLoadedMsg{sources: sources}
+		return logSourcesLoadedMsg{
+			sources: sources,
+		}
 	}
 }
 

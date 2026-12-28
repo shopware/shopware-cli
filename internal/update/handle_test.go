@@ -13,7 +13,9 @@ import (
 func TestCheckHandleWaitsForCompletion(t *testing.T) {
 	handle := NewCheckHandle()
 	wantErr := errors.New("check failed")
-	want := CheckResult{Err: wantErr}
+	want := CheckResult{
+		Err: wantErr,
+	}
 
 	go handle.Complete(want)
 
@@ -34,8 +36,16 @@ func TestCheckHandleWaitHonorsContextCancellation(t *testing.T) {
 
 func TestCheckHandleCompleteOnlyUsesFirstResult(t *testing.T) {
 	handle := NewCheckHandle()
-	first := CheckResult{Release: &ReleaseInfo{Version: "v1.0.0"}}
-	second := CheckResult{Release: &ReleaseInfo{Version: "v2.0.0"}}
+	first := CheckResult{
+		Release: &ReleaseInfo{
+			Version: "v1.0.0",
+		},
+	}
+	second := CheckResult{
+		Release: &ReleaseInfo{
+			Version: "v2.0.0",
+		},
+	}
 
 	handle.Complete(first)
 	handle.Complete(second)

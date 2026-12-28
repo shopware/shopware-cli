@@ -40,7 +40,10 @@ func resolveLocalPHP(ctx context.Context, opts *createOptions, phpConstraint *sh
 	if opts.phpVersionExplicit {
 		installation := system.FindPHPByVersionPin(installations, opts.phpVersion)
 		if installation == nil {
-			return &system.PHPVersionNotFoundError{Pin: opts.phpVersion, Installations: installations}
+			return &system.PHPVersionNotFoundError{
+				Pin:           opts.phpVersion,
+				Installations: installations,
+			}
 		}
 
 		if phpConstraint != nil && !phpConstraint.Check(installation.Version) {

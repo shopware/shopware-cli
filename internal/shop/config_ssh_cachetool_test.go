@@ -15,17 +15,47 @@ func TestSSHCachetoolValidate(t *testing.T) {
 	}{
 		{"missing", nil, true},
 		{"disabled", &EnvironmentSSHCachetoolConfig{}, true},
-		{"fcgi", &EnvironmentSSHCachetoolConfig{Enabled: new(true), Adapter: "fcgi"}, true},
-		{"web", &EnvironmentSSHCachetoolConfig{Adapter: "web", WebURL: "https://shop.example", WebPath: "/srv/public"}, true},
-		{"native", &EnvironmentSSHCachetoolConfig{Enabled: new(true), Config: "/etc/cachetool.yml"}, true},
-		{"missing target", &EnvironmentSSHCachetoolConfig{Enabled: new(true)}, false},
-		{"cli", &EnvironmentSSHCachetoolConfig{Adapter: "cli"}, false},
-		{"web missing path", &EnvironmentSSHCachetoolConfig{Adapter: "web", WebURL: "https://shop.example"}, false},
-		{"web missing url", &EnvironmentSSHCachetoolConfig{Adapter: "web", WebPath: "/srv/public"}, false},
-		{"web with fcgi", &EnvironmentSSHCachetoolConfig{Adapter: "web", FCGI: "/run/php.sock"}, false},
-		{"fcgi with web", &EnvironmentSSHCachetoolConfig{Adapter: "fcgi", WebPath: "/srv/public"}, false},
-		{"unscoped fcgi", &EnvironmentSSHCachetoolConfig{FCGI: "/run/php.sock"}, false},
-		{"unscoped web", &EnvironmentSSHCachetoolConfig{WebURL: "https://shop.example"}, false},
+		{"fcgi", &EnvironmentSSHCachetoolConfig{
+			Enabled: new(true),
+			Adapter: "fcgi",
+		}, true},
+		{"web", &EnvironmentSSHCachetoolConfig{
+			Adapter: "web",
+			WebURL:  "https://shop.example",
+			WebPath: "/srv/public",
+		}, true},
+		{"native", &EnvironmentSSHCachetoolConfig{
+			Enabled: new(true),
+			Config:  "/etc/cachetool.yml",
+		}, true},
+		{"missing target", &EnvironmentSSHCachetoolConfig{
+			Enabled: new(true),
+		}, false},
+		{"cli", &EnvironmentSSHCachetoolConfig{
+			Adapter: "cli",
+		}, false},
+		{"web missing path", &EnvironmentSSHCachetoolConfig{
+			Adapter: "web",
+			WebURL:  "https://shop.example",
+		}, false},
+		{"web missing url", &EnvironmentSSHCachetoolConfig{
+			Adapter: "web",
+			WebPath: "/srv/public",
+		}, false},
+		{"web with fcgi", &EnvironmentSSHCachetoolConfig{
+			Adapter: "web",
+			FCGI:    "/run/php.sock",
+		}, false},
+		{"fcgi with web", &EnvironmentSSHCachetoolConfig{
+			Adapter: "fcgi",
+			WebPath: "/srv/public",
+		}, false},
+		{"unscoped fcgi", &EnvironmentSSHCachetoolConfig{
+			FCGI: "/run/php.sock",
+		}, false},
+		{"unscoped web", &EnvironmentSSHCachetoolConfig{
+			WebURL: "https://shop.example",
+		}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.valid {
@@ -39,8 +69,20 @@ func TestSSHCachetoolValidate(t *testing.T) {
 
 func TestSSHCachetoolNativeConfigExcludesInlineOptions(t *testing.T) {
 	for _, cfg := range []EnvironmentSSHCachetoolConfig{
-		{Adapter: "fcgi"}, {FCGI: "/run/php.sock"}, {FCGIChroot: "/srv"},
-		{TmpDir: "/tmp"}, {WebURL: "https://shop.example"}, {WebPath: "/srv/public"},
+		{
+			Adapter: "fcgi",
+		}, {
+			FCGI: "/run/php.sock",
+		}, {
+			FCGIChroot: "/srv",
+		},
+		{
+			TmpDir: "/tmp",
+		}, {
+			WebURL: "https://shop.example",
+		}, {
+			WebPath: "/srv/public",
+		},
 	} {
 		cfg.Config = "/etc/cachetool.yml"
 		require.Error(t, cfg.Validate())
@@ -71,7 +113,11 @@ func TestSSHCachetoolInvalidPaths(t *testing.T) {
 func TestSSHCachetoolInvalidURLs(t *testing.T) {
 	for _, value := range []string{"relative", "//shop.example", "ftp://shop.example", "https:///path", "https://user:secret@shop.example", "https://shop.example?q=1", "https://shop.example?", "https://shop.example#fragment", "https://shop.example#", "https://shop.example/\n", "https://shop.example/%zz"} {
 		t.Run(value, func(t *testing.T) {
-			cfg := &EnvironmentSSHCachetoolConfig{Adapter: "web", WebURL: value, WebPath: "/srv/cachetool"}
+			cfg := &EnvironmentSSHCachetoolConfig{
+				Adapter: "web",
+				WebURL:  value,
+				WebPath: "/srv/cachetool",
+			}
 			require.ErrorContains(t, cfg.Validate(), "ssh.cachetool.web_url")
 		})
 	}
@@ -87,16 +133,29 @@ func TestSSHCachetoolIncludeEnabledOverride(t *testing.T) {
 		{"omitted flag inherits", nil, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			config := &Config{Environments: map[string]*EnvironmentConfig{
-				"production": {SSH: &EnvironmentSSHConfig{Cachetool: &EnvironmentSSHCachetoolConfig{
-					Enabled: new(true), Adapter: "fcgi",
-				}}},
-			}}
-			included := &Config{Environments: map[string]*EnvironmentConfig{
-				"production": {SSH: &EnvironmentSSHConfig{Cachetool: &EnvironmentSSHCachetoolConfig{
-					Enabled: tc.enabled,
-				}}},
-			}}
+			config := &Config{
+				Environments: map[string]*EnvironmentConfig{
+					"production": {
+						SSH: &EnvironmentSSHConfig{
+							Cachetool: &EnvironmentSSHCachetoolConfig{
+								Enabled: new(true),
+								Adapter: "fcgi",
+							},
+						},
+					},
+				},
+			}
+			included := &Config{
+				Environments: map[string]*EnvironmentConfig{
+					"production": {
+						SSH: &EnvironmentSSHConfig{
+							Cachetool: &EnvironmentSSHCachetoolConfig{
+								Enabled: tc.enabled,
+							},
+						},
+					},
+				},
+			}
 			config.applyIncludedCachetoolEnabled(included)
 			assert.Equal(t, tc.wantEnabled, config.Environments["production"].SSH.Cachetool.IsEnabled())
 		})

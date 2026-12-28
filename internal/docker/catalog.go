@@ -190,7 +190,14 @@ type service struct {
 // catalog entry) because the web service's build function needs it for the
 // public media URL and must not reach back into the catalog during package
 // initialization.
-var storageS3 = endpoint{Name: PortS3, Label: "S3 API", Role: roleAPI, ContainerPort: 9000, DefaultHostPort: 9000, Subdomain: "s3"}
+var storageS3 = endpoint{
+	Name:            PortS3,
+	Label:           "S3 API",
+	Role:            roleAPI,
+	ContainerPort:   9000,
+	DefaultHostPort: 9000,
+	Subdomain:       "s3",
+}
 
 // catalog lists every compose service the dev environment can contain, in
 // the order the services appear in the generated file.
@@ -200,13 +207,49 @@ var catalog = []service{
 		Label:  "Shop",
 		Hidden: true,
 		Endpoints: []endpoint{
-			{Name: PortHTTP, Label: "Shop (Caddy)", Role: roleUI, ContainerPort: 8000, DefaultHostPort: 8000},
-			{Name: PortHTTPAlt, Label: "Shop (alternative HTTP)", ContainerPort: 8080, DefaultHostPort: 8080},
-			{Name: PortStorefrontWatcherAssets, Label: "Storefront watcher assets", ContainerPort: 9999, DefaultHostPort: 9999},
-			{Name: PortStorefrontWatcher, Label: "Storefront watcher", ContainerPort: 9998, DefaultHostPort: 9998},
-			{Name: PortStorefrontVite, Label: "Storefront watcher (Vite)", ContainerPort: 5175, DefaultHostPort: 5175},
-			{Name: PortAdminWatcher, Label: "Admin watcher (Vite)", ContainerPort: 5173, DefaultHostPort: 5173},
-			{Name: PortAdminWatcherHMR, Label: "Admin watcher HMR", ContainerPort: 5773, DefaultHostPort: 5773},
+			{
+				Name:            PortHTTP,
+				Label:           "Shop (Caddy)",
+				Role:            roleUI,
+				ContainerPort:   8000,
+				DefaultHostPort: 8000,
+			},
+			{
+				Name:            PortHTTPAlt,
+				Label:           "Shop (alternative HTTP)",
+				ContainerPort:   8080,
+				DefaultHostPort: 8080,
+			},
+			{
+				Name:            PortStorefrontWatcherAssets,
+				Label:           "Storefront watcher assets",
+				ContainerPort:   9999,
+				DefaultHostPort: 9999,
+			},
+			{
+				Name:            PortStorefrontWatcher,
+				Label:           "Storefront watcher",
+				ContainerPort:   9998,
+				DefaultHostPort: 9998,
+			},
+			{
+				Name:            PortStorefrontVite,
+				Label:           "Storefront watcher (Vite)",
+				ContainerPort:   5175,
+				DefaultHostPort: 5175,
+			},
+			{
+				Name:            PortAdminWatcher,
+				Label:           "Admin watcher (Vite)",
+				ContainerPort:   5173,
+				DefaultHostPort: 5173,
+			},
+			{
+				Name:            PortAdminWatcherHMR,
+				Label:           "Admin watcher HMR",
+				ContainerPort:   5773,
+				DefaultHostPort: 5773,
+			},
 		},
 		build: buildWeb,
 	},
@@ -215,14 +258,28 @@ var catalog = []service{
 		Label:  "Database",
 		Hidden: true,
 		Variants: []variant{
-			{Name: DatabaseMariaDB, Image: "mariadb", DefaultTag: "11.8"},
-			{Name: DatabaseMySQL, Image: "mysql", DefaultTag: "8.4"},
+			{
+				Name:       DatabaseMariaDB,
+				Image:      "mariadb",
+				DefaultTag: "11.8",
+			},
+			{
+				Name:       DatabaseMySQL,
+				Image:      "mysql",
+				DefaultTag: "8.4",
+			},
 		},
 		// Published on a random loopback port by default so host-side tools
 		// (e.g. `project sql`) reach it without conflicts; a configured port
 		// pins it for IDE connections.
-		Endpoints: []endpoint{{Name: PortMySQL, Label: "Database (MySQL protocol)", Role: roleInternal, ContainerPort: 3306, Loopback: true}},
-		build:     buildDatabase,
+		Endpoints: []endpoint{{
+			Name:          PortMySQL,
+			Label:         "Database (MySQL protocol)",
+			Role:          roleInternal,
+			ContainerPort: 3306,
+			Loopback:      true,
+		}},
+		build: buildDatabase,
 	},
 	{
 		Name:     ServiceAdminer,
@@ -230,7 +287,14 @@ var catalog = []service{
 		Username: "root",
 		Password: "root",
 		Endpoints: []endpoint{
-			{Name: PortHTTP, Label: "Adminer", Role: roleUI, ContainerPort: 8080, DefaultHostPort: 9080, Subdomain: "adminer"},
+			{
+				Name:            PortHTTP,
+				Label:           "Adminer",
+				Role:            roleUI,
+				ContainerPort:   8080,
+				DefaultHostPort: 9080,
+				Subdomain:       "adminer",
+			},
 		},
 		build: buildAdminer,
 	},
@@ -238,8 +302,20 @@ var catalog = []service{
 		Name:  ServiceMailer,
 		Label: "Mailpit",
 		Endpoints: []endpoint{
-			{Name: PortSMTP, Label: "Mailpit SMTP", ContainerPort: 1025, DefaultHostPort: 1025},
-			{Name: PortHTTP, Label: "Mailpit UI", Role: roleUI, ContainerPort: 8025, DefaultHostPort: 8025, Subdomain: "mailer"},
+			{
+				Name:            PortSMTP,
+				Label:           "Mailpit SMTP",
+				ContainerPort:   1025,
+				DefaultHostPort: 1025,
+			},
+			{
+				Name:            PortHTTP,
+				Label:           "Mailpit UI",
+				Role:            roleUI,
+				ContainerPort:   8025,
+				DefaultHostPort: 8025,
+				Subdomain:       "mailer",
+			},
 		},
 		build: buildMailer,
 	},
@@ -266,12 +342,34 @@ var catalog = []service{
 		Password: "guest",
 		requires: requiresAMQP,
 		Variants: []variant{
-			{Name: QueueLavinMQ, Image: "cloudamqp/lavinmq", DefaultTag: "latest"},
-			{Name: QueueRabbitMQ, Image: "rabbitmq", DefaultTag: "4-management"},
+			{
+				Name:       QueueLavinMQ,
+				Image:      "cloudamqp/lavinmq",
+				DefaultTag: "latest",
+			},
+			{
+				Name:       QueueRabbitMQ,
+				Image:      "rabbitmq",
+				DefaultTag: "4-management",
+			},
 		},
 		Endpoints: []endpoint{
-			{Name: PortManagement, Label: "Queue management UI", Role: roleUI, ContainerPort: 15672, DefaultHostPort: 15672, Loopback: true, Subdomain: "queue"},
-			{Name: PortAMQP, Label: "AMQP", ContainerPort: 5672, DefaultHostPort: 5672, Loopback: true},
+			{
+				Name:            PortManagement,
+				Label:           "Queue management UI",
+				Role:            roleUI,
+				ContainerPort:   15672,
+				DefaultHostPort: 15672,
+				Loopback:        true,
+				Subdomain:       "queue",
+			},
+			{
+				Name:            PortAMQP,
+				Label:           "AMQP",
+				ContainerPort:   5672,
+				DefaultHostPort: 5672,
+				Loopback:        true,
+			},
 		},
 		build: buildQueue,
 	},
@@ -280,17 +378,29 @@ var catalog = []service{
 		Label:    "Search",
 		requires: requiresElasticsearch,
 		Endpoints: []endpoint{
-			{Name: PortHTTP, Label: "OpenSearch", Role: roleUI, ContainerPort: 9200, DefaultHostPort: 9200, Loopback: true, Subdomain: "search"},
+			{
+				Name:            PortHTTP,
+				Label:           "OpenSearch",
+				Role:            roleUI,
+				ContainerPort:   9200,
+				DefaultHostPort: 9200,
+				Loopback:        true,
+				Subdomain:       "search",
+			},
 		},
 		build: buildSearch,
 	},
 	{
-		Name:      ServiceCache,
-		Label:     "Cache",
-		Hidden:    true,
-		requires:  requiresRedis,
-		Endpoints: []endpoint{{Label: "Redis", Role: roleInternal, ContainerPort: 6379}},
-		build:     buildCache,
+		Name:     ServiceCache,
+		Label:    "Cache",
+		Hidden:   true,
+		requires: requiresRedis,
+		Endpoints: []endpoint{{
+			Label:         "Redis",
+			Role:          roleInternal,
+			ContainerPort: 6379,
+		}},
+		build: buildCache,
 	},
 	{
 		Name:     ServiceStorage,
@@ -300,7 +410,14 @@ var catalog = []service{
 		requires: requiresS3,
 		Endpoints: []endpoint{
 			storageS3,
-			{Name: PortConsole, Label: "Storage console", Role: roleUI, ContainerPort: 9001, DefaultHostPort: 9001, Subdomain: "storage"},
+			{
+				Name:            PortConsole,
+				Label:           "Storage console",
+				Role:            roleUI,
+				ContainerPort:   9001,
+				DefaultHostPort: 9001,
+				Subdomain:       "storage",
+			},
 		},
 		build: buildStorage,
 	},
@@ -557,7 +674,10 @@ func ServiceLink(service, hostname string) (Link, bool) {
 		return Link{}, false
 	}
 
-	return Link{Label: def.Label, URL: url}, true
+	return Link{
+		Label: def.Label,
+		URL:   url,
+	}, true
 }
 
 // DefaultShopURL is the shop URL with default ports and no proxy.

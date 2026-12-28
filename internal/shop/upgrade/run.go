@@ -113,7 +113,11 @@ func (u *ProjectUpgrader) Run(ctx context.Context, opts RunOptions) <-chan StepE
 
 		logFile, logErr := u.openLog()
 		if logErr != nil {
-			events <- StepEvent{Step: StepFinished, State: StateFail, Err: logErr}
+			events <- StepEvent{
+				Step:  StepFinished,
+				State: StateFail,
+				Err:   logErr,
+			}
 			return
 		}
 		defer func() { _ = logFile.Close() }()
@@ -140,18 +144,29 @@ func (u *ProjectUpgrader) Run(ctx context.Context, opts RunOptions) <-chan StepE
 		}
 
 		if err := u.backup(); err != nil {
-			emit(StepEvent{Step: StepFinished, State: StateFail, Err: fmt.Errorf("backup project files: %w", err)})
+			emit(StepEvent{
+				Step:  StepFinished,
+				State: StateFail,
+				Err:   fmt.Errorf("backup project files: %w", err),
+			})
 			return
 		}
 
 		if err := u.runSteps(ctx, &opts, emit); err != nil {
 			u.restore(emit)
 			u.writeFailureReport(opts.Report, err, emit)
-			emit(StepEvent{Step: StepFinished, State: StateFail, Err: err})
+			emit(StepEvent{
+				Step:  StepFinished,
+				State: StateFail,
+				Err:   err,
+			})
 			return
 		}
 
-		emit(StepEvent{Step: StepFinished, State: StateOK})
+		emit(StepEvent{
+			Step:  StepFinished,
+			State: StateOK,
+		})
 	}()
 
 	return events
@@ -219,19 +234,37 @@ func (u *ProjectUpgrader) runSteps(ctx context.Context, opts *RunOptions, emit f
 			return err
 		}
 
-		emit(StepEvent{Step: step.id, State: StateRunning})
+		emit(StepEvent{
+			Step:  step.id,
+			State: StateRunning,
+		})
 		line := func(l string) {
-			emit(StepEvent{Step: step.id, State: StateRunning, Line: l})
+			emit(StepEvent{
+				Step:  step.id,
+				State: StateRunning,
+				Line:  l,
+			})
 		}
 
 		err := step.run(ctx, line)
 		switch {
 		case err == nil:
-			emit(StepEvent{Step: step.id, State: StateOK})
+			emit(StepEvent{
+				Step:  step.id,
+				State: StateOK,
+			})
 		case step.nonFatal && ctx.Err() == nil:
-			emit(StepEvent{Step: step.id, State: StateWarn, Err: err})
+			emit(StepEvent{
+				Step:  step.id,
+				State: StateWarn,
+				Err:   err,
+			})
 		default:
-			emit(StepEvent{Step: step.id, State: StateFail, Err: err})
+			emit(StepEvent{
+				Step:  step.id,
+				State: StateFail,
+				Err:   err,
+			})
 			return fmt.Errorf("%s: %w", step.id.Label(), err)
 		}
 	}
@@ -265,10 +298,18 @@ func (u *ProjectUpgrader) writeFailureReport(data ReportData, runErr error, emit
 	data.Error = runErr.Error()
 	path, err := u.WriteReport(data)
 	if err != nil {
-		emit(StepEvent{Step: StepFinished, State: StateRunning, Line: "Could not write the failure report: " + err.Error()})
+		emit(StepEvent{
+			Step:  StepFinished,
+			State: StateRunning,
+			Line:  "Could not write the failure report: " + err.Error(),
+		})
 		return
 	}
-	emit(StepEvent{Step: StepFinished, State: StateRunning, Line: "Failure report written to " + path})
+	emit(StepEvent{
+		Step:  StepFinished,
+		State: StateRunning,
+		Line:  "Failure report written to " + path,
+	})
 }
 
 func (u *ProjectUpgrader) openLog() (*os.File, error) {
@@ -320,9 +361,17 @@ func (u *ProjectUpgrader) restore(emit func(StepEvent)) {
 			if os.IsNotExist(err) {
 				target := filepath.Join(u.projectRoot, name)
 				if removeErr := os.Remove(target); removeErr == nil {
-					emit(StepEvent{Step: StepFinished, State: StateRunning, Line: "Removed newly created " + name + "."})
+					emit(StepEvent{
+						Step:  StepFinished,
+						State: StateRunning,
+						Line:  "Removed newly created " + name + ".",
+					})
 				} else if !os.IsNotExist(removeErr) {
-					emit(StepEvent{Step: StepFinished, State: StateRunning, Line: "Could not remove newly created " + name + ": " + removeErr.Error()})
+					emit(StepEvent{
+						Step:  StepFinished,
+						State: StateRunning,
+						Line:  "Could not remove newly created " + name + ": " + removeErr.Error(),
+					})
 				}
 			}
 			continue
@@ -334,12 +383,24 @@ func (u *ProjectUpgrader) restore(emit func(StepEvent)) {
 		}
 
 		if err := os.WriteFile(filepath.Join(u.projectRoot, name), content, 0o644); err != nil {
-			emit(StepEvent{Step: StepFinished, State: StateRunning, Line: "Could not restore " + name + ": " + err.Error()})
+			emit(StepEvent{
+				Step:  StepFinished,
+				State: StateRunning,
+				Line:  "Could not restore " + name + ": " + err.Error(),
+			})
 			continue
 		}
-		emit(StepEvent{Step: StepFinished, State: StateRunning, Line: "Restored " + name + " from backup."})
+		emit(StepEvent{
+			Step:  StepFinished,
+			State: StateRunning,
+			Line:  "Restored " + name + " from backup.",
+		})
 	}
-	emit(StepEvent{Step: StepFinished, State: StateRunning, Line: "Run composer install to bring vendor/ back in sync."})
+	emit(StepEvent{
+		Step:  StepFinished,
+		State: StateRunning,
+		Line:  "Run composer install to bring vendor/ back in sync.",
+	})
 }
 
 func stateName(s CheckState, err error) string {

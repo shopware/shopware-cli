@@ -16,9 +16,19 @@ func TestEnsureAddSupportedRequiresShopware67130(t *testing.T) {
 		version string
 		wantErr string
 	}{
-		{name: "6.7.12.1 is below the floor", version: "6.7.12.1", wantErr: ">=6.7.13.0"},
-		{name: "6.7.13.0 meets the floor", version: "6.7.13.0"},
-		{name: "6.7.14.0 is above the floor", version: "6.7.14.0"},
+		{
+			name:    "6.7.12.1 is below the floor",
+			version: "6.7.12.1",
+			wantErr: ">=6.7.13.0",
+		},
+		{
+			name:    "6.7.13.0 meets the floor",
+			version: "6.7.13.0",
+		},
+		{
+			name:    "6.7.14.0 is above the floor",
+			version: "6.7.14.0",
+		},
 	}
 
 	for _, tt := range tests {

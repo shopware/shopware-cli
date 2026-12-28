@@ -44,7 +44,13 @@ type SubprocessResult struct {
 }
 
 func (r SubprocessResult) ToolError(err error) *ToolError {
-	return &ToolError{Err: err, Command: r.Command, Dir: r.Dir, Stdout: r.Stdout, Stderr: r.Stderr}
+	return &ToolError{
+		Err:     err,
+		Command: r.Command,
+		Dir:     r.Dir,
+		Stdout:  r.Stdout,
+		Stderr:  r.Stderr,
+	}
 }
 
 // cpuTimeCoversChildren is false on Windows, where a process's CPU time leaves out the processes it starts,
@@ -79,7 +85,10 @@ type ToolExecution struct {
 
 // NewToolExecution returns a helper whose tools run their commands through runner.
 func NewToolExecution(runner *executor.Executor, onFindings func([]validation.CheckResult) bool) *ToolExecution {
-	return &ToolExecution{runner: runner, onFindings: onFindings}
+	return &ToolExecution{
+		runner:     runner,
+		onFindings: onFindings,
+	}
 }
 
 // runDirectories waits for every directory, without cancelling sibling work
@@ -118,7 +127,9 @@ func (e *ToolExecution) Run(ctx context.Context, operation string, cmd *executor
 	logging.FromContext(ctx).Debugf("Executing command: %s", strings.Join(result.Command, " "))
 
 	started := time.Now()
-	process, err := cmd.Start(ctx, executor.Options{Capture: executor.CaptureSeparate})
+	process, err := cmd.Start(ctx, executor.Options{
+		Capture: executor.CaptureSeparate,
+	})
 	if err == nil {
 		var outcome executor.Result
 		outcome, err = process.Wait()
@@ -130,7 +141,10 @@ func (e *ToolExecution) Run(ctx context.Context, operation string, cmd *executor
 		result.Stderr = string(outcome.Output.Stderr)
 	}
 	if cause := context.Cause(ctx); err != nil && cause != nil {
-		err = stoppedError{cause: cause, err: err}
+		err = stoppedError{
+			cause: cause,
+			err:   err,
+		}
 	}
 	result.Err = err
 	result.Duration = time.Since(started)
@@ -192,7 +206,9 @@ func (e *ToolExecution) finalize(cancellation error) ToolResult {
 			return errors.Is(failure, cancellation)
 		})
 		if index < 0 {
-			e.result.Errors = append([]ToolError{{Err: cancellation}}, e.result.Errors...)
+			e.result.Errors = append([]ToolError{{
+				Err: cancellation,
+			}}, e.result.Errors...)
 		} else if index > 0 {
 			failure := e.result.Errors[index]
 			copy(e.result.Errors[1:index+1], e.result.Errors[:index])

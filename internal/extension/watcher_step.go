@@ -27,5 +27,8 @@ func failedStep(step string, err error) error {
 	if err == nil {
 		return nil
 	}
-	return &WatcherStepError{Step: step, Err: err}
+	return &WatcherStepError{
+		Step: step,
+		Err:  err,
+	}
 }

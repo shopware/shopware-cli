@@ -29,7 +29,11 @@ func TestInitializationNextStepsPreserveCommandContext(t *testing.T) {
 	config := "./custom ' project.yml"
 	environment := "prod'$(touch unexpected)"
 	backend, err := New(root, config, &shop.Config{}, &shop.EnvironmentConfig{
-		Type: "ssh", SSH: &shop.EnvironmentSSHConfig{Host: "web.example.invalid", Directory: "/srv/shop/live"},
+		Type: "ssh",
+		SSH: &shop.EnvironmentSSHConfig{
+			Host:      "web.example.invalid",
+			Directory: "/srv/shop/live",
+		},
 	})
 	require.NoError(t, err)
 	var output bytes.Buffer
@@ -60,11 +64,18 @@ func TestInitializationNextStepsPreserveCommandContext(t *testing.T) {
 // TestInitializationNextStepsIncludeAllTargets checks that guidance includes every host and its web root.
 func TestInitializationNextStepsIncludeAllTargets(t *testing.T) {
 	backend, err := New(t.TempDir(), "", &shop.Config{}, &shop.EnvironmentConfig{
-		Type: "ssh", SSH: &shop.EnvironmentSSHConfig{
-			Directory: "/srv/shop/live", MigrationHost: "b",
+		Type: "ssh",
+		SSH: &shop.EnvironmentSSHConfig{
+			Directory:     "/srv/shop/live",
+			MigrationHost: "b",
 			Hosts: map[string]*shop.EnvironmentSSHHostConfig{
-				"a": {Host: "first.example.invalid"},
-				"b": {Host: "second.example.invalid", Directory: "/srv/other/shop"},
+				"a": {
+					Host: "first.example.invalid",
+				},
+				"b": {
+					Host:      "second.example.invalid",
+					Directory: "/srv/other/shop",
+				},
 			},
 		},
 	})
@@ -88,7 +99,11 @@ func TestInitializationNextStepsUseShortCommandInProject(t *testing.T) {
 	root := t.TempDir()
 	t.Chdir(root)
 	backend, err := New(root, filepath.Join(root, ".config", "shopware-project.yml"), &shop.Config{}, &shop.EnvironmentConfig{
-		Type: "ssh", SSH: &shop.EnvironmentSSHConfig{Host: "example.invalid", Directory: "/srv/shop/current"},
+		Type: "ssh",
+		SSH: &shop.EnvironmentSSHConfig{
+			Host:      "example.invalid",
+			Directory: "/srv/shop/current",
+		},
 	})
 	require.NoError(t, err)
 	var output bytes.Buffer
