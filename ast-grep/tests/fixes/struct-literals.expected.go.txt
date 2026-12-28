@@ -1,0 +1,83 @@
+package example
+
+var empty = Config{}
+var single = Config{
+	Name: "example",
+}
+var multiple = &pkg.Config{
+	Name:    "example",
+	Enabled: true,
+}
+var generic = Config[string]{
+	Name:    "example",
+	Enabled: true,
+}
+var anonymous = struct {
+	Name    string
+	Enabled bool
+}{
+	Name:    "example",
+	Enabled: true,
+}
+var values = Config{
+	Values: []int{1, 2},
+	Result: call(1, 2),
+	Name:   "comma, Other: value",
+}
+var nested = Config{
+	Name: "example",
+	Nested: Other{
+		Enabled: true,
+		Nested: Inner{
+			Count: 1,
+		},
+	},
+}
+var elided = []Config{{
+	Name:    "example",
+	Enabled: true,
+}, {
+	Name: "second",
+}}
+var mapped = map[string]Config{"one": {
+	Name:    "example",
+	Enabled: true,
+}}
+var mixed = Config{
+	Name:    "example",
+	Enabled: true,
+	Count:   1,
+}
+var comments = Config{
+	/* Keep the leading comment */
+	Name /* Keep the key comment */ :/* Keep the value comment */ "example", /* Keep the separator comment */
+	Enabled:                                                                 true, /* Keep the last comment */
+}
+var lineComments = Config{
+	Name:    "example",
+	Enabled: true, // Keep the trailing comment
+	Count:   1,    // Keep this one too
+}
+var trailingComma = Config{
+	Name: "example",
+}
+var raw = Config{
+	Text: `raw, Other: value
+{Inside: a string}`,
+	Name: "example",
+}
+var formatted = Config{
+	Name:  "comma, Other: value",
+	Quote: "escaped \"quote, Other: value\"",
+	Raw: `raw, Other: value
+{Inside: a string}`,
+	Values: []int{1, 2},
+	Labels: map[string]int{"one": 1, "two": 2},
+	// Comment, Other: value
+	Enabled: true, /* Comment, Other: value */
+}
+var overlap = &cobra.Command{
+	Use: "build",
+
+	Short: "Build assets",
+}

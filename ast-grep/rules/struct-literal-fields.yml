@@ -1,0 +1,102 @@
+id: struct-literal-fields
+language: Go
+severity: error
+message: Put each struct literal field on its own line
+note: Identifier-keyed literals are treated as struct literals; ast-grep does not resolve named types
+
+utils:
+  keyed-body:
+    kind: literal_value
+    has:
+      kind: keyed_element
+      has:
+        field: key
+        kind: literal_element
+        has:
+          kind: identifier
+  inline-fields:
+    any:
+      - regex: '^\{(?:[ \t]|/\*(?:[^\n*]|\*+[^\n*/])*\*+/)*[_\p{L}][_\p{L}\p{N}]*[ \t]*:'
+      - regex: '\S[ \t]*\}$'
+      # Skip strings and comments so their commas are not field separators, and
+      # require a value on the same line after `:` (ignoring `:=` and `case a, b:`).
+      - regex: >-
+          (?s)^(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`|//[^\n]*(?:\n|$)|/\*(?:[^*]|\*+[^*/])*\*+/|/[^/*]|[^"'`/])*,(?:[ \t]|/\*(?:[^\n*]|\*+[^\n*/])*\*+/)*[_\p{L}][_\p{L}\p{N}]*[ \t]*:[ \t]*(?:[^=\s/]|/[^/])
+  parsed-body:
+    all:
+      - matches: keyed-body
+      - matches: inline-fields
+      # Avoid rewriting literals with tree-sitter parse errors (e.g. Go 1.26 new(expr)).
+      - not:
+          has:
+            kind: ERROR
+            stopBy: end
+      - not:
+          inside:
+            kind: ERROR
+            stopBy: end
+
+rule:
+  all:
+    - matches: parsed-body
+    - pattern: $BODY
+
+rewriters:
+  - id: body
+    rule:
+      all:
+        - matches: parsed-body
+        - pattern: $INNER_BODY
+    transform:
+      FIELDS:
+        rewrite:
+          source: $INNER_BODY
+          rewriters: [last-field, field]
+      # NUL cannot occur in Go source, so markers cannot collide with field contents.
+      LINES:
+        replace:
+          source: $FIELDS
+          replace: '[ \t\r\n]*\x00'
+          by: "\n\t"
+      CLOSED:
+        replace:
+          source: $LINES
+          replace: '[ \t\r\n]*\}$'
+          by: "\n}"
+      FORMATTED:
+        replace:
+          source: $CLOSED
+          replace: '^\{[ \t]*([^\r\n])'
+          by: "{\n${1}"
+    fix: $FORMATTED
+  - id: last-field
+    rule:
+      kind: keyed_element
+      pattern: $FIELD
+      not:
+        precedes:
+          regex: '^,$'
+          stopBy: end
+    transform:
+      NESTED:
+        rewrite:
+          source: $FIELD
+          rewriters: [body]
+    fix: "\0$NESTED,"
+  - id: field
+    rule:
+      kind: keyed_element
+      pattern: $FIELD
+    transform:
+      NESTED:
+        rewrite:
+          source: $FIELD
+          rewriters: [body]
+    fix: "\0$NESTED"
+
+transform:
+  FORMATTED:
+    rewrite:
+      source: $BODY
+      rewriters: [body]
+fix: $FORMATTED

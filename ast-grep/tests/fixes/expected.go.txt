@@ -1,22 +1,41 @@
 package example
 
-var first = &cobra.Command{ Use: "build"}
-var middle = &cobra.Command{Use: "build",  Short: "Build assets"}
-var last = &cobra.Command{Use: "build", }
-var only = &cobra.Command{}
-var trailingComma = &cobra.Command{
+var first = &cobra.Command{
 
+	Use: "build",
 }
+var middle = &cobra.Command{
+	Use: "build",
+
+	Short: "Build assets",
+}
+var last = &cobra.Command{
+	Use: "build",
+}
+var only = &cobra.Command{}
+var trailingComma = &cobra.Command{}
 var comments = &cobra.Command{
 	Use: "build",
 	// Keep this comment
-	 // Keep this one too
+	// Keep this one too
 	Short: "Build assets", // Keep this comment too
 }
-var nested = &cobra.Command{ Other: Other{Long: "", Short: "Keep this."}}
-var lowercase = &cobra.Command{Short: "Build Admin API assets"}
-var unicode = &cobra.Command{Short: "Überprüfe Admin API"}
-var ellipsis = &cobra.Command{Short: "Waiting..."}
+var nested = &cobra.Command{
+
+	Other: Other{
+		Long:  "",
+		Short: "Keep this.",
+	},
+}
+var lowercase = &cobra.Command{
+	Short: "Build Admin API assets",
+}
+var unicode = &cobra.Command{
+	Short: "Überprüfe Admin API",
+}
+var ellipsis = &cobra.Command{
+	Short: "Waiting...",
+}
 
 func registerFlags() {
 	cmd.Flags().String("name", "default.", "Select Admin API name")
