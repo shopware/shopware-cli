@@ -115,10 +115,11 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 			return opts.Type != extension.Plugin || !needsEntityNames(opts.Generators)
 		})
 
-	form := huh.NewForm(optionsGroup, generatorGroup, entityGroup).
+	err := huh.NewForm(optionsGroup, generatorGroup, entityGroup).
 		WithTheme(tui.ShopwareTheme()).
-		WithKeyMap(newCreateFormKeyMap())
-	if err := form.Run(); err != nil {
+		WithKeyMap(newCreateFormKeyMap()).
+		Run()
+	if err != nil {
 		return err
 	}
 
@@ -220,7 +221,10 @@ func runSummaryConfirmation(opts *extension.CreateOptions) (summaryAction, error
 			Value(&action),
 	)
 
-	if err := huh.NewForm(group).WithTheme(tui.ShopwareTheme()).Run(); err != nil {
+	err := huh.NewForm(group).
+		WithTheme(tui.ShopwareTheme()).
+		Run()
+	if err != nil {
 		return "", err
 	}
 

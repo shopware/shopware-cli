@@ -182,12 +182,3 @@ func deriveExtensionDirectoryName(projectDir string, store bool, technicalName s
 
 	return filepath.Join(projectDir, "custom", pluginDir, technicalName)
 }
-
-/**
-Todos:
-- ask for entity name and fields
-- check shopware version in create workflow
-- remove add command?
-- add a summary and confirmation step
-- better naming for generatros "name" and "title" variables
-*/
