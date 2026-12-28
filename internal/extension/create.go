@@ -154,10 +154,8 @@ func plannedGenerators(opts CreateOptions) ([]plannedGenerator, error) {
 				return nil, fmt.Errorf("cannot run %q without an entity name", title)
 			}
 
-			for _, entity := range opts.Entities {
-				if err := scaffolding.ValidateEntityName(entity); err != nil {
-					return nil, err
-				}
+			if err := scaffolding.ValidateEntityNames(opts.Entities); err != nil {
+				return nil, err
 			}
 
 			args = opts.Entities

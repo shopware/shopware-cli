@@ -165,15 +165,15 @@ func parseEntityNames(input string) ([]string, error) {
 			continue
 		}
 
-		if err := scaffolding.ValidateEntityName(name); err != nil {
-			return nil, err
-		}
-
 		names = append(names, name)
 	}
 
 	if len(names) == 0 {
 		return nil, errors.New("at least one entity name is required")
+	}
+
+	if err := scaffolding.ValidateEntityNames(names); err != nil {
+		return nil, err
 	}
 
 	return names, nil

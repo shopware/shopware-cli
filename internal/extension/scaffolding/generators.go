@@ -44,10 +44,44 @@ return static function (RoutingConfigurator $routes): void {
 
 var entityNameRegexp = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
 
-// ValidateEntityName checks a name passed to a generator that takes entities.
+// reservedEntityName would turn the generated definition and collection into
+// EntityDefinition and EntityCollection, the framework classes they extend.
+const reservedEntityName = "Entity"
+
+// ValidateEntityName checks a single name passed to a generator that takes
+// entities. PHP compares class names without case, so does this check.
 func ValidateEntityName(entity string) error {
 	if !entityNameRegexp.MatchString(entity) {
 		return fmt.Errorf("invalid entity name %q: use PascalCase, e.g. ExampleEntity", entity)
+	}
+
+	if strings.EqualFold(entity, reservedEntityName) {
+		return fmt.Errorf("invalid entity name %q: it collides with the Shopware classes the generated code extends, use a more specific name", entity)
+	}
+
+	return nil
+}
+
+// ValidateEntityNames checks the names passed to a generator that takes
+// entities. Names that only differ in case are rejected, their files overwrite
+// each other on a case-insensitive filesystem.
+func ValidateEntityNames(entities []string) error {
+	seen := make(map[string]string, len(entities))
+
+	for _, entity := range entities {
+		if err := ValidateEntityName(entity); err != nil {
+			return err
+		}
+
+		if first, ok := seen[strings.ToLower(entity)]; ok {
+			if first == entity {
+				return fmt.Errorf("duplicate entity name %q", entity)
+			}
+
+			return fmt.Errorf("entity names %q and %q only differ in case", first, entity)
+		}
+
+		seen[strings.ToLower(entity)] = entity
 	}
 
 	return nil
@@ -298,13 +332,13 @@ func buildEntity(plugin PluginInfo, entities []string) (output, error) {
 	// class names unique.
 	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
 
+	if err := ValidateEntityNames(entities); err != nil {
+		return output{}, err
+	}
+
 	var out output
 
 	for _, entity := range entities {
-		if err := ValidateEntityName(entity); err != nil {
-			return output{}, err
-		}
-
 		table := tableName(plugin.ClassName) + "_" + tableName(entity)
 		if len(table) > mysqlMaxIdentifierLength {
 			return output{}, fmt.Errorf("table name %q is %d characters; MySQL allows at most %d", table, len(table), mysqlMaxIdentifierLength)

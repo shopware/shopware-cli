@@ -123,6 +123,11 @@ func TestParseEntityNames(t *testing.T) {
 		_, err := parseEntityNames("ExampleEntity, second-entity")
 		assert.ErrorContains(t, err, `invalid entity name "second-entity"`)
 	})
+
+	t.Run("names that only differ in case are rejected", func(t *testing.T) {
+		_, err := parseEntityNames("SalesID, SalesId")
+		assert.ErrorContains(t, err, "only differ in case")
+	})
 }
 
 func TestValidateFlagRelations(t *testing.T) {

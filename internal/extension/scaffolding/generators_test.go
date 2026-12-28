@@ -102,6 +102,28 @@ func TestEntityGeneratorRejectsInvalidEntityName(t *testing.T) {
 	assert.ErrorContains(t, err, `invalid entity name "notPascal"`)
 }
 
+func TestValidateEntityNames(t *testing.T) {
+	t.Parallel()
+
+	require.NoError(t, ValidateEntityNames([]string{"ExampleEntity", "SecondEntity"}))
+
+	assert.ErrorContains(t, ValidateEntityNames([]string{"ExampleEntity", "ExampleEntity"}), `duplicate entity name "ExampleEntity"`)
+	assert.ErrorContains(t, ValidateEntityNames([]string{"SalesID", "SalesId"}), `"SalesID" and "SalesId" only differ in case`)
+
+	for _, reserved := range []string{"Entity", "ENTITY", "EnTiTy"} {
+		assert.ErrorContains(t, ValidateEntityName(reserved), "it collides with the Shopware classes")
+	}
+}
+
+func TestEntityGeneratorRejectsCollidingEntityNames(t *testing.T) {
+	plugin := newPlugin(t)
+
+	_, err := generatorByName(t, "entity").Run(plugin, []string{"SalesID", "SalesId"})
+
+	assert.ErrorContains(t, err, "only differ in case")
+	assert.NoDirExists(t, filepath.Join(plugin.Dir, "src", "Core", "Content", "SalesID"))
+}
+
 func TestEntityGeneratorRejectsOversizedTableName(t *testing.T) {
 	plugin := newPlugin(t)
 	entity := "E" + strings.Repeat("x", 50)
