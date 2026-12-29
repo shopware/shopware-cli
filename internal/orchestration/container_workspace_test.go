@@ -96,3 +96,81 @@ func TestSymlinkedSourceIsMountedAtBothPaths(t *testing.T) {
 	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: source, Target: source})
 	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: source, Target: link})
 }
+
+func TestStartDirectoryContainsTheSourceAndAllPaths(t *testing.T) {
+	project, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+
+	source := filepath.Join(project, "custom", "plugins", "Demo")
+	require.NoError(t, os.MkdirAll(source, 0o755))
+
+	for name, tc := range map[string]struct {
+		paths    []string
+		expected string
+	}{
+		"nothing outside":  {paths: []string{filepath.Join(source, "src")}, expected: source},
+		"sibling":          {paths: []string{filepath.Join(project, "custom", "plugins", "Other")}, expected: filepath.Join(project, "custom", "plugins")},
+		"different depths": {paths: []string{filepath.Join(project, "vendor"), filepath.Join(project, "custom", "apps")}, expected: project},
+	} {
+		t.Run(name, func(t *testing.T) {
+			directory, ok := orchestration.StartDirectory(source, tc.paths)
+
+			assert.True(t, ok)
+			assert.Equal(t, tc.expected, directory)
+		})
+	}
+}
+
+func TestStartDirectoryIsRefusedWhenItCannotBeMounted(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	t.Setenv("HOME", home)
+
+	source := filepath.Join(home, "Demo")
+	require.NoError(t, os.Mkdir(source, 0o755))
+
+	for name, path := range map[string]string{
+		"home directory": filepath.Join(home, "Other"),
+		"root":           "/unrelated",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, ok := orchestration.StartDirectory(source, []string{path})
+
+			assert.False(t, ok)
+		})
+	}
+}
+
+func TestStartDirectoryFollowsLinks(t *testing.T) {
+	project, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+
+	outside, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+
+	plugins := filepath.Join(project, "custom", "plugins")
+	source := filepath.Join(plugins, "Demo")
+	linkedSource := filepath.Join(plugins, "Linked")
+	linkedPackage := filepath.Join(project, "vendor", "acme")
+
+	require.NoError(t, os.MkdirAll(source, 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(plugins, "Other"), 0o755))
+	require.NoError(t, os.Mkdir(filepath.Dir(linkedPackage), 0o755))
+	require.NoError(t, os.Symlink(filepath.Join(plugins, "Other"), linkedPackage))
+	require.NoError(t, os.Symlink(outside, linkedSource))
+
+	for name, tc := range map[string]struct {
+		source string
+		paths  []string
+	}{
+		"package that Composer linked": {source: source, paths: []string{linkedPackage}},
+		"symlinked source":             {source: linkedSource, paths: []string{filepath.Join(project, "vendor"), linkedSource}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			directory, ok := orchestration.StartDirectory(tc.source, tc.paths)
+
+			assert.True(t, ok)
+			assert.Equal(t, project, directory)
+		})
+	}
+}

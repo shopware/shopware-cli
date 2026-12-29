@@ -70,7 +70,7 @@ does not undo changes already made.`,
 			return fmt.Errorf("cannot find path: %w", err)
 		}
 
-		if done, err := runInContainer(cmd, path); done {
+		if done, err := runInContainer(cmd, path, tools.Names()); done {
 			return err
 		}
 

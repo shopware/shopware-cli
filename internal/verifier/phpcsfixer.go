@@ -28,6 +28,10 @@ type PhpCsFixerOutput struct {
 	} `json:"files"`
 }
 
+// phpCSFixerConfig is the config an extension or project can bring for PHP CS
+// Fixer.
+const phpCSFixerConfig = ".php-cs-fixer.dist.php"
+
 type PHPCSFixer struct{}
 
 func (p PHPCSFixer) Name() string {
@@ -39,8 +43,8 @@ func (p PHPCSFixer) Check(ctx context.Context, config ToolConfig, execution *Too
 }
 
 func (p PHPCSFixer) getConfigPath(toolDirectory, rootDir string) string {
-	if _, err := os.Stat(path.Join(rootDir, ".php-cs-fixer.dist.php")); err == nil {
-		return path.Join(rootDir, ".php-cs-fixer.dist.php")
+	if _, err := os.Stat(path.Join(rootDir, phpCSFixerConfig)); err == nil {
+		return path.Join(rootDir, phpCSFixerConfig)
 	}
 
 	return path.Join(toolDirectory, "php", "configs", "php-cs-fixer.dist.php")

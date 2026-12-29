@@ -118,6 +118,12 @@ path arguments and paths in the output stay valid. A working directory outside
 the source is read-only, and one that the image brings itself, such as `/tmp`,
 is not mounted. On Linux the container runs as the calling user.
 
+A standalone extension can refer to files of the project it is developed in,
+for example in its PHPStan configuration or in a Composer path repository. When
+a selected tool needs such a file and the container does not see it, the
+command fails before the container starts. The error names the directory to
+start it from, or only `--runtime local` when that directory cannot be mounted.
+
 The container also gets a home directory in the CLI's cache directory, which
 keeps Composer and npm caches between runs, and the user configuration and
 Composer's `auth.json` as read-only files. The CLI's `SHOPWARE_*` settings, CI
@@ -142,8 +148,7 @@ of its command event, so a wrapped run counts once. Both add the `runtime` tag.
 Deliver this after the local and disposable Docker execution capabilities of the
 shared API. QA can ship independently of stack, proxy and SSH migration.
 Container dispatch is the default for Docker-managed projects. Standalone
-extension commands stay local unless `--runtime` names an engine, until mounts
-for paths and symlinks outside the extension directory are settled.
+extension commands stay local unless `--runtime` names an engine.
 
 Dispatch tests supply `executor.New(testRuntime)` to `RunWrappedCLI` to inspect
 the wrapped command and simulate output and failures. Selection tests verify
@@ -162,7 +167,8 @@ reuses the CLI's tool configuration and reporting behavior.
 
 The integration stays small because the command wrapper is the execution
 boundary. Image selection and workspace setup live in application wiring, while
-the verifier keeps its existing responsibilities.
+the verifier keeps its existing responsibilities. It also knows which paths
+outside an extension its tools need.
 
 The container home is shared between projects and is no sandbox. Tools run
 project code in the container as they do on the host, and the passed variables

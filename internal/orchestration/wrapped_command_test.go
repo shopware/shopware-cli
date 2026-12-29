@@ -85,7 +85,10 @@ func TestWrappedContainerHasTheImageOfTheProjectAndNamesItsEngine(t *testing.T) 
 	source, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 
-	options, err := orchestration.WrappedContainerOptions(t.Context(), "8.4", source, source, "podman")
+	options, err := orchestration.WrappedContainerOptions(t.Context(), orchestration.WrappedCommand{
+		Source:  source,
+		Project: orchestration.ProjectSettings{PHPVersion: "8.4"},
+	}, source, "podman")
 	require.NoError(t, err)
 
 	assert.Equal(t, "podman", options.Env[tracking.RuntimeEnv])
