@@ -127,7 +127,7 @@ func (r *Runtime) Only(tb testing.TB, name string) runtime.Command {
 // NewProcess returns a runtime.Process whose Wait invokes wait.
 // Stop and Kill are no-ops.
 func NewProcess(wait func() (runtime.Result, error)) runtime.Process {
-	return funcProcess{wait: wait}
+        return funcProcess{wait: sync.OnceValues(wait)}
 }
 
 type funcProcess struct {
