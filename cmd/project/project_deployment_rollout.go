@@ -44,7 +44,7 @@ In non-interactive mode, a reference is required and confirmation is skipped.`,
 
 func runProjectDeploymentRollout(cmd *cobra.Command, backend deployment.Backend, artifact deployment.Deployment) error {
 	environment, _ := cmd.Flags().GetString("env")
-	if err := deployment.WritePreflight(cmd.Context(), backend, deployment.PreflightOptions{
+	if err := writeDeploymentPreflight(cmd.Context(), backend, deployment.PreflightOptions{
 		Action: deployment.PreflightRollout, Environment: environment, Deployment: artifact,
 	}, cmd.ErrOrStderr()); err != nil {
 		return err

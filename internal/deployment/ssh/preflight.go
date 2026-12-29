@@ -77,8 +77,9 @@ func (s *SSH) preflightTarget(name string) (deployment.PreflightTarget, error) {
 	}
 	if name != "" {
 		target.Fields = append(target.Fields, deployment.PreflightField{
-			Label: "SSH target",
-			Value: name,
+			Label:    "SSH target",
+			Value:    name,
+			Emphasis: deployment.PreflightEmphasisTitle,
 		})
 	}
 	user := config.User
@@ -92,8 +93,9 @@ func (s *SSH) preflightTarget(name string) (deployment.PreflightTarget, error) {
 	}
 	target.Fields = append(target.Fields,
 		deployment.PreflightField{
-			Label: "SSH host",
-			Value: config.Host,
+			Label:    "SSH host",
+			Value:    config.Host,
+			Emphasis: deployment.PreflightEmphasisTitle,
 		},
 		deployment.PreflightField{
 			Label: "SSH user",
@@ -104,8 +106,9 @@ func (s *SSH) preflightTarget(name string) (deployment.PreflightTarget, error) {
 			Value: port,
 		},
 		deployment.PreflightField{
-			Label: "Active path",
-			Value: path.Join(root, s.activeLinkName()),
+			Label:    "Active path",
+			Value:    path.Join(root, s.activeLinkName()),
+			Emphasis: deployment.PreflightEmphasisBold,
 		},
 		deployment.PreflightField{
 			Label: "Deployment root",
