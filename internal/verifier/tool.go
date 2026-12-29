@@ -16,6 +16,16 @@ import (
 
 type ToolList[T Tool] []T
 
+// Names returns the names of the tools in their order.
+func (tl ToolList[T]) Names() []string {
+	names := make([]string, 0, len(tl))
+	for _, tool := range tl {
+		names = append(names, tool.Name())
+	}
+
+	return names
+}
+
 var availableTools = ToolList[Tool]{}
 
 func AddTool(tool Tool) {

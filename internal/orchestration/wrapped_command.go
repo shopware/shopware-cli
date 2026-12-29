@@ -40,6 +40,10 @@ type WrappedCommand struct {
 	// Project holds the settings of the command's project. It is zero for a
 	// command outside a project.
 	Project ProjectSettings
+	// Check decides whether the command can run in the described container. It
+	// is optional and runs before the container starts. An error stops the run.
+	// Nothing is checked for a run on the host.
+	Check func(container runtime.ContainerOptions) error
 }
 
 // RunInContainer runs command again in a container of the CLI image when its
@@ -93,9 +97,15 @@ func startWrapped(ctx context.Context, command WrappedCommand, engine string) er
 		return fmt.Errorf("cannot find working directory: %w", err)
 	}
 
-	options, err := wrappedContainerOptions(ctx, command.Project.PHPVersion, command.Source, directory, engine)
+	options, err := wrappedContainerOptions(ctx, command, directory, engine)
 	if err != nil {
 		return err
+	}
+
+	if command.Check != nil {
+		if err := command.Check(options); err != nil {
+			return err
+		}
 	}
 
 	runner := executor.New(NewContainerRuntime(engine, options))
@@ -109,10 +119,10 @@ func startWrapped(ctx context.Context, command WrappedCommand, engine string) er
 	return wrappedResult(exitCode)
 }
 
-// wrappedContainerOptions describes the container of a wrapped CLI on engine.
+// wrappedContainerOptions describes the container of command on engine.
 // The CLI in it learns the engine for its telemetry.
-func wrappedContainerOptions(ctx context.Context, phpVersion, source, directory, engine string) (runtime.ContainerOptions, error) {
-	options, err := WorkspaceContainerOptions(ctx, phpVersion, source, directory)
+func wrappedContainerOptions(ctx context.Context, command WrappedCommand, directory, engine string) (runtime.ContainerOptions, error) {
+	options, err := WorkspaceContainerOptions(ctx, command.Project.PHPVersion, command.Source, directory)
 	if err != nil {
 		return runtime.ContainerOptions{}, err
 	}

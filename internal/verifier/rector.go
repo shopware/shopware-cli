@@ -41,6 +41,9 @@ type rectorError struct {
 	CausedBy string `json:"caused_by"`
 }
 
+// rectorConfig is the config an extension or project can bring for Rector.
+const rectorConfig = "rector.php"
+
 type Rector struct{}
 
 func (r Rector) Name() string {
@@ -68,7 +71,7 @@ func (r Rector) Fix(ctx context.Context, config ToolConfig, execution *ToolExecu
 	}
 
 	rulesNote := "custom rules from rector.php"
-	if configFile != path.Join(config.RootDir, "rector.php") {
+	if configFile != path.Join(config.RootDir, rectorConfig) {
 		rulesNote = "bundled rules for Shopware " + config.MinShopwareVersion[:3]
 	}
 	if installed := shop.DetectShopwareVersion(path.Dir(path.Dir(autoloadFile))); installed != "" {
@@ -92,7 +95,7 @@ func (r Rector) Fix(ctx context.Context, config ToolConfig, execution *ToolExecu
 }
 
 func (r Rector) getConfigPath(config ToolConfig) (string, error) {
-	localConfig := path.Join(config.RootDir, "rector.php")
+	localConfig := path.Join(config.RootDir, rectorConfig)
 	if _, err := os.Stat(localConfig); err == nil {
 		return localConfig, nil
 	}

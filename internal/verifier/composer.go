@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -206,14 +208,9 @@ func validationComposerJSON(composerJSON []byte, rootDir string, checkAgainst st
 
 	// Path repositories are relative to composer.json as well, but local
 	// packages are still needed, so they point to the extension folder instead.
-	switch repositories := data["repositories"].(type) {
-	case []any:
-		for _, repository := range repositories {
-			resolvePathRepository(repository, rootDir)
-		}
-	case map[string]any:
-		for _, repository := range repositories {
-			resolvePathRepository(repository, rootDir)
+	for _, repository := range composerPathRepositories(data) {
+		if url, ok := repository["url"].(string); ok && !path.IsAbs(url) {
+			repository["url"] = path.Join(rootDir, url)
 		}
 	}
 
@@ -259,16 +256,29 @@ func resolveAutoloadPaths(value any, rootDir string, exclude bool) any {
 	return value
 }
 
-// resolvePathRepository makes the url of a relative path repository absolute.
-func resolvePathRepository(repository any, rootDir string) {
-	entry, ok := repository.(map[string]any)
-	if !ok || entry["type"] != "path" {
-		return
+// composerPathRepositories returns the path repositories of a decoded
+// composer.json. Composer accepts a list and an object with a name for each
+// repository. Changes to the returned entries change data.
+func composerPathRepositories(data map[string]any) []map[string]any {
+	var entries []any
+
+	switch repositories := data["repositories"].(type) {
+	case []any:
+		entries = repositories
+	case map[string]any:
+		entries = slices.Collect(maps.Values(repositories))
 	}
 
-	if url, ok := entry["url"].(string); ok && !path.IsAbs(url) {
-		entry["url"] = path.Join(rootDir, url)
+	var pathRepositories []map[string]any
+
+	for _, entry := range entries {
+		// An entry such as "packagist.org": false is no repository.
+		if repository, ok := entry.(map[string]any); ok && repository["type"] == "path" {
+			pathRepositories = append(pathRepositories, repository)
+		}
 	}
+
+	return pathRepositories
 }
 
 func runComposerDeps(ctx context.Context, dir string, authFile string, checkAgainst string, execution *ToolExecution) *ToolError {
