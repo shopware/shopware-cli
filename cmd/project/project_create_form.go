@@ -99,6 +99,30 @@ func dockerUnavailableError(missing []system.MissingDependency) error {
 	return &system.MissingDependenciesError{Missing: missing}
 }
 
+// newLocalDomainSelect asks whether the shop gets a local domain. The hostname
+// in the options follows the project name entered earlier in the form.
+func newLocalDomainSelect(projectFolder *string, baseDomain string, value *bool) *huh.Select[bool] {
+	options := func() []huh.Option[bool] {
+		host := "<name>." + baseDomain
+		if *projectFolder != "" {
+			host = proxy.LocalDomainHostname(*projectFolder, baseDomain)
+		}
+		return []huh.Option[bool]{
+			huh.NewOption("Yes (recommended) — https://"+host, true),
+			huh.NewOption("No — use a port (http://localhost:8000)", false),
+		}
+	}
+
+	return huh.NewSelect[bool]().
+		Title("Local domains").
+		Description("Reach this shop at a stable hostname instead of a changing port").
+		// Title, description, both options and a spare row: the form fixes its
+		// height before the project name is known, and a long hostname wraps.
+		Height(5).
+		OptionsFunc(options, projectFolder).
+		Value(value)
+}
+
 func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repository.Version, filteredVersions []*version.Version) error { //nolint:gocyclo
 	// The Docker question is only asked without --docker; a forced --docker
 	// request is already checked by the create command before the wizard.
@@ -331,20 +355,7 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 
 		if !cmd.PersistentFlags().Changed("local-domain") {
 			formGroups = append(formGroups, huh.NewGroup(
-				huh.NewSelect[bool]().
-					Title("Local domains").
-					Description("Reach this shop at a stable hostname instead of a changing port").
-					OptionsFunc(func() []huh.Option[bool] {
-						host := "<name>." + baseDomain
-						if opts.projectFolder != "" {
-							host = proxy.LocalDomainHostname(opts.projectFolder, baseDomain)
-						}
-						return []huh.Option[bool]{
-							huh.NewOption("Yes (recommended) — https://"+host, true),
-							huh.NewOption("No — use a port (http://localhost:8000)", false),
-						}
-					}, &opts.projectFolder).
-					Value(&selectLocalDomain),
+				newLocalDomainSelect(&opts.projectFolder, baseDomain, &selectLocalDomain),
 				// The shared proxy is Docker-only, so this choice is irrelevant
 				// without Docker (respecting a --docker flag override).
 			).WithHideFunc(func() bool {

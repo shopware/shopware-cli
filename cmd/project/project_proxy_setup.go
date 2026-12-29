@@ -299,7 +299,7 @@ func installTrustAutomatically(ctx context.Context, caPath string, skipTrust boo
 		fmt.Println(tui.DimText.Render("  Skipping trust store installation (--skip-trust)."))
 		fmt.Println(tui.DimText.Render("  Browsers will show a security warning for the proxy's HTTPS pages (you can click through it)."))
 		fmt.Println(tui.DimText.Render("  To get rid of the warning later, run this command (or ask your IT team to):"))
-		fmt.Println(tui.DimText.Render("    " + proxy.TrustInstructions(caPath)))
+		fmt.Println(tui.DimText.Render(proxy.TrustInstructions(caPath, "    ")))
 		fmt.Println(tui.DimText.Render("  Firefox users can instead import the certificate without administrator rights:"))
 		fmt.Println(tui.DimText.Render("    Settings > Privacy & Security > Certificates > View Certificates > Import: " + caPath))
 		return nil

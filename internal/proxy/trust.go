@@ -12,16 +12,17 @@ import (
 )
 
 // TrustInstructions returns the manual command that trusts the root CA on
-// the current operating system, e.g. for handing over to an IT team.
-func TrustInstructions(caPath string) string {
+// the current operating system, e.g. for handing over to an IT team. Linux has
+// one line per distribution family, so indent is applied to every line.
+func TrustInstructions(caPath, indent string) string {
 	switch runtime.GOOS {
 	case "darwin":
-		return fmt.Sprintf("sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain %q", caPath)
+		return indent + fmt.Sprintf("sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain %q", caPath)
 	case "windows":
-		return fmt.Sprintf("certutil -addstore -f ROOT %q", caPath)
+		return indent + fmt.Sprintf("certutil -addstore -f ROOT %q", caPath)
 	default:
-		return fmt.Sprintf("sudo cp %q /usr/local/share/ca-certificates/mkcert-ca.crt && sudo update-ca-certificates (Debian/Ubuntu)\n"+
-			"sudo cp %q /etc/pki/ca-trust/source/anchors/mkcert-ca.pem && sudo update-ca-trust (Fedora/RHEL)", caPath, caPath)
+		return indentBlock(fmt.Sprintf("sudo cp %q /usr/local/share/ca-certificates/mkcert-ca.crt && sudo update-ca-certificates (Debian/Ubuntu)\n"+
+			"sudo cp %q /etc/pki/ca-trust/source/anchors/mkcert-ca.pem && sudo update-ca-trust (Fedora/RHEL)", caPath, caPath), indent)
 	}
 }
 
@@ -53,7 +54,7 @@ func TrustBlockedGuidance(caPath string) string {
 		"   allowed to use sudo/administrator commands.",
 		"",
 		"2. Ask your IT team to run this command for you:",
-		"     " + TrustInstructions(caPath),
+		TrustInstructions(caPath, "     "),
 		"",
 		"3. Continue without it: your shops still work over HTTPS, but browsers will",
 		"   show a security warning that you can click through.",
