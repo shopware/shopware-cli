@@ -1,6 +1,7 @@
 package ssh
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -126,4 +127,19 @@ func TestSSHInitializationRepeatDoesNotPromptOrWrite(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, store.writes)
 	assert.Equal(t, 1, store.inspections)
+}
+
+func TestSSHInitializationSummaryWritesToInjectedWriter(t *testing.T) {
+	var withInstall bytes.Buffer
+	writeInitializationSummary(&withInstall, "https://shop.example.com", "127.0.0.1", "3306", "shopware", "shop", true, "en-GB", "EUR", "admin")
+	assert.Contains(t, withInstall.String(), "https://shop.example.com")
+	assert.Contains(t, withInstall.String(), "127.0.0.1:3306")
+	assert.Contains(t, withInstall.String(), "en-GB")
+	assert.Contains(t, withInstall.String(), "EUR")
+	assert.Contains(t, withInstall.String(), "admin")
+
+	var withoutInstall bytes.Buffer
+	writeInitializationSummary(&withoutInstall, "https://shop.example.com", "127.0.0.1", "3306", "shopware", "shop", false, "", "", "")
+	assert.Contains(t, withoutInstall.String(), "First installation:")
+	assert.Contains(t, withoutInstall.String(), "No")
 }

@@ -63,7 +63,10 @@ func runProjectDeploymentInit(cmd *cobra.Command, target deployment.Backend) err
 	if !ok {
 		return fmt.Errorf("cannot initialize deployments with backend %q: %w", target.Type(), deployment.ErrNotSupported)
 	}
-	options := deployment.InitializationOptions{}
+	options := deployment.InitializationOptions{
+		Input:  cmd.InOrStdin(),
+		Output: cmd.ErrOrStderr(),
+	}
 	configPath, _ := cmd.Flags().GetString("init-config")
 	if configPath != "" {
 		input := cmd.InOrStdin()

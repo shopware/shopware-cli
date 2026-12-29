@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/url"
 	"os"
@@ -38,7 +39,9 @@ func (s *SSH) initializationPrompt(ctx context.Context, options deployment.Initi
 		if !system.IsInteractionEnabled(ctx) {
 			return nil, errors.New("cannot initialize deployment without interaction: pass --init-config with a JSON file or '-' for stdin")
 		}
-		return s.promptDeploymentInitialization, nil
+		return func(ctx context.Context, state sshDeploymentInitState) (sshDeploymentInitConfig, bool, error) {
+			return s.promptDeploymentInitialization(ctx, state, options.Input, options.Output)
+		}, nil
 	}
 	config, err := prepareInitializationConfig(*options.Config)
 	if err != nil {
@@ -77,7 +80,17 @@ func (s *SSH) initializeDeployment(ctx context.Context, prompt func(context.Cont
 }
 
 // promptDeploymentInitialization collects runtime and optional first-install values without writing them.
-func (s *SSH) promptDeploymentInitialization(ctx context.Context, state sshDeploymentInitState) (sshDeploymentInitConfig, bool, error) {
+func (s *SSH) promptDeploymentInitialization(ctx context.Context, state sshDeploymentInitState, input io.Reader, output io.Writer) (sshDeploymentInitConfig, bool, error) {
+	if output == nil {
+		output = os.Stderr
+	}
+	configureForm := func(form *huh.Form) *huh.Form {
+		form = form.WithTheme(tui.ShopwareTheme()).WithOutput(output)
+		if input != nil {
+			form = form.WithInput(input)
+		}
+		return form
+	}
 	configureInstall := tui.No
 	if !state.HasCurrent && !state.HasInstallConfig {
 		configureInstall = tui.Yes
@@ -97,13 +110,13 @@ func (s *SSH) promptDeploymentInitialization(ctx context.Context, state sshDeplo
 	adminPassword := ""
 
 	proceed := true
-	err := huh.NewForm(huh.NewGroup(
+	err := configureForm(huh.NewForm(huh.NewGroup(
 		huh.NewSelect[bool]().
 			Title("Set up this environment for deployments?").
 			Description("Requirements:\n• The server runs PHP 8.4 or higher\n• A separate PHP user requires ssh.http_user, setfacl and POSIX ACL support").
 			Options(huh.NewOption("Continue", true), huh.NewOption("Cancel", false)).
 			Value(&proceed),
-	)).WithTheme(tui.ShopwareTheme()).RunWithContext(ctx)
+	))).RunWithContext(ctx)
 	if errors.Is(err, huh.ErrUserAborted) {
 		return sshDeploymentInitConfig{}, false, nil
 	}
@@ -120,7 +133,7 @@ func (s *SSH) promptDeploymentInitialization(ctx context.Context, state sshDeplo
 	}
 
 	for {
-		form := huh.NewForm(
+		form := configureForm(huh.NewForm(
 			huh.NewGroup(
 				huh.NewInput().
 					Title("Application URL").
@@ -193,7 +206,7 @@ func (s *SSH) promptDeploymentInitialization(ctx context.Context, state sshDeplo
 					Validate(tui.CombineValidators(requiredValue, shopinstall.ValidateAdminPassword)).
 					Value(&adminPassword),
 			).WithHideFunc(func() bool { return configureInstall != tui.Yes }),
-		).WithTheme(tui.ShopwareTheme())
+		))
 		if err := form.RunWithContext(ctx); err != nil {
 			if errors.Is(err, huh.ErrUserAborted) {
 				return sshDeploymentInitConfig{}, false, nil
@@ -201,25 +214,10 @@ func (s *SSH) promptDeploymentInitialization(ctx context.Context, state sshDeplo
 			return sshDeploymentInitConfig{}, false, err
 		}
 
-		fmt.Fprintln(os.Stderr)
-		fmt.Fprintln(os.Stderr, tui.SectionHeadingStyle.Render("Summary"))
-		fmt.Fprintln(os.Stderr)
-		labelStyle := lipgloss.NewStyle().Width(22)
-		fmt.Fprintf(os.Stderr, "  %s %s\n", labelStyle.Render("Application URL:"), appURL)
-		fmt.Fprintf(os.Stderr, "  %s %s\n", labelStyle.Render("Database host:"), net.JoinHostPort(databaseHost, databasePort))
-		fmt.Fprintf(os.Stderr, "  %s %s\n", labelStyle.Render("Database name:"), databaseName)
-		fmt.Fprintf(os.Stderr, "  %s %s\n", labelStyle.Render("Database user:"), databaseUser)
-		if configureInstall == tui.Yes {
-			fmt.Fprintf(os.Stderr, "  %s %s\n", labelStyle.Render("Installation locale:"), locale)
-			fmt.Fprintf(os.Stderr, "  %s %s\n", labelStyle.Render("Installation currency:"), currency)
-			fmt.Fprintf(os.Stderr, "  %s %s\n", labelStyle.Render("Administrator:"), adminUsername)
-		} else {
-			fmt.Fprintf(os.Stderr, "  %s %s\n", labelStyle.Render("First installation:"), tui.RedText.Render("No"))
-		}
-		fmt.Fprintln(os.Stderr)
+		writeInitializationSummary(output, appURL, databaseHost, databasePort, databaseName, databaseUser, configureInstall == tui.Yes, locale, currency, adminUsername)
 
 		selectConfirm := "proceed"
-		confirmForm := huh.NewForm(huh.NewGroup(
+		confirmForm := configureForm(huh.NewForm(huh.NewGroup(
 			huh.NewSelect[string]().
 				Title("What would you like to do?").
 				Description("Write this configuration to the SSH host. For later changes, edit .env.local on the server.").
@@ -229,7 +227,7 @@ func (s *SSH) promptDeploymentInitialization(ctx context.Context, state sshDeplo
 					huh.NewOption("Cancel", "cancel"),
 				).
 				Value(&selectConfirm),
-		)).WithTheme(tui.ShopwareTheme())
+		)))
 		if err := confirmForm.RunWithContext(ctx); err != nil {
 			if errors.Is(err, huh.ErrUserAborted) {
 				return sshDeploymentInitConfig{}, false, nil
@@ -268,6 +266,25 @@ func (s *SSH) promptDeploymentInitialization(ctx context.Context, state sshDeplo
 		}
 	}
 	return config, true, nil
+}
+
+func writeInitializationSummary(output io.Writer, appURL, databaseHost, databasePort, databaseName, databaseUser string, configureInstall bool, locale, currency, adminUsername string) {
+	_, _ = fmt.Fprintln(output)
+	_, _ = fmt.Fprintln(output, tui.SectionHeadingStyle.Render("Summary"))
+	_, _ = fmt.Fprintln(output)
+	labelStyle := lipgloss.NewStyle().Width(22)
+	_, _ = fmt.Fprintf(output, "  %s %s\n", labelStyle.Render("Application URL:"), appURL)
+	_, _ = fmt.Fprintf(output, "  %s %s\n", labelStyle.Render("Database host:"), net.JoinHostPort(databaseHost, databasePort))
+	_, _ = fmt.Fprintf(output, "  %s %s\n", labelStyle.Render("Database name:"), databaseName)
+	_, _ = fmt.Fprintf(output, "  %s %s\n", labelStyle.Render("Database user:"), databaseUser)
+	if configureInstall {
+		_, _ = fmt.Fprintf(output, "  %s %s\n", labelStyle.Render("Installation locale:"), locale)
+		_, _ = fmt.Fprintf(output, "  %s %s\n", labelStyle.Render("Installation currency:"), currency)
+		_, _ = fmt.Fprintf(output, "  %s %s\n", labelStyle.Render("Administrator:"), adminUsername)
+	} else {
+		_, _ = fmt.Fprintf(output, "  %s %s\n", labelStyle.Render("First installation:"), tui.RedText.Render("No"))
+	}
+	_, _ = fmt.Fprintln(output)
 }
 
 // validateDatabaseURL requires a single-line MySQL or MariaDB URL with a host and database.
