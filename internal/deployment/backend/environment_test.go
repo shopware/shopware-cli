@@ -2,89 +2,69 @@ package backend
 
 import (
 	"context"
-	"errors"
-	"io"
 	"path/filepath"
 	"testing"
 
-	"charm.land/huh/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/shopware/shopware-cli/internal/shop"
-	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
-func TestSelectEnvironment(t *testing.T) {
+func TestAvailableEnvironments(t *testing.T) {
+	t.Parallel()
+
 	cfg := &shop.Config{Environments: map[string]*shop.EnvironmentConfig{
 		"staging": {Type: "ssh"}, "production": {Type: "ssh"},
 		"local": {Type: "local"}, "docker": {Type: "docker"},
 		"implicit-local": {}, "unknown": {Type: "unknown"}, "empty": nil,
 	}}
-	selected, err := selectEnvironment(t.Context(), cfg, func(names []string) (string, error) {
-		assert.Equal(t, []string{"production", "staging"}, names)
-		return names[1], nil
-	})
+	names, err := availableEnvironments(t.Context(), cfg)
 	require.NoError(t, err)
-	assert.Equal(t, "staging", selected)
+	assert.Equal(t, []string{"production", "staging"}, names)
 }
 
-func TestSelectEnvironmentStopsBeforeDeployment(t *testing.T) {
-	for _, pickErr := range []error{huh.ErrUserAborted, errors.New("terminal unavailable")} {
-		selected, err := selectEnvironment(t.Context(), &shop.Config{
-			Environments: map[string]*shop.EnvironmentConfig{"production": {Type: "ssh"}},
-		}, func([]string) (string, error) { return "production", pickErr })
-		require.ErrorIs(t, err, pickErr)
-		assert.Empty(t, selected)
-	}
-}
+func TestAvailableEnvironmentsFiltersByTypeInsteadOfName(t *testing.T) {
+	t.Parallel()
 
-func TestSelectEnvironmentFiltersByTypeInsteadOfName(t *testing.T) {
-	selected, err := selectEnvironment(t.Context(), &shop.Config{Environments: map[string]*shop.EnvironmentConfig{
+	names, err := availableEnvironments(t.Context(), &shop.Config{Environments: map[string]*shop.EnvironmentConfig{
 		"local": {Type: "ssh"}, "production": {Type: "docker"},
-	}}, func(names []string) (string, error) {
-		require.Equal(t, []string{"local"}, names)
-		return names[0], nil
-	})
+	}})
 	require.NoError(t, err)
-	assert.Equal(t, "local", selected)
+	assert.Equal(t, []string{"local"}, names)
 }
 
-func TestSelectEnvironmentWithoutChoices(t *testing.T) {
-	_, err := selectEnvironment(t.Context(), &shop.Config{Environments: map[string]*shop.EnvironmentConfig{
+func TestAvailableEnvironmentsWithoutChoices(t *testing.T) {
+	t.Parallel()
+
+	_, err := availableEnvironments(t.Context(), &shop.Config{Environments: map[string]*shop.EnvironmentConfig{
 		"local": {Type: "local"}, "docker": {Type: "docker"},
-	}}, func([]string) (string, error) {
-		t.Fatal("must not prompt without environments")
-		return "", nil
-	})
+	}})
 	require.Error(t, err)
 }
 
-func TestSelectEnvironmentCanceledContext(t *testing.T) {
+func TestAvailableEnvironmentsCanceledContext(t *testing.T) {
+	t.Parallel()
+
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err := selectEnvironment(ctx, &shop.Config{}, func([]string) (string, error) {
-		t.Fatal("must not prompt after cancellation")
-		return "", nil
-	})
+	_, err := availableEnvironments(ctx, &shop.Config{})
+	require.ErrorIs(t, err, context.Canceled)
+	_, err = AvailableEnvironments(ctx, t.TempDir(), "")
 	require.ErrorIs(t, err, context.Canceled)
 }
 
-func TestSelectEnvironmentNonInteractive(t *testing.T) {
-	_, err := SelectEnvironment(system.WithInteraction(t.Context(), false), t.TempDir(), "", nil, io.Discard)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "--env")
-}
+func TestAvailableEnvironmentsConfigErrors(t *testing.T) {
+	t.Parallel()
 
-func TestSelectEnvironmentConfigErrors(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "custom.yml")
 	for _, contents := range []string{"", "environments: [invalid"} {
 		testhelper.WriteFile(t, path, contents)
-		_, err := SelectEnvironment(t.Context(), root, path, nil, io.Discard)
+		_, err := AvailableEnvironments(t.Context(), root, path)
 		require.Error(t, err)
 	}
-	_, err := SelectEnvironment(t.Context(), root, filepath.Join(root, "missing.yml"), nil, io.Discard)
+	_, err := AvailableEnvironments(t.Context(), root, filepath.Join(root, "missing.yml"))
 	require.Error(t, err)
 }

@@ -3,45 +3,30 @@ package backend
 import (
 	"context"
 	"errors"
-	"fmt"
-	"io"
 	"slices"
 
-	"charm.land/huh/v2"
-
 	"github.com/shopware/shopware-cli/internal/shop"
-	"github.com/shopware/shopware-cli/internal/system"
-	"github.com/shopware/shopware-cli/internal/tui"
 )
 
-// SelectEnvironment prompts for an explicitly configured deployment environment.
-func SelectEnvironment(ctx context.Context, root, configPath string, input io.Reader, output io.Writer) (string, error) {
-	if !system.IsInteractionEnabled(ctx) {
-		return "", errors.New("cannot select deployment environment without interaction: pass --env")
+// AvailableEnvironments loads the project config and returns sorted names of
+// environments that support deployments.
+func AvailableEnvironments(ctx context.Context, root, configPath string) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if configPath == "" {
 		configPath = shop.SearchConfigPath(ctx, root, "")
 	}
 	cfg, err := shop.ReadConfig(ctx, configPath, false)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return selectEnvironment(ctx, cfg, func(names []string) (string, error) {
-		selected := names[0]
-		options := make([]huh.Option[string], 0, len(names))
-		for _, name := range names {
-			options = append(options, huh.NewOption(name, name))
-		}
-		err := huh.NewForm(huh.NewGroup(
-			huh.NewSelect[string]().Title("Choose a deployment environment").Options(options...).Value(&selected),
-		)).WithTheme(tui.ShopwareTheme()).WithInput(input).WithOutput(output).RunWithContext(ctx)
-		return selected, err
-	})
+	return availableEnvironments(ctx, cfg)
 }
 
-func selectEnvironment(ctx context.Context, cfg *shop.Config, pick func([]string) (string, error)) (string, error) {
+func availableEnvironments(ctx context.Context, cfg *shop.Config) ([]string, error) {
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return nil, err
 	}
 	names := make([]string, 0, len(cfg.Environments))
 	for name, env := range cfg.Environments {
@@ -51,14 +36,7 @@ func selectEnvironment(ctx context.Context, cfg *shop.Config, pick func([]string
 	}
 	slices.Sort(names)
 	if len(names) == 0 {
-		return "", errors.New("cannot select deployment environment: no configured environments support deployments")
+		return nil, errors.New("cannot select deployment environment: no configured environments support deployments")
 	}
-	selected, err := pick(names)
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-	if err != nil {
-		return "", fmt.Errorf("cannot select deployment environment: %w", err)
-	}
-	return selected, nil
+	return names, nil
 }
