@@ -19,7 +19,7 @@ func TestRolloutRequiresInitialization(t *testing.T) {
 	for _, inspectErr := range []error{nil, errors.New("inspection failed")} {
 		store := &memoryInitializationStore{inspectErrs: [2]error{inspectErr}}
 		backend := &SSH{name: "web", directory: "/var/www/shop/current", initStore: store}
-		// No transport is supplied: reaching upload would panic.
+		// No runtime is supplied: reaching upload would fail before SSH.
 		_, err := backend.RolloutDeployment(t.Context(), deployment.Deployment{Reference: archive}, nil)
 		require.Error(t, err)
 		if inspectErr != nil {
