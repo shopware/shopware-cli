@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/deployment"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
@@ -26,28 +27,28 @@ func TestPruneConfirmedPlan(t *testing.T) {
 				testhelper.WriteFile(t, filepath.Join(root, ".shopware-cli/rollouts", name+".json"), string(record))
 			}
 			require.NoError(t, os.Symlink(filepath.Join(root, "releases/A"), filepath.Join(root, "current")))
-			run := func(options DeploymentPruneOptions) (DeploymentPruneResult, error) {
+			run := func(options deployment.DeploymentPruneOptions) (deployment.DeploymentPruneResult, error) {
 				t.Helper()
 				cmd, archive := localDeploymentCommand(t, "prune", struct {
 					Root string `json:"root"`
-					DeploymentPruneOptions
+					deployment.DeploymentPruneOptions
 				}{root, options})
 				cmd.Stdin = archive
 				output, err := cmd.Output()
-				var result DeploymentPruneResult
+				var result deployment.DeploymentPruneResult
 				require.NoError(t, json.Unmarshal(output, &result))
 				return result, err
 			}
 			// Legacy metadata has no deactivation time. A fresh active link
 			// protects the previous release until its worker grace period ends.
-			recent, err := run(DeploymentPruneOptions{DryRun: true})
+			recent, err := run(deployment.DeploymentPruneOptions{DryRun: true})
 			require.NoError(t, err)
 			require.Equal(t, []string{"B"}, recent.RecentDeployments)
 			require.Empty(t, recent.Deployments)
 			require.NoError(t, exec.CommandContext(t.Context(), "touch", "-h", "-t", "202001010000", filepath.Join(root, "current")).Run())
-			preview, err := run(DeploymentPruneOptions{DryRun: true})
+			preview, err := run(deployment.DeploymentPruneOptions{DryRun: true})
 			require.NoError(t, err)
-			require.Equal(t, []Deployment{{Reference: "B"}}, preview.Deployments)
+			require.Equal(t, []deployment.Deployment{{Reference: "B"}}, preview.Deployments)
 			switch change {
 			case "activation":
 				require.NoError(t, os.Remove(filepath.Join(root, "current")))
@@ -55,9 +56,9 @@ func TestPruneConfirmedPlan(t *testing.T) {
 			case "artifact":
 				testhelper.WriteFile(t, filepath.Join(root, ".shopware-cli/artifacts", strings.Repeat("b", 64)+".tar.gz"), "archive")
 			case "empty preview":
-				preview = DeploymentPruneResult{}
+				preview = deployment.DeploymentPruneResult{}
 			}
-			result, err := run(DeploymentPruneOptions{ExpectedPlan: &preview})
+			result, err := run(deployment.DeploymentPruneOptions{ExpectedPlan: &preview})
 			if change == "unchanged" {
 				require.NoError(t, err)
 				assert.Equal(t, preview.Deployments, result.Deployments)

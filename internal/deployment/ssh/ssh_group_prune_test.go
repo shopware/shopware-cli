@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/deployment"
 	"github.com/shopware/shopware-cli/internal/shop"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
@@ -69,21 +70,21 @@ func TestSSHGroupPrunePartialFailureAndOptions(t *testing.T) {
 				request := filepath.Join(requests, host.name+".request")
 				t.Cleanup(func() { require.NoError(t, os.Remove(request)) })
 			}
-			options := DeploymentPruneOptions{Keep: 7, DryRun: dryRun}
+			options := deployment.DeploymentPruneOptions{Keep: 7, DryRun: dryRun}
 			result, err := g.PruneDeployments(t.Context(), options)
 			require.ErrorContains(t, err, "host m-failed")
 			assert.ErrorContains(t, err, "cleanup may be partial or unknown")
 			assert.ErrorContains(t, err, "injected cleanup failure")
-			assert.Equal(t, []DeploymentPruneHostResult{
+			assert.Equal(t, []deployment.DeploymentPruneHostResult{
 				{
 					Host:              "a-success",
-					Deployments:       []Deployment{{Reference: "old"}},
+					Deployments:       []deployment.Deployment{{Reference: "old"}},
 					Artifacts:         []string{"old.tar.gz"},
 					RecentDeployments: []string{"previous"},
 				},
 				{
 					Host:        "z-empty",
-					Deployments: []Deployment{},
+					Deployments: []deployment.Deployment{},
 					Artifacts:   []string{},
 				},
 			}, result.Hosts)
@@ -94,7 +95,7 @@ func TestSSHGroupPrunePartialFailureAndOptions(t *testing.T) {
 				require.NoError(t, err)
 				var payload struct {
 					Root string `json:"root"`
-					DeploymentPruneOptions
+					deployment.DeploymentPruneOptions
 				}
 				require.NoError(t, json.Unmarshal(data, &payload))
 				assert.Equal(t, options, payload.DeploymentPruneOptions)
@@ -107,7 +108,7 @@ func TestSSHGroupPrunePartialFailureAndOptions(t *testing.T) {
 func TestSSHGroupPruneParallelismBound(t *testing.T) {
 	g, _ := fakePruneGroup(t, 1)
 	t.Setenv("PRUNE_TEST_SERIAL", "1")
-	result, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{})
+	result, err := g.PruneDeployments(t.Context(), deployment.DeploymentPruneOptions{})
 	require.ErrorContains(t, err, "host m-failed")
 	assert.NotContains(t, err.Error(), "host a-success")
 	assert.NotContains(t, err.Error(), "host z-empty")
@@ -116,7 +117,7 @@ func TestSSHGroupPruneParallelismBound(t *testing.T) {
 
 func TestSSHGroupPruneValidatesBeforeCallingHosts(t *testing.T) {
 	g, requests := fakePruneGroup(t, 2)
-	result, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{Keep: -1})
+	result, err := g.PruneDeployments(t.Context(), deployment.DeploymentPruneOptions{Keep: -1})
 	require.ErrorContains(t, err, "must not be negative")
 	assert.Empty(t, result.Hosts)
 	for _, host := range g.hosts {
@@ -128,7 +129,7 @@ func TestSSHGroupPruneCancelled(t *testing.T) {
 	g, requests := fakePruneGroup(t, 1)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	result, err := g.PruneDeployments(ctx, DeploymentPruneOptions{})
+	result, err := g.PruneDeployments(ctx, deployment.DeploymentPruneOptions{})
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Empty(t, result.Hosts)
 	for _, host := range g.hosts {
@@ -141,35 +142,35 @@ func TestSSHGroupPrunePreservesFailedHostProgress(t *testing.T) {
 	g, bin := fakePruneGroup(t, 2)
 	worker := filepath.Join(bin, "m-failed")
 	require.NoError(t, os.WriteFile(worker, []byte(testhelper.ShellScript(t, "echo '{\"deployments\":[{\"reference\":\"removed\"}],\"artifacts\":[],\"artifact_skip_reasons\":[\"unknown metadata\"],\"incomplete_deployments\":[\"unfinished\"]}'\nexit 42\n")), 0755))
-	result, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{})
+	result, err := g.PruneDeployments(t.Context(), deployment.DeploymentPruneOptions{})
 	require.Error(t, err)
 	require.Len(t, result.Hosts, 3)
-	assert.Equal(t, []Deployment{{Reference: "removed"}}, result.Hosts[1].Deployments)
+	assert.Equal(t, []deployment.Deployment{{Reference: "removed"}}, result.Hosts[1].Deployments)
 	assert.Equal(t, []string{"unfinished"}, result.Hosts[1].IncompleteDeployments)
 	assert.Equal(t, []string{"unknown metadata"}, result.Hosts[1].ArtifactSkipReasons)
 }
 
 func TestSSHGroupPruneConfirmedPlans(t *testing.T) {
 	g, requests := fakePruneGroup(t, 2)
-	preview := DeploymentPruneResult{}
+	preview := deployment.DeploymentPruneResult{}
 	for _, host := range g.hosts {
-		preview.Hosts = append(preview.Hosts, DeploymentPruneHostResult{Host: host.name, Deployments: []Deployment{{Reference: host.name}}})
+		preview.Hosts = append(preview.Hosts, deployment.DeploymentPruneHostResult{Host: host.name, Deployments: []deployment.Deployment{{Reference: host.name}}})
 	}
-	_, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{ExpectedPlan: &preview})
+	_, err := g.PruneDeployments(t.Context(), deployment.DeploymentPruneOptions{ExpectedPlan: &preview})
 	require.Error(t, err) // The fake m-failed host always fails.
 	for _, host := range g.hosts {
 		data, err := os.ReadFile(filepath.Join(requests, host.name+".request"))
 		require.NoError(t, err)
-		var options DeploymentPruneOptions
+		var options deployment.DeploymentPruneOptions
 		require.NoError(t, json.Unmarshal(data, &options))
 		require.NotNil(t, options.ExpectedPlan)
-		assert.Equal(t, []Deployment{{Reference: host.name}}, options.ExpectedPlan.Deployments)
+		assert.Equal(t, []deployment.Deployment{{Reference: host.name}}, options.ExpectedPlan.Deployments)
 	}
 }
 
 func TestSSHGroupPruneMissingConfirmedHost(t *testing.T) {
 	g, requests := fakePruneGroup(t, 2)
-	_, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{ExpectedPlan: &DeploymentPruneResult{}})
+	_, err := g.PruneDeployments(t.Context(), deployment.DeploymentPruneOptions{ExpectedPlan: &deployment.DeploymentPruneResult{}})
 	require.Error(t, err)
 	for _, host := range g.hosts {
 		assert.NoFileExists(t, filepath.Join(requests, host.name+".request"))

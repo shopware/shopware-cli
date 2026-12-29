@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/deployment"
 	"github.com/shopware/shopware-cli/internal/shop"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
@@ -19,7 +20,7 @@ func TestRolloutRequiresInitialization(t *testing.T) {
 		store := &memoryInitializationStore{inspectErrs: [2]error{inspectErr}}
 		backend := &SSH{name: "web", directory: "/var/www/shop/current", initStore: store}
 		// No transport is supplied: reaching upload would panic.
-		_, err := backend.RolloutDeployment(t.Context(), Deployment{Reference: archive}, nil)
+		_, err := backend.RolloutDeployment(t.Context(), deployment.Deployment{Reference: archive}, nil)
 		require.Error(t, err)
 		if inspectErr != nil {
 			require.ErrorIs(t, err, inspectErr)

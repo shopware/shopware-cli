@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/deployment"
 )
 
 func TestSSHGroupParallelism(t *testing.T) {
@@ -40,6 +42,6 @@ func TestSSHGroupSupportsInitializationAndPruning(t *testing.T) {
 		{name: "b", backend: &SSH{}},
 	}, "b", 2)
 	require.NoError(t, err)
-	assert.Implements(t, (*Initializer)(nil), g)
-	assert.Implements(t, (*DeploymentPruner)(nil), g)
+	assert.Implements(t, (*deployment.Initializer)(nil), g)
+	assert.Implements(t, (*deployment.DeploymentPruner)(nil), g)
 }

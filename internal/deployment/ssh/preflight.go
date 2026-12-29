@@ -8,14 +8,16 @@ import (
 	"path"
 	"path/filepath"
 	"strconv"
+
+	"github.com/shopware/shopware-cli/internal/deployment"
 )
 
-func (s *SSH) DeploymentPreflight(ctx context.Context, artifact Deployment, action PreflightAction) (Preflight, error) {
-	var preview Preflight
+func (s *SSH) DeploymentPreflight(ctx context.Context, artifact deployment.Deployment, action deployment.PreflightAction) (deployment.Preflight, error) {
+	var preview deployment.Preflight
 	if err := ctx.Err(); err != nil {
 		return preview, err
 	}
-	if action != PreflightRollout && action != PreflightRollback {
+	if action != deployment.PreflightRollout && action != deployment.PreflightRollback {
 		return preview, errors.New("cannot preview an unsupported deployment action")
 	}
 	target, err := s.preflightTarget(s.name)
@@ -25,7 +27,7 @@ func (s *SSH) DeploymentPreflight(ctx context.Context, artifact Deployment, acti
 	if _, err := sshDeploymentReleaseName(artifact.Reference); err != nil {
 		return preview, err
 	}
-	if action == PreflightRollback && !sshReleaseNamePattern.MatchString(artifact.Reference) {
+	if action == deployment.PreflightRollback && !sshReleaseNamePattern.MatchString(artifact.Reference) {
 		return preview, errors.New("cannot roll back without a retained deployment name")
 	}
 	preview.ProjectDirectory, err = filepath.Abs(s.root)
@@ -38,7 +40,7 @@ func (s *SSH) DeploymentPreflight(ctx context.Context, artifact Deployment, acti
 			return preview, fmt.Errorf("cannot resolve project config path: %w", err)
 		}
 	}
-	if action == PreflightRollout {
+	if action == deployment.PreflightRollout {
 		archive := resolveDeploymentArchive(s.root, artifact.Reference)
 		preview.ArchivePath, err = filepath.Abs(archive)
 		if err != nil {
@@ -51,14 +53,14 @@ func (s *SSH) DeploymentPreflight(ctx context.Context, artifact Deployment, acti
 		if !info.Mode().IsRegular() {
 			return preview, errors.New("cannot use deployment archive: it must be a regular file")
 		}
-		target.Fields = append(target.Fields, PreflightField{Label: "Role", Value: "Deployment Helper host"})
+		target.Fields = append(target.Fields, deployment.PreflightField{Label: "Role", Value: "Deployment Helper host"})
 	}
-	preview.Targets = []PreflightTarget{target}
+	preview.Targets = []deployment.PreflightTarget{target}
 	return preview, nil
 }
 
-func (s *SSH) preflightTarget(name string) (PreflightTarget, error) {
-	var target PreflightTarget
+func (s *SSH) preflightTarget(name string) (deployment.PreflightTarget, error) {
+	var target deployment.PreflightTarget
 	root, err := s.deploymentRoot()
 	if err != nil {
 		return target, err
@@ -74,7 +76,7 @@ func (s *SSH) preflightTarget(name string) (PreflightTarget, error) {
 		return target, err
 	}
 	if name != "" {
-		target.Fields = append(target.Fields, PreflightField{
+		target.Fields = append(target.Fields, deployment.PreflightField{
 			Label: "SSH target",
 			Value: name,
 		})
@@ -89,35 +91,35 @@ func (s *SSH) preflightTarget(name string) (PreflightTarget, error) {
 		port = strconv.Itoa(config.Port)
 	}
 	target.Fields = append(target.Fields,
-		PreflightField{
+		deployment.PreflightField{
 			Label: "SSH host",
 			Value: config.Host,
 		},
-		PreflightField{
+		deployment.PreflightField{
 			Label: "SSH user",
 			Value: user,
 		},
-		PreflightField{
+		deployment.PreflightField{
 			Label: "SSH port",
 			Value: port,
 		},
-		PreflightField{
+		deployment.PreflightField{
 			Label: "Active path",
 			Value: path.Join(root, s.activeLinkName()),
 		},
-		PreflightField{
+		deployment.PreflightField{
 			Label: "Deployment root",
 			Value: root,
 		},
 	)
 	if config.BecomeUser != "" {
-		target.Fields = append(target.Fields, PreflightField{
+		target.Fields = append(target.Fields, deployment.PreflightField{
 			Label: "Deployment user",
 			Value: config.BecomeUser,
 		})
 	}
 	if config.HTTPUser != "" {
-		target.Fields = append(target.Fields, PreflightField{
+		target.Fields = append(target.Fields, deployment.PreflightField{
 			Label: "PHP runtime user",
 			Value: config.HTTPUser,
 		})
@@ -125,22 +127,22 @@ func (s *SSH) preflightTarget(name string) (PreflightTarget, error) {
 	return target, nil
 }
 
-func (g *sshGroup) DeploymentPreflight(ctx context.Context, artifact Deployment, action PreflightAction) (Preflight, error) {
+func (g *sshGroup) DeploymentPreflight(ctx context.Context, artifact deployment.Deployment, action deployment.PreflightAction) (deployment.Preflight, error) {
 	preview, err := g.hosts[g.migration].backend.DeploymentPreflight(ctx, artifact, action)
 	if err != nil {
 		return preview, err
 	}
-	preview.Targets = make([]PreflightTarget, 0, len(g.hosts))
+	preview.Targets = make([]deployment.PreflightTarget, 0, len(g.hosts))
 	for i, host := range g.hosts {
 		if err := ctx.Err(); err != nil {
-			return Preflight{}, err
+			return deployment.Preflight{}, err
 		}
 		target, err := host.backend.preflightTarget(host.name)
 		if err != nil {
-			return Preflight{}, fmt.Errorf("cannot preview SSH target %s: %w", host.name, err)
+			return deployment.Preflight{}, fmt.Errorf("cannot preview SSH target %s: %w", host.name, err)
 		}
-		if action == PreflightRollout && i == g.migration {
-			target.Fields = append(target.Fields, PreflightField{Label: "Role", Value: "Deployment Helper host"})
+		if action == deployment.PreflightRollout && i == g.migration {
+			target.Fields = append(target.Fields, deployment.PreflightField{Label: "Role", Value: "Deployment Helper host"})
 		}
 		preview.Targets = append(preview.Targets, target)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/deployment"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
 
@@ -48,11 +49,11 @@ func TestSSHRolloutCandidates(t *testing.T) {
 	}
 	references, err = s.RolloutCandidates(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []Candidate{
-		{Deployment: Deployment{Reference: "zebra", Name: "zebra"}, BuiltAt: &newest},
-		{Deployment: Deployment{Reference: "alpha", Name: "alpha"}, BuiltAt: &older},
-		{Deployment: Deployment{Reference: "alpha-one", Name: "alpha-one"}, BuiltAt: &older},
-		{Deployment: Deployment{Reference: "alpha-two", Name: "alpha-two"}, BuiltAt: &older},
+	assert.Equal(t, []deployment.Candidate{
+		{Deployment: deployment.Deployment{Reference: "zebra", Name: "zebra"}, BuiltAt: &newest},
+		{Deployment: deployment.Deployment{Reference: "alpha", Name: "alpha"}, BuiltAt: &older},
+		{Deployment: deployment.Deployment{Reference: "alpha-one", Name: "alpha-one"}, BuiltAt: &older},
+		{Deployment: deployment.Deployment{Reference: "alpha-two", Name: "alpha-two"}, BuiltAt: &older},
 	}, references)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

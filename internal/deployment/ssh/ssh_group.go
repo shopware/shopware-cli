@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/shopware/shopware-cli/internal/archiver"
+	"github.com/shopware/shopware-cli/internal/deployment"
 	"github.com/shopware/shopware-cli/internal/shop"
 )
 
@@ -57,16 +58,16 @@ func newSSHGroup(hosts []sshHost, migrationHost string, parallelism int) (*sshGr
 
 func (g *sshGroup) Type() string { return "ssh" }
 
-func (g *sshGroup) CreateDeployment(ctx context.Context, options CreateOptions) (Deployment, error) {
+func (g *sshGroup) CreateDeployment(ctx context.Context, options deployment.CreateOptions) (deployment.Deployment, error) {
 	return g.hosts[g.migration].backend.CreateDeployment(ctx, options)
 }
 
-func (g *sshGroup) RolloutCandidates(ctx context.Context) ([]Candidate, error) {
+func (g *sshGroup) RolloutCandidates(ctx context.Context) ([]deployment.Candidate, error) {
 	return g.hosts[g.migration].backend.RolloutCandidates(ctx)
 }
 
-func (g *sshGroup) WriteDeploymentLogs(ctx context.Context, deployment Deployment, output io.Writer) error {
-	return g.hosts[g.migration].backend.WriteDeploymentLogs(ctx, deployment, output)
+func (g *sshGroup) WriteDeploymentLogs(ctx context.Context, artifact deployment.Deployment, output io.Writer) error {
+	return g.hosts[g.migration].backend.WriteDeploymentLogs(ctx, artifact, output)
 }
 
 // parallel waits for every worker before returning; all opened sessions remain
@@ -108,8 +109,8 @@ func newestTime(a, b *time.Time) int {
 	return b.Compare(*a)
 }
 
-func (g *sshGroup) ListRollouts(ctx context.Context) ([]Rollout, error) {
-	rows := make([][]Rollout, len(g.hosts))
+func (g *sshGroup) ListRollouts(ctx context.Context) ([]deployment.Rollout, error) {
+	rows := make([][]deployment.Rollout, len(g.hosts))
 	err := g.parallel(ctx, func(i int) error {
 		var err error
 		rows[i], err = g.hosts[i].backend.ListRollouts(ctx)
@@ -118,14 +119,14 @@ func (g *sshGroup) ListRollouts(ctx context.Context) ([]Rollout, error) {
 		}
 		return nil
 	})
-	var result []Rollout
+	var result []deployment.Rollout
 	for i, hostRows := range rows {
 		for _, row := range hostRows {
 			row.Host = g.hosts[i].name
 			result = append(result, row)
 		}
 	}
-	slices.SortFunc(result, func(a, b Rollout) int {
+	slices.SortFunc(result, func(a, b deployment.Rollout) int {
 		if order := newestTime(a.DeployedAt, b.DeployedAt); order != 0 {
 			return order
 		}
@@ -174,39 +175,39 @@ func (g *sshGroup) rollbackCandidates(ctx context.Context) ([]sshCandidate, erro
 	return result, nil
 }
 
-func (g *sshGroup) RollbackCandidates(ctx context.Context) ([]Candidate, error) {
+func (g *sshGroup) RollbackCandidates(ctx context.Context) ([]deployment.Candidate, error) {
 	rows, err := g.rollbackCandidates(ctx)
-	result := make([]Candidate, len(rows))
+	result := make([]deployment.Candidate, len(rows))
 	for i := range rows {
 		result[i] = rows[i].Candidate
 	}
 	return result, err
 }
 
-func (g *sshGroup) ActivateDeployment(ctx context.Context, deployment Deployment, output io.Writer) (Rollout, error) {
-	if !sshReleaseNamePattern.MatchString(deployment.Reference) {
-		return Rollout{}, fmt.Errorf("invalid retained deployment name %q", deployment.Reference)
+func (g *sshGroup) ActivateDeployment(ctx context.Context, artifact deployment.Deployment, output io.Writer) (deployment.Rollout, error) {
+	if !sshReleaseNamePattern.MatchString(artifact.Reference) {
+		return deployment.Rollout{}, fmt.Errorf("invalid retained deployment name %q", artifact.Reference)
 	}
 	rows, err := g.rollbackCandidates(ctx)
 	if err != nil {
-		return Rollout{}, err
+		return deployment.Rollout{}, err
 	}
 	for _, row := range rows {
-		if row.Deployment.Reference == deployment.Reference {
-			return g.coordinate(ctx, deployment, sshRolloutInput{
-				Action: sshDeploymentActivate, Release: deployment.Reference, SHA256: row.SHA256,
+		if row.Deployment.Reference == artifact.Reference {
+			return g.coordinate(ctx, artifact, sshRolloutInput{
+				Action: sshDeploymentActivate, Release: artifact.Reference, SHA256: row.SHA256,
 			}, nil, output)
 		}
 	}
-	return Rollout{}, errors.New("deployment is not retained with the same checksum on every SSH host")
+	return deployment.Rollout{}, errors.New("deployment is not retained with the same checksum on every SSH host")
 }
 
-func (g *sshGroup) RolloutDeployment(ctx context.Context, deployment Deployment, output io.Writer) (result Rollout, err error) {
-	release, err := sshDeploymentReleaseName(deployment.Reference)
+func (g *sshGroup) RolloutDeployment(ctx context.Context, artifact deployment.Deployment, output io.Writer) (result deployment.Rollout, err error) {
+	release, err := sshDeploymentReleaseName(artifact.Reference)
 	if err != nil {
 		return result, err
 	}
-	archive := resolveDeploymentArchive(g.hosts[g.migration].backend.root, deployment.Reference)
+	archive := resolveDeploymentArchive(g.hosts[g.migration].backend.root, artifact.Reference)
 	source, err := os.Open(archive)
 	if err != nil {
 		return result, err
@@ -239,7 +240,7 @@ func (g *sshGroup) RolloutDeployment(ctx context.Context, deployment Deployment,
 	if err != nil {
 		return result, err
 	}
-	return g.coordinate(ctx, deployment, sshRolloutInput{
+	return g.coordinate(ctx, artifact, sshRolloutInput{
 		Action: sshDeploymentRollout, Release: release, Archive: archive, SHA256: hex.EncodeToString(hash.Sum(nil)), Size: size,
 	}, snapshot, output)
 }
@@ -250,7 +251,7 @@ type sshDeploymentSession struct {
 	stdout    io.ReadCloser
 	reader    *bufio.Reader
 	input     sshRolloutInput
-	result    Rollout
+	result    deployment.Rollout
 	unchanged bool
 	output    io.Writer
 }
@@ -419,18 +420,18 @@ func (s *sshDeploymentSession) activate(ctx context.Context) error {
 
 func (g *sshGroup) coordinate(
 	ctx context.Context,
-	deployment Deployment,
+	artifact deployment.Deployment,
 	base sshRolloutInput,
 	archive *os.File,
 	output io.Writer,
-) (result Rollout, err error) {
+) (result deployment.Rollout, err error) {
 	if output == nil {
 		output = io.Discard
 	}
 	output = &synchronizedWriter{output: output}
 	base.Coordinated = true
 	base.Reference = time.Now().UTC().Format("20060102T150405Z") + "-" + rand.Text()
-	base.Deployment = deployment.Reference
+	base.Deployment = artifact.Reference
 	sessions := make([]*sshDeploymentSession, len(g.hosts))
 	statuses := make([]string, len(g.hosts))
 	for i := range statuses {
@@ -450,7 +451,7 @@ func (g *sshGroup) coordinate(
 				summary = append(summary, g.hosts[i].name+"="+status)
 			}
 			err = fmt.Errorf("SSH cohort %s incomplete (%s); inspect host state before retrying; no automatic rollback: %w", base.Reference, strings.Join(summary, ", "), err)
-			result = Rollout{}
+			result = deployment.Rollout{}
 		}
 	}()
 	err = g.stageSessions(ctx, base, archive, output, sessions, statuses)
@@ -468,7 +469,7 @@ func (g *sshGroup) coordinate(
 		return sessions[g.migration].result, nil
 	}
 	now := time.Now().UTC()
-	return Rollout{Reference: base.Reference, Deployment: deployment, Active: true, DeployedAt: &now}, nil
+	return deployment.Rollout{Reference: base.Reference, Deployment: artifact, Active: true, DeployedAt: &now}, nil
 }
 
 func (g *sshGroup) stageSessions(

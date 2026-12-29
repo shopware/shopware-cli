@@ -7,9 +7,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/shopware/shopware-cli/internal/deployment"
 )
 
-func (s *SSH) RolloutCandidates(ctx context.Context) ([]Candidate, error) {
+func (s *SSH) RolloutCandidates(ctx context.Context) ([]deployment.Candidate, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -20,7 +22,7 @@ func (s *SSH) RolloutCandidates(ctx context.Context) ([]Candidate, error) {
 	if err != nil {
 		return nil, err
 	}
-	candidates := make([]Candidate, 0, len(entries))
+	candidates := make([]deployment.Candidate, 0, len(entries))
 	for _, entry := range entries {
 		if entry.Type()&os.ModeSymlink != 0 || !strings.HasSuffix(entry.Name(), ".tar.gz") {
 			continue
@@ -31,13 +33,13 @@ func (s *SSH) RolloutCandidates(ctx context.Context) ([]Candidate, error) {
 		}
 		reference := strings.TrimSuffix(entry.Name(), ".tar.gz")
 		builtAt := info.ModTime().UTC()
-		candidates = append(candidates, Candidate{
-			Deployment: Deployment{Reference: reference, Name: reference},
+		candidates = append(candidates, deployment.Candidate{
+			Deployment: deployment.Deployment{Reference: reference, Name: reference},
 			BuiltAt:    &builtAt,
 		})
 	}
 	// Prefer the newest build; use deployment names to break timestamp ties.
-	slices.SortFunc(candidates, func(a, b Candidate) int {
+	slices.SortFunc(candidates, func(a, b deployment.Candidate) int {
 		if order := b.BuiltAt.Compare(*a.BuiltAt); order != 0 {
 			return order
 		}
