@@ -70,10 +70,10 @@ func TestDeploymentHandshakeDoesNotAuthorizeCancellation(t *testing.T) {
 func TestDeploymentHandshakeSkipsCachedArchive(t *testing.T) {
 	archive := bytes.NewBufferString("must remain unread")
 	var stdin bytes.Buffer
-	_, err := exchangeSSHDeployment(
+	result, err := exchangeSSHDeployment(
 		t.Context(),
 		&stdin,
-		bufio.NewReader(strings.NewReader("CACHED id\nPREPARE id\nREADY id\nACTIVE id\n")),
+		bufio.NewReader(strings.NewReader("CACHED id\nPREPARE id\nREADY id\nACTIVE id\n{\"reference\":\"id\",\"deployment\":{\"reference\":\"happy-euclid\"},\"deployed_at\":\"2026-12-01T10:00:00Z\",\"active\":true,\"unchanged\":false}\n")),
 		archive,
 		sshRolloutInput{Reference: "id", Size: int64(archive.Len())},
 		io.Discard,
@@ -81,6 +81,7 @@ func TestDeploymentHandshakeSkipsCachedArchive(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "must remain unread", archive.String())
 	assert.Equal(t, "CONTINUE id\nACTIVATE id\n", stdin.String())
+	assert.NotNil(t, result.DeployedAt)
 }
 
 func TestDeploymentHandshakeUploadsMissingArchive(t *testing.T) {
@@ -89,7 +90,7 @@ func TestDeploymentHandshakeUploadsMissingArchive(t *testing.T) {
 	_, err := exchangeSSHDeployment(
 		t.Context(),
 		&stdin,
-		bufio.NewReader(strings.NewReader("UPLOAD id\nPREPARE id\nREADY id\nACTIVE id\n")),
+		bufio.NewReader(strings.NewReader("UPLOAD id\nPREPARE id\nREADY id\nACTIVE id\n{\"reference\":\"id\",\"deployment\":{\"reference\":\"happy-euclid\"},\"active\":true,\"unchanged\":false}\n")),
 		strings.NewReader(archive),
 		sshRolloutInput{Reference: "id", Size: int64(len(archive))},
 		io.Discard,
@@ -105,8 +106,8 @@ func TestDeploymentHandshakeReusesPreparedRelease(t *testing.T) {
 		name, response, wantInput, reference string
 		unchanged                            bool
 	}{
-		{"inactive", "REUSE id\nREADY id\nACTIVE id\n", "ACTIVATE id\n", "id", false},
-		{"active", "UNCHANGED id\nprevious-id\n", "", "previous-id", true},
+		{"inactive", "REUSE id\nREADY id\nACTIVE id\n{\"reference\":\"id\",\"deployment\":{\"reference\":\"happy-euclid\"},\"active\":true,\"unchanged\":false}\n", "ACTIVATE id\n", "id", false},
+		{"active", "UNCHANGED id\nprevious-id\n{\"reference\":\"previous-id\",\"deployment\":{\"reference\":\"happy-euclid\"},\"active\":true,\"unchanged\":true}\n", "", "previous-id", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			archive := bytes.NewBufferString("must remain unread")

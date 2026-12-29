@@ -52,9 +52,6 @@ func TestDeploymentPayloadLifecycle(t *testing.T) {
 		require.NoError(t, err)
 		reader := bufio.NewReader(stdout)
 		result, err := exchangeSSHDeployment(t.Context(), stdin, reader, bytes.NewReader(archive), input, output)
-		if err == nil && input.Action == sshDeploymentActivate {
-			err = json.NewDecoder(reader).Decode(&result)
-		}
 		require.NoError(t, stdin.Close())
 		require.NoError(t, cmd.Wait(), "%s", stderr.String())
 		require.NoError(t, err, "%s", stderr.String())
