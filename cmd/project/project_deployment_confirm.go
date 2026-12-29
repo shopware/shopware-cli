@@ -14,6 +14,8 @@ import (
 	"github.com/shopware/shopware-cli/internal/tui"
 )
 
+type deploymentConfirmFunc func(cmd *cobra.Command, artifact deployment.Deployment, kind deploymentSelectionKind) (bool, error)
+
 func confirmDeployment(cmd *cobra.Command, artifact deployment.Deployment, kind deploymentSelectionKind) (bool, error) {
 	if err := cmd.Context().Err(); err != nil {
 		return false, err

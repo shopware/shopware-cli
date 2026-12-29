@@ -172,6 +172,9 @@ func TestDeploymentPickerPreselectsNewestBuild(t *testing.T) {
 }
 
 func TestDeploymentPickerCancellation(t *testing.T) {
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("ACCESSIBLE", "")
+
 	for _, kind := range []deploymentSelectionKind{rolloutSelection, rollbackSelection} {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()

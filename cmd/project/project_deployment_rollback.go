@@ -43,6 +43,10 @@ In non-interactive mode, a reference is required and confirmation is skipped.`,
 }
 
 func runProjectDeploymentRollback(cmd *cobra.Command, backend deployment.Backend, artifact deployment.Deployment) error {
+	return runProjectDeploymentRollbackWithConfirm(cmd, backend, artifact, confirmDeployment)
+}
+
+func runProjectDeploymentRollbackWithConfirm(cmd *cobra.Command, backend deployment.Backend, artifact deployment.Deployment, confirm deploymentConfirmFunc) error {
 	activator, ok := backend.(deployment.DeploymentActivator)
 	if !ok {
 		return fmt.Errorf("activating deployments with backend %q: %w", backend.Type(), deployment.ErrNotSupported)
@@ -53,7 +57,7 @@ func runProjectDeploymentRollback(cmd *cobra.Command, backend deployment.Backend
 	}, cmd.ErrOrStderr()); err != nil {
 		return err
 	}
-	confirmed, err := confirmDeployment(cmd, artifact, rollbackSelection)
+	confirmed, err := confirm(cmd, artifact, rollbackSelection)
 	if err != nil || !confirmed {
 		return err
 	}
