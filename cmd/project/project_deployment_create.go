@@ -16,8 +16,9 @@ import (
 )
 
 var projectDeploymentCreateCmd = &cobra.Command{
-	Use:   "create [project-directory]",
-	Short: "Create an immutable deployment",
+	Use:         "create [project-directory]",
+	Short:       "Create an immutable deployment",
+	Annotations: map[string]string{deploymentProjectDirArgAnnotation: "true"},
 	Long: `Create an immutable deployment from the project directory for the selected environment.
 The project directory defaults to the current directory. Use --output to choose
 the local archive path and --with-dev-dependencies to include development dependencies.

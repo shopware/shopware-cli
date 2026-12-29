@@ -13,6 +13,10 @@ import (
 	"github.com/shopware/shopware-cli/internal/shop"
 )
 
+// deploymentProjectDirArgAnnotation marks deploy subcommands whose optional
+// positional argument is a project directory rather than a deployment reference.
+const deploymentProjectDirArgAnnotation = "shopware-cli/deployment-project-dir-arg"
+
 var projectDeploymentCmd = &cobra.Command{
 	Use:     "deploy",
 	Aliases: []string{"deployment"},
@@ -21,11 +25,8 @@ var projectDeploymentCmd = &cobra.Command{
 		if environmentName != "" {
 			return nil
 		}
-		// Only these commands accept a project directory; other positional
-		// arguments identify deployments, not paths.
 		var projectArgs []string
-		switch cmd {
-		case projectDeploymentInitCmd, projectDeploymentCreateCmd, projectDeploymentPackageArchiveCmd, projectDeploymentPackageContainerCmd:
+		if cmd.Annotations[deploymentProjectDirArgAnnotation] == "true" {
 			projectArgs = args
 		}
 		root, err := resolveDeploymentProjectRoot(projectArgs)

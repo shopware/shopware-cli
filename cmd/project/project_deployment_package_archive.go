@@ -13,8 +13,9 @@ import (
 )
 
 var projectDeploymentPackageArchiveCmd = &cobra.Command{
-	Use:   "archive [project-directory]",
-	Short: "Build a deployment archive in a temporary copy of the project",
+	Use:         "archive [project-directory]",
+	Short:       "Build a deployment archive in a temporary copy of the project",
+	Annotations: map[string]string{deploymentProjectDirArgAnnotation: "true"},
 	Long: `Run the project CI build pipeline in a temporary copy and package the result
 as tar.gz. Without a directory, find the closest Shopware project.
 

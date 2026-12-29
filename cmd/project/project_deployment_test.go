@@ -5,6 +5,7 @@ package project
 import (
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -19,5 +20,22 @@ func TestDeploymentCommandsRegistered(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, remaining)
 		assert.Equal(t, name, cmd.Name())
+	}
+	for _, cmd := range []*cobra.Command{
+		projectDeploymentInitCmd,
+		projectDeploymentCreateCmd,
+		projectDeploymentPackageArchiveCmd,
+		projectDeploymentPackageContainerCmd,
+	} {
+		assert.Equal(t, "true", cmd.Annotations[deploymentProjectDirArgAnnotation], "command %s must accept project directory arg", cmd.Name())
+	}
+	for _, cmd := range []*cobra.Command{
+		projectDeploymentRolloutCmd,
+		projectDeploymentRollbackCmd,
+		projectDeploymentListCmd,
+		projectDeploymentLogsCmd,
+		projectDeploymentPruneCmd,
+	} {
+		assert.Empty(t, cmd.Annotations[deploymentProjectDirArgAnnotation], "command %s must not treat positional args as project directory", cmd.Name())
 	}
 }

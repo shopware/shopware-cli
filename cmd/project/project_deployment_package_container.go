@@ -12,8 +12,9 @@ import (
 )
 
 var projectDeploymentPackageContainerCmd = &cobra.Command{
-	Use:   "container [project-directory]",
-	Short: "Generate Docker build files and print the build command",
+	Use:         "container [project-directory]",
+	Short:       "Generate Docker build files and print the build command",
+	Annotations: map[string]string{deploymentProjectDirArgAnnotation: "true"},
 	Long: `Write a standalone Dockerfile and .dockerignore into the project root for
 committing and building manually, then print a docker buildx build command.
 The Dockerfile builds with the Shopware CLI image and uses the Shopware
