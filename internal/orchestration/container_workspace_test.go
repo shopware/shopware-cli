@@ -19,7 +19,7 @@ func TestWorkspaceIsMountedAtItsOwnPath(t *testing.T) {
 
 	isolateHost(t)
 
-	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, source)
+	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, source, nil)
 
 	require.NoError(t, err)
 	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: source, Target: source})
@@ -35,7 +35,7 @@ func TestWorkingDirectoryOutsideTheSourceIsReadOnly(t *testing.T) {
 
 	isolateHost(t)
 
-	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, directory)
+	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, directory, nil)
 
 	require.NoError(t, err)
 	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: source, Target: source})
@@ -54,7 +54,7 @@ func TestWorkingDirectoryKeepsTheDirectoriesOfTheImage(t *testing.T) {
 
 			isolateHost(t)
 
-			options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, directory)
+			options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, directory, nil)
 
 			require.NoError(t, err)
 			assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: source, Target: source})
@@ -75,7 +75,7 @@ func TestSourceBelowTheTemporaryDirectoryIsMounted(t *testing.T) {
 
 	isolateHost(t)
 
-	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, "/tmp")
+	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, "/tmp", nil)
 
 	require.NoError(t, err)
 	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: resolved, Target: source})
@@ -90,11 +90,53 @@ func TestSymlinkedSourceIsMountedAtBothPaths(t *testing.T) {
 
 	isolateHost(t)
 
-	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", link, link)
+	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", link, link, nil)
 
 	require.NoError(t, err)
 	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: source, Target: source})
 	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: source, Target: link})
+}
+
+func TestAdditionalPathsAreMountedWritable(t *testing.T) {
+	source, additional := t.TempDir(), t.TempDir()
+
+	resolved, err := filepath.EvalSymlinks(additional)
+	require.NoError(t, err)
+
+	directory := filepath.Join(resolved, "below")
+	require.NoError(t, os.Mkdir(directory, 0o755))
+
+	isolateHost(t)
+
+	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, directory, []string{additional})
+
+	require.NoError(t, err)
+	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: resolved, Target: additional})
+	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: resolved, Target: resolved})
+	assert.Contains(t, options.Mounts, runtime.ContainerMount{Source: directory, Target: directory})
+}
+
+func TestUnusableAdditionalPathsAreRejected(t *testing.T) {
+	source, home := t.TempDir(), t.TempDir()
+
+	isolateHost(t)
+	t.Setenv("HOME", home)
+
+	for name, path := range map[string]string{
+		"missing":                  filepath.Join(home, "missing"),
+		"home directory":           home,
+		"parent of home directory": filepath.Dir(home),
+		"root":                     "/",
+		"directory of the image":   "/etc",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, source, []string{path})
+
+			var problem *orchestration.AdditionalMountError
+			require.ErrorAs(t, err, &problem)
+			assert.Equal(t, path, problem.Path)
+		})
+	}
 }
 
 func TestStartDirectoryContainsTheSourceAndAllPaths(t *testing.T) {

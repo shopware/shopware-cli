@@ -771,6 +771,21 @@ type ConfigValidationIgnoreExtension struct {
 	Name string `yaml:"name"`
 }
 
+// IgnoredExtensions returns the names of the extensions that
+// validation.ignore_extensions leaves out.
+func (c *Config) IgnoredExtensions() []string {
+	if c.Validation == nil {
+		return nil
+	}
+
+	names := make([]string, 0, len(c.Validation.IgnoreExtensions))
+	for _, ignore := range c.Validation.IgnoreExtensions {
+		names = append(names, ignore.Name)
+	}
+
+	return names
+}
+
 // ConfigContainer holds the settings of commands that run in a container.
 type ConfigContainer struct {
 	// Container engine for commands that run in a container. Without it the first installed engine is used, Docker before Podman. The SHOPWARE_CLI_CONTAINER_RUNTIME variable and the --runtime flag win over it.
@@ -778,6 +793,8 @@ type ConfigContainer struct {
 }
 
 type ConfigDocker struct {
+	// Host paths outside the project that validate, fix and format can read and write in a container, for example the folder of a symlinked extension. Relative paths start at the project directory. Paths that only exist on your machine belong in the local config file, such as .config/shopware-project.local.yml.
+	AdditionalMounts []string `yaml:"additional_mounts,omitempty"`
 	// PHP configuration for the Docker dev image
 	PHP *ConfigDockerPHP `yaml:"php,omitempty"`
 	// Per-service settings for the Docker dev environment: host port overrides and implementation variants.

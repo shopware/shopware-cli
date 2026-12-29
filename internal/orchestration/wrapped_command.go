@@ -25,6 +25,9 @@ type ProjectSettings struct {
 	PinnedRuntime string
 	// PHPVersion selects the image. Empty means the default version.
 	PHPVersion string
+	// AdditionalMounts are absolute host paths the container sees next to the
+	// project, at the same path and writable.
+	AdditionalMounts []string
 }
 
 // WrappedCommand describes a command of the CLI that can run again in a
@@ -122,7 +125,13 @@ func startWrapped(ctx context.Context, command WrappedCommand, engine string) er
 // wrappedContainerOptions describes the container of command on engine.
 // The CLI in it learns the engine for its telemetry.
 func wrappedContainerOptions(ctx context.Context, command WrappedCommand, directory, engine string) (runtime.ContainerOptions, error) {
-	options, err := WorkspaceContainerOptions(ctx, command.Project.PHPVersion, command.Source, directory)
+	options, err := WorkspaceContainerOptions(
+		ctx,
+		command.Project.PHPVersion,
+		command.Source,
+		directory,
+		command.Project.AdditionalMounts,
+	)
 	if err != nil {
 		return runtime.ContainerOptions{}, err
 	}

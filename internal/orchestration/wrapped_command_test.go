@@ -85,9 +85,12 @@ func TestWrappedContainerHasTheImageOfTheProjectAndNamesItsEngine(t *testing.T) 
 	source, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 
+	additional, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+
 	options, err := orchestration.WrappedContainerOptions(t.Context(), orchestration.WrappedCommand{
 		Source:  source,
-		Project: orchestration.ProjectSettings{PHPVersion: "8.4"},
+		Project: orchestration.ProjectSettings{PHPVersion: "8.4", AdditionalMounts: []string{additional}},
 	}, source, "podman")
 	require.NoError(t, err)
 
@@ -100,6 +103,7 @@ func TestWrappedContainerHasTheImageOfTheProjectAndNamesItsEngine(t *testing.T) 
 	}
 
 	assert.Contains(t, mounted, source)
+	assert.Contains(t, mounted, additional)
 }
 
 func TestWrappedRunFailsSilentlyAfterTheCLIReported(t *testing.T) {

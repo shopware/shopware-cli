@@ -488,6 +488,13 @@
     },
     "ConfigDocker": {
       "properties": {
+        "additional_mounts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Host paths outside the project that validate, fix and format can read and write in a container, for example the folder of a symlinked extension. Relative paths start at the project directory. Paths that only exist on your machine belong in the local config file, such as .config/shopware-project.local.yml."
+        },
         "php": {
           "$ref": "#/$defs/ConfigDockerPHP",
           "description": "PHP configuration for the Docker dev image"
