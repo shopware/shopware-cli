@@ -39,13 +39,11 @@ function deploymentAwaitCohort(array $input): void
 
 function deploymentActivationResult(array $input, array $metadata, bool $unchanged): void
 {
-    if (($input['action'] ?? '') === 'activate' || deploymentCoordinated($input)) {
-        deploymentSend(json_encode([
-            'reference' => $metadata['reference'],
-            'deployment' => ['reference' => $metadata['deployment']],
-            'deployed_at' => $metadata['deployed_at'],
-            'active' => true,
-            'unchanged' => $unchanged,
-        ], JSON_THROW_ON_ERROR));
-    }
+    deploymentSend(json_encode([
+        'reference' => $metadata['reference'],
+        'deployment' => ['reference' => $metadata['deployment']],
+        'deployed_at' => $metadata['deployed_at'] ?? null,
+        'active' => true,
+        'unchanged' => $unchanged,
+    ], JSON_THROW_ON_ERROR));
 }

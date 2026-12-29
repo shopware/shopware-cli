@@ -76,7 +76,7 @@ func TestSSHNilRunnerFailsCleanly(t *testing.T) {
 	_, err := s.ListRollouts(t.Context())
 	require.ErrorContains(t, err, "SSH runtime is not configured")
 
-	_, err = s.openDeploymentSession(t.Context(), sshRolloutInput{Root: "/srv/shop", Reference: "id"}, io.Discard)
+	_, err = s.openDeploymentSession(t.Context(), sshRolloutInput{Root: "/srv/shop", Reference: "id"}, io.Discard, false)
 	require.ErrorContains(t, err, "SSH runtime is not configured")
 }
 

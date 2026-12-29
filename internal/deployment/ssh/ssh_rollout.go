@@ -1,7 +1,6 @@
 package ssh
 
 import (
-	"bufio"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -19,7 +18,6 @@ import (
 	"time"
 
 	"github.com/shopware/shopware-cli/internal/archiver"
-	"github.com/shopware/shopware-cli/internal/ci"
 	"github.com/shopware/shopware-cli/internal/deployment"
 	"github.com/shopware/shopware-cli/internal/shop"
 )
@@ -201,14 +199,11 @@ func (s *SSH) runSSHDeployment(ctx context.Context, archive io.Reader, input ssh
 	}
 	output = &synchronizedWriter{output: output}
 	// current may not exist yet.
-	session, err := s.openDeploymentSession(ctx, input, output)
+	session, err := s.openDeploymentSession(ctx, input, output, true)
 	if err != nil {
 		return deployment.Rollout{}, err
 	}
-	result, protocolErr := exchangeSSHDeployment(ctx, session.stdin, session.reader, archive, input, output)
-	if protocolErr == nil && input.Action == sshDeploymentActivate {
-		protocolErr = json.NewDecoder(session.reader).Decode(&result)
-	}
+	protocolErr := session.runSingle(ctx, archive)
 	// EOF aborts any activation the client did not authorize.
 	if err := errors.Join(ctx.Err(), protocolErr, session.close()); err != nil {
 		if errors.Is(err, errSSHPreparationCanceled) {
@@ -220,127 +215,5 @@ func (s *SSH) runSSHDeployment(ctx context.Context, archive io.Reader, input ssh
 		}
 		return deployment.Rollout{}, fmt.Errorf("cannot complete SSH rollout %s; if activation was interrupted, inspect %s before retrying: %w", input.Reference, path.Join(input.Root, current), err)
 	}
-	return result, nil
-}
-
-func exchangeSSHDeployment(ctx context.Context, stdin io.Writer, stdout *bufio.Reader, archive io.Reader, input sshRolloutInput, output io.Writer) (deployment.Rollout, error) {
-	sections := ci.New(output)
-	action, err := readRolloutAction(stdout, input.Reference)
-	if err != nil {
-		return deployment.Rollout{}, fmt.Errorf("negotiate deployment: %w", err)
-	}
-	if input.Action == sshDeploymentActivate && action != sshRolloutReuse && action != sshRolloutUnchanged {
-		return deployment.Rollout{}, fmt.Errorf("unexpected archive operation %s during retained deployment activation", action)
-	}
-	if action == sshRolloutUpload && archive == nil {
-		return deployment.Rollout{}, errors.New("archive upload requested without an archive")
-	}
-	if action == sshRolloutUnchanged {
-		line, err := stdout.ReadSlice('\n')
-		if err != nil {
-			return deployment.Rollout{}, err
-		}
-		reference := strings.TrimSuffix(string(line), "\n")
-		if !sshReleaseNamePattern.MatchString(reference) {
-			return deployment.Rollout{}, fmt.Errorf("invalid existing rollout reference %q", reference)
-		}
-		return deployment.Rollout{Reference: reference, Deployment: deployment.Deployment{Reference: input.Deployment}, Active: true, Unchanged: true}, nil
-	}
-	if action == sshRolloutReuse {
-		section := sections.Section("Reusing prepared release")
-		err = readRolloutMessage(stdout, sshRolloutReady+" "+input.Reference)
-		section.End()
-	} else {
-		err = prepareSSHRelease(ctx, stdin, stdout, archive, input, sections, output, action == sshRolloutUpload)
-	}
-	if err != nil {
-		return deployment.Rollout{}, err
-	}
-	if err := ctx.Err(); err != nil {
-		return deployment.Rollout{}, err
-	}
-	activationSection := sections.Section("Activating release")
-	defer activationSection.End()
-	if _, err := fmt.Fprintln(stdin, sshRolloutActivate+" "+input.Reference); err != nil {
-		return deployment.Rollout{}, err
-	}
-	if err := readRolloutMessage(stdout, sshRolloutActive+" "+input.Reference); err != nil {
-		return deployment.Rollout{}, err
-	}
-	return deployment.Rollout{Reference: input.Reference, Deployment: deployment.Deployment{Reference: input.Deployment}, Active: true}, nil
-}
-
-func prepareSSHRelease(ctx context.Context, stdin io.Writer, stdout *bufio.Reader, archive io.Reader, input sshRolloutInput, sections ci.Helper, output io.Writer, upload bool) error {
-	artifactSectionName := "Using cached deployment artifact"
-	if upload {
-		artifactSectionName = "Uploading deployment artifact"
-	}
-	artifactSection := sections.Section(artifactSectionName)
-	var err error
-	if upload {
-		_, err = io.CopyN(stdin, archiver.ContextReader(ctx, archive), input.Size)
-	}
-	artifactSection.End()
-	if err != nil {
-		return fmt.Errorf("upload deployment archive: %w", err)
-	}
-
-	if err := readRolloutMessage(stdout, sshRolloutPrepare+" "+input.Reference); err != nil {
-		return fmt.Errorf("start release preparation: %w", err)
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	prepareSection := sections.Section("Preparing release")
-	if _, err := fmt.Fprintln(stdin, sshRolloutContinue+" "+input.Reference); err != nil {
-		prepareSection.End()
-		return err
-	}
-	err = waitForSSHPreparation(ctx, stdout, input.Reference, output)
-	prepareSection.End()
-	if err != nil {
-		return fmt.Errorf("prepare release: %w", err)
-	}
-	return nil
-}
-
-// SSH rollout wire-protocol actions and acknowledgements.
-const (
-	sshRolloutUpload    = "UPLOAD"
-	sshRolloutCached    = "CACHED"
-	sshRolloutReuse     = "REUSE"
-	sshRolloutUnchanged = "UNCHANGED"
-	sshRolloutPrepare   = "PREPARE"
-	sshRolloutContinue  = "CONTINUE"
-	sshRolloutStaged    = "STAGED"
-	sshRolloutReady     = "READY"
-	sshRolloutActivate  = "ACTIVATE"
-	sshRolloutActive    = "ACTIVE"
-)
-
-func readRolloutAction(reader *bufio.Reader, reference string) (string, error) {
-	line, err := reader.ReadSlice('\n')
-	if err != nil {
-		return "", err
-	}
-	action, id, ok := strings.Cut(strings.TrimSuffix(string(line), "\n"), " ")
-	if ok && id == reference {
-		switch action {
-		case sshRolloutUpload, sshRolloutCached, sshRolloutReuse, sshRolloutUnchanged:
-			return action, nil
-		}
-	}
-	return "", fmt.Errorf("unexpected SSH deployment response %q", line)
-}
-
-func readRolloutMessage(reader *bufio.Reader, expected string) error {
-	// Bound protocol messages; helper output belongs on stderr.
-	line, err := reader.ReadSlice('\n')
-	if err != nil {
-		return err
-	}
-	if strings.TrimSuffix(string(line), "\n") != expected {
-		return fmt.Errorf("unexpected SSH deployment response %q", line)
-	}
-	return nil
+	return session.result, nil
 }

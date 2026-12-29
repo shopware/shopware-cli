@@ -1,9 +1,12 @@
 package runtimetest_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os/exec"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -99,4 +102,54 @@ func TestRuntimeLeavesStreamsUntouchedWithoutOutput(t *testing.T) {
 
 	_, err = process.Wait()
 	require.NoError(t, err)
+}
+
+func TestRuntimeStartAndWaitErrors(t *testing.T) {
+	startErr := errors.New("cannot launch")
+	waitErr := errors.New("broken transport")
+	fake := runtimetest.New(func(cmd runtime.Command) runtimetest.Reply {
+		if cmd.Name == "broken" {
+			return runtimetest.Reply{StartErr: startErr}
+		}
+		return runtimetest.Reply{ExitCode: -1, Err: waitErr}
+	})
+
+	_, err := fake.Start(t.Context(), runtime.Command{Name: "broken"}, runtime.Options{})
+	require.ErrorIs(t, err, startErr)
+	assert.Len(t, fake.Started("broken"), 1)
+
+	proc, err := fake.Start(t.Context(), runtime.Command{Name: "flaky"}, runtime.Options{})
+	require.NoError(t, err)
+	result, err := proc.Wait()
+	require.ErrorIs(t, err, waitErr)
+	assert.Equal(t, -1, result.ExitCode)
+}
+
+func TestRuntimeStreamHandlesInteractiveIO(t *testing.T) {
+	fake := runtimetest.NewStream(func(_ context.Context, _ runtime.Command, opts runtime.Options) (runtime.Process, error) {
+		done := make(chan error, 1)
+		go func() {
+			data, err := io.ReadAll(opts.Stdin)
+			if err == nil && opts.Stdout != nil {
+				_, err = opts.Stdout.Write(bytes.ToUpper(data))
+			}
+			done <- err
+		}()
+		return runtimetest.NewProcess(func() (runtime.Result, error) {
+			return runtime.Result{ExitCode: 0}, <-done
+		}), nil
+	})
+
+	var stdout bytes.Buffer
+	proc, err := fake.Start(t.Context(), runtime.Command{Name: "php", Args: []string{"-r", "echo"}}, runtime.Options{
+		Stdin:  strings.NewReader("hello"),
+		Stdout: &stdout,
+	})
+	require.NoError(t, err)
+
+	res, err := proc.Wait()
+	require.NoError(t, err)
+	assert.Equal(t, 0, res.ExitCode)
+	assert.Equal(t, "HELLO", stdout.String())
+	assert.Equal(t, []string{"-r", "echo"}, fake.Only(t, "php").Args)
 }
