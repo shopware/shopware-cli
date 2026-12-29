@@ -3,15 +3,6 @@ package deployment
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
-	"strconv"
-	"strings"
-	"unicode"
-
-	"charm.land/lipgloss/v2"
-
-	"github.com/shopware/shopware-cli/internal/tui"
 )
 
 type PreflightAction string
@@ -19,6 +10,16 @@ type PreflightAction string
 const (
 	PreflightRollout  PreflightAction = "rollout"
 	PreflightRollback PreflightAction = "rollback"
+)
+
+// PreflightEmphasis conveys semantic visual importance for a target field
+// without coupling backends or domain types to terminal styling libraries.
+type PreflightEmphasis uint8
+
+const (
+	PreflightEmphasisNone PreflightEmphasis = iota
+	PreflightEmphasisTitle
+	PreflightEmphasisBold
 )
 
 type PreflightOptions struct {
@@ -42,73 +43,28 @@ type PreflightTarget struct {
 }
 
 type PreflightField struct {
-	Label string
-	Value string
+	Label    string
+	Value    string
+	Emphasis PreflightEmphasis
 }
 
 type PreflightProvider interface {
 	DeploymentPreflight(context.Context, Deployment, PreflightAction) (Preflight, error)
 }
 
-// WritePreflight prints a backend's preview before confirmation or activation.
-// Backends without this optional capability retain their existing behavior.
-func WritePreflight(ctx context.Context, backend Backend, options PreflightOptions, output io.Writer) error {
+// ResolvePreflight asks backend for its preview when it supports PreflightProvider.
+// Backends without this optional capability return ok=false with a nil error.
+func ResolvePreflight(ctx context.Context, backend Backend, options PreflightOptions) (Preflight, bool, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return Preflight{}, false, err
 	}
 	provider, ok := backend.(PreflightProvider)
 	if !ok {
-		return nil
+		return Preflight{}, false, nil
 	}
 	preview, err := provider.DeploymentPreflight(ctx, options.Deployment, options.Action)
 	if err != nil {
-		return fmt.Errorf("cannot prepare deployment preflight: %w", err)
+		return Preflight{}, false, fmt.Errorf("cannot prepare deployment preflight: %w", err)
 	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return fmt.Errorf("cannot resolve working directory: %w", err)
-	}
-	environment := options.Environment
-	if environment == "" {
-		environment = "local"
-	}
-
-	var summary strings.Builder
-	summary.WriteString(tui.SectionTitleStyle.Render("Deployment preflight") + "\n")
-	field := func(label, value string) {
-		// Keep paths and configuration values on one line in terminal output.
-		if strings.ContainsFunc(value, func(r rune) bool { return !unicode.IsPrint(r) }) {
-			value = strconv.Quote(value)
-		}
-		valueStyle := lipgloss.NewStyle()
-		switch label {
-		case "Environment", "Deployment", "SSH target", "SSH host":
-			valueStyle = tui.SectionTitleStyle
-		case "Active path":
-			valueStyle = tui.BoldStyle
-		}
-		fmt.Fprintf(&summary, "  %s %s\n", tui.DimStyle.Render(label+":"), valueStyle.Render(value))
-	}
-	field("Action", string(options.Action))
-	field("Working directory", cwd)
-	field("Project directory", preview.ProjectDirectory)
-	if preview.ConfigPath != "" {
-		field("Project config", preview.ConfigPath)
-	}
-	field("Environment", environment)
-	field("Deployment", options.Deployment.Reference)
-	if preview.ArchivePath != "" {
-		field("Archive", preview.ArchivePath)
-	}
-	for _, target := range preview.Targets {
-		summary.WriteByte('\n')
-		for _, detail := range target.Fields {
-			field(detail.Label, detail.Value)
-		}
-	}
-	summary.WriteByte('\n')
-	if _, err := lipgloss.Fprint(output, summary.String()); err != nil {
-		return fmt.Errorf("cannot display deployment preflight: %w", err)
-	}
-	return nil
+	return preview, true, nil
 }
