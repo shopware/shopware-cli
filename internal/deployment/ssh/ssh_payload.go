@@ -9,33 +9,41 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os/exec"
 	"strings"
+	"sync"
 
+	orchestrationexecutor "github.com/shopware/shopware-cli/internal/orchestration/executor"
 	"github.com/shopware/shopware-cli/internal/phar"
 )
 
 //go:embed php
 var deploymentPHP embed.FS
 
-// deploymentPayload packages the PHP sources with php/commands/<command>.php as entrypoint.
+var (
+	payloadCacheMu sync.Mutex
+	payloadCache   = make(map[string]*phar.Payload)
+)
+
+// deploymentPayload packages the PHP sources with php/commands/<command>.php as
+// entrypoint and caches the immutable payload per command name.
 func deploymentPayload(command string) (*phar.Payload, error) {
+	payloadCacheMu.Lock()
+	defer payloadCacheMu.Unlock()
+
+	if cached, ok := payloadCache[command]; ok {
+		return cached, nil
+	}
+
 	source, err := fs.Sub(deploymentPHP, "php")
 	if err != nil {
 		return nil, fmt.Errorf("cannot read deployment PHP files: %w", err)
 	}
-	return phar.Build(source, "commands/"+command+".php")
-}
-
-// deploymentCommand prepares the remote PHP process for a packaged command.
-// The returned archive must be the first bytes written to its stdin; any
-// command input follows it on the same stream.
-func (s *SSH) deploymentCommand(ctx context.Context, command string, args ...string) (*exec.Cmd, io.Reader, error) {
-	payload, err := deploymentPayload(command)
+	payload, err := phar.Build(source, "commands/"+command+".php")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return s.transport.RemotePHPCommand(ctx, payload.PHPArgs(args...)...).Cmd, payload.Stdin(), nil
+	payloadCache[command] = payload
+	return payload, nil
 }
 
 // runDeploymentCommand runs a packaged command to completion and writes its
@@ -43,7 +51,14 @@ func (s *SSH) deploymentCommand(ctx context.Context, command string, args ...str
 // after the archive on stdin when they are secret. A failure includes what the
 // remote command reported on stderr.
 func (s *SSH) runDeploymentCommand(ctx context.Context, command string, options any, secret bool, output io.Writer) error {
+	if s.runner == nil {
+		return errors.New("cannot run deployment command: SSH runtime is not configured")
+	}
 	data, err := json.Marshal(options)
+	if err != nil {
+		return err
+	}
+	payload, err := deploymentPayload(command)
 	if err != nil {
 		return err
 	}
@@ -51,18 +66,17 @@ func (s *SSH) runDeploymentCommand(ctx context.Context, command string, options 
 	if !secret {
 		args = []string{string(data)}
 	}
-	cmd, archive, err := s.deploymentCommand(ctx, command, args...)
-	if err != nil {
-		return err
-	}
-	cmd.Stdin = archive
+	stdin := payload.Stdin()
 	if secret {
-		cmd.Stdin = io.MultiReader(archive, bytes.NewReader(data))
+		stdin = io.MultiReader(stdin, bytes.NewReader(data))
 	}
-	cmd.Stdout = output
 	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	_, err = orchestrationexecutor.New(s.runner).Command("php", payload.PHPArgs(args...)...).Run(ctx, orchestrationexecutor.Options{
+		Stdin:  stdin,
+		Stdout: output,
+		Stderr: &stderr,
+	})
+	if err != nil {
 		err = errors.Join(ctx.Err(), err)
 		if message := strings.TrimSpace(stderr.String()); message != "" {
 			return fmt.Errorf("%s: %w", message, err)

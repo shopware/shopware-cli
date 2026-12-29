@@ -72,16 +72,23 @@ func (s *SSHExecutor) quotedPHP() string {
 	return strings.Join(quoted, " ")
 }
 
-// RemotePHPCommand runs the deployment protocol as the configured deployment
-// account, without a directory change or a TTY.
-// Callers own stdin, stdout and stderr independently through Process.Cmd.
-func (s *SSHExecutor) RemotePHPCommand(ctx context.Context, args ...string) *Process {
+// RemotePHPCommandArgs returns the ssh arguments that run the deployment
+// protocol as the configured deployment account, without a directory change or
+// a TTY.
+func (s *SSHExecutor) RemotePHPCommandArgs(args ...string) []string {
 	var becomeUser string
 	if s.envCfg != nil && s.envCfg.SSH != nil {
 		becomeUser = s.envCfg.SSH.BecomeUser
 	}
 	command := "exec " + s.deploymentPHP(becomeUser, args...)
-	return newProcess(exec.CommandContext(ctx, "ssh", append(s.sshArgs(), "-T", "--", s.target(), command)...))
+	return append(s.sshArgs(), "-T", "--", s.target(), command)
+}
+
+// RemotePHPCommand runs the deployment protocol as the configured deployment
+// account, without a directory change or a TTY.
+// Callers own stdin, stdout and stderr independently through Process.Cmd.
+func (s *SSHExecutor) RemotePHPCommand(ctx context.Context, args ...string) *Process {
+	return newProcess(exec.CommandContext(ctx, "ssh", s.RemotePHPCommandArgs(args...)...))
 }
 
 func (s *SSHExecutor) deploymentPHP(becomeUser string, args ...string) string {

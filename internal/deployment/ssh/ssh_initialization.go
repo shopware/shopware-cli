@@ -112,12 +112,9 @@ func (s *SSH) requireInitialized(ctx context.Context) error {
 }
 
 func (g *sshGroup) requireInitialized(ctx context.Context) error {
-	for _, host := range g.hosts {
-		if err := host.backend.requireInitialized(ctx); err != nil {
-			return err
-		}
-	}
-	return nil
+	return g.parallel(ctx, func(i int) error {
+		return g.hosts[i].backend.requireInitialized(ctx)
+	})
 }
 
 func (s *SSH) initializationHostName() string {

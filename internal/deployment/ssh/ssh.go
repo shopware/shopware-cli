@@ -8,6 +8,8 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/deployment"
 	"github.com/shopware/shopware-cli/internal/executor"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime/local"
 	"github.com/shopware/shopware-cli/internal/projectbuild"
 	"github.com/shopware/shopware-cli/internal/shop"
 )
@@ -15,7 +17,7 @@ import (
 type SSH struct {
 	name       string
 	initStore  initializationStore
-	transport  *executor.SSHExecutor
+	runner     runtime.Runtime
 	directory  string
 	root       string
 	configPath string
@@ -33,6 +35,7 @@ func New(root, configPath string, cfg *shop.Config, env *shop.EnvironmentConfig)
 	if err != nil {
 		return nil, err
 	}
+	hostRuntime := local.New()
 	members := make([]sshHost, 0, len(hosts))
 	for _, host := range hosts {
 		selected := *env
@@ -41,8 +44,13 @@ func New(root, configPath string, cfg *shop.Config, env *shop.EnvironmentConfig)
 		if err != nil {
 			return nil, err
 		}
+		sshTransport, ok := target.(*executor.SSHExecutor)
+		if !ok {
+			return nil, fmt.Errorf("cannot create SSH deployment transport: unexpected executor type %q", target.Type())
+		}
 		backend := &SSH{
-			transport: target.(*executor.SSHExecutor), root: root, configPath: configPath,
+			runner: remotePHPRuntime{host: hostRuntime, transport: sshTransport},
+			root:   root, configPath: configPath,
 			config: cfg, env: &selected, directory: host.Config.Directory, name: host.Name,
 		}
 		backend.initStore = sshInitializationStore{ssh: backend}

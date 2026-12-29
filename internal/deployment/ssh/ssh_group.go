@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -19,6 +19,8 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/archiver"
 	"github.com/shopware/shopware-cli/internal/deployment"
+	"github.com/shopware/shopware-cli/internal/executor"
+	"github.com/shopware/shopware-cli/internal/orchestration/runtime"
 	"github.com/shopware/shopware-cli/internal/shop"
 )
 
@@ -32,6 +34,16 @@ type sshGroup struct {
 	migration   int
 	parallelism int
 }
+
+var (
+	_ deployment.Backend              = (*sshGroup)(nil)
+	_ deployment.CandidateProvider    = (*sshGroup)(nil)
+	_ deployment.DeploymentActivator  = (*sshGroup)(nil)
+	_ deployment.DeploymentLogs       = (*sshGroup)(nil)
+	_ deployment.LogReferenceProvider = (*sshGroup)(nil)
+	_ deployment.RolloutHistory       = (*sshGroup)(nil)
+	_ deployment.PreflightProvider    = (*sshGroup)(nil)
+)
 
 func newSSHGroup(hosts []sshHost, migrationHost string, parallelism int) (*sshGroup, error) {
 	if len(hosts) == 0 || parallelism < 0 {
@@ -56,7 +68,7 @@ func newSSHGroup(hosts []sshHost, migrationHost string, parallelism int) (*sshGr
 	return g, nil
 }
 
-func (g *sshGroup) Type() string { return "ssh" }
+func (g *sshGroup) Type() string { return executor.TypeSSH }
 
 func (g *sshGroup) CreateDeployment(ctx context.Context, options deployment.CreateOptions) (deployment.Deployment, error) {
 	return g.hosts[g.migration].backend.CreateDeployment(ctx, options)
@@ -74,7 +86,11 @@ func (g *sshGroup) WriteDeploymentLogs(ctx context.Context, artifact deployment.
 // owned by the coordinator even when a different worker fails.
 func (g *sshGroup) parallel(ctx context.Context, run func(int) error) error {
 	var wg sync.WaitGroup
-	limit := make(chan struct{}, g.parallelism)
+	parallelism := g.parallelism
+	if parallelism <= 0 {
+		parallelism = 2
+	}
+	limit := make(chan struct{}, parallelism)
 	errs := make([]error, len(g.hosts))
 	for i := range g.hosts {
 		wg.Add(1)
@@ -203,12 +219,19 @@ func (g *sshGroup) ActivateDeployment(ctx context.Context, artifact deployment.D
 }
 
 func (g *sshGroup) RolloutDeployment(ctx context.Context, artifact deployment.Deployment, output io.Writer) (result deployment.Rollout, err error) {
+	if artifact.Reference == "" {
+		return result, errors.New("deployment archive reference must not be empty")
+	}
 	release, err := sshDeploymentReleaseName(artifact.Reference)
 	if err != nil {
 		return result, err
 	}
 	archive := resolveDeploymentArchive(g.hosts[g.migration].backend.root, artifact.Reference)
-	source, err := os.Open(archive)
+	archivePath, err := filepath.Abs(archive)
+	if err != nil {
+		return result, err
+	}
+	source, err := os.Open(archivePath)
 	if err != nil {
 		return result, err
 	}
@@ -241,19 +264,23 @@ func (g *sshGroup) RolloutDeployment(ctx context.Context, artifact deployment.De
 		return result, err
 	}
 	return g.coordinate(ctx, artifact, sshRolloutInput{
-		Action: sshDeploymentRollout, Release: release, Archive: archive, SHA256: hex.EncodeToString(hash.Sum(nil)), Size: size,
+		Action: sshDeploymentRollout, Release: release, Archive: archivePath, SHA256: hex.EncodeToString(hash.Sum(nil)), Size: size,
 	}, snapshot, output)
 }
 
 type sshDeploymentSession struct {
-	cmd       *exec.Cmd
-	stdin     io.WriteCloser
-	stdout    io.ReadCloser
-	reader    *bufio.Reader
-	input     sshRolloutInput
-	result    deployment.Rollout
-	unchanged bool
-	output    io.Writer
+	stdin      *os.File
+	stdinRead  *os.File
+	stdout     *io.PipeReader
+	reader     *bufio.Reader
+	input      sshRolloutInput
+	result     deployment.Rollout
+	unchanged  bool
+	output     io.Writer
+	waitDone   chan struct{}
+	waitResult runtime.Result
+	waitErr    error
+	closed     bool
 }
 
 // hostWriter is private to one stream; the shared downstream writer serializes
@@ -287,45 +314,90 @@ func (w *hostWriter) flush() error {
 }
 
 func (s *SSH) openDeploymentSession(ctx context.Context, input sshRolloutInput, output io.Writer) (*sshDeploymentSession, error) {
+	if s.runner == nil {
+		return nil, errors.New("cannot start deployment session: SSH runtime is not configured")
+	}
 	input = s.rolloutInput(input)
-	payload, err := json.Marshal(input)
+	data, err := json.Marshal(input)
 	if err != nil {
 		return nil, err
 	}
-	cmd, program, err := s.deploymentCommand(ctx, "deploy", string(payload))
+	payload, err := deploymentPayload("deploy")
 	if err != nil {
 		return nil, err
 	}
-	cmd.Stderr = output
-	stdin, err := cmd.StdinPipe()
+
+	// Pass an OS pipe as stdin so local runtimes attach the FD directly to the
+	// child process and Wait never stalls if the remote exits before EOF.
+	stdinRead, stdinWrite, err := os.Pipe()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("cannot create deployment stdin pipe: %w", err)
 	}
-	stdout, err := cmd.StdoutPipe()
+	stdoutRead, stdoutWrite := io.Pipe()
+
+	proc, err := s.runner.Start(ctx, runtime.Command{
+		Name: "php",
+		Args: payload.PHPArgs(string(data)),
+	}, runtime.Options{
+		Stdin:  stdinRead,
+		Stdout: stdoutWrite,
+		Stderr: output,
+	})
 	if err != nil {
-		_ = stdin.Close()
+		_ = stdinRead.Close()
+		_ = stdinWrite.Close()
+		_ = stdoutRead.Close()
+		_ = stdoutWrite.Close()
 		return nil, err
 	}
-	if err := cmd.Start(); err != nil {
-		_ = stdin.Close()
-		_ = stdout.Close()
-		return nil, err
+
+	session := &sshDeploymentSession{
+		stdin:     stdinWrite,
+		stdinRead: stdinRead,
+		stdout:    stdoutRead,
+		reader:    bufio.NewReader(stdoutRead),
+		input:     input,
+		output:    output,
+		waitDone:  make(chan struct{}),
 	}
-	if _, err := io.Copy(stdin, program); err != nil {
-		_ = stdin.Close()
-		waitErr := cmd.Wait()
-		_ = stdout.Close()
-		return nil, fmt.Errorf("cannot send deployment PHP archive: %w", errors.Join(err, waitErr))
+
+	go func() {
+		defer close(session.waitDone)
+		session.waitResult, session.waitErr = proc.Wait()
+		_ = stdoutWrite.Close()
+	}()
+
+	if _, err := io.Copy(stdinWrite, payload.Stdin()); err != nil {
+		closeErr := session.close()
+		return nil, fmt.Errorf("cannot send deployment PHP archive: %w", errors.Join(err, closeErr))
 	}
-	return &sshDeploymentSession{cmd: cmd, stdin: stdin, stdout: stdout, reader: bufio.NewReader(stdout), input: input, output: output}, nil
+	return session, nil
 }
 
 func (s *sshDeploymentSession) close() error {
+	if s.closed {
+		return nil
+	}
+	s.closed = true
 	// EOF never authorizes preparation or activation. Completed nodes wait for
 	// this EOF too, keeping their lock until every activation has been attempted.
-	_ = s.stdin.Close()
-	err := s.cmd.Wait()
-	_ = s.stdout.Close()
+	if s.stdin != nil {
+		_ = s.stdin.Close()
+		s.stdin = nil
+	}
+	if s.stdout != nil {
+		_, _ = io.Copy(io.Discard, s.stdout)
+		_ = s.stdout.Close()
+	}
+	<-s.waitDone
+	if s.stdinRead != nil {
+		_ = s.stdinRead.Close()
+		s.stdinRead = nil
+	}
+	err := s.waitErr
+	if err == nil && s.waitResult.ExitCode != 0 {
+		err = &runtime.ExitError{Code: s.waitResult.ExitCode, Signal: s.waitResult.Signal}
+	}
 	if output, ok := s.output.(*hostWriter); ok {
 		err = errors.Join(err, output.flush())
 	}
