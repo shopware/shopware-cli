@@ -101,7 +101,7 @@ If your PHPStan config already includes future-compatibility.neon, omit the flag
 			return fmt.Errorf("cannot find path: %w", err)
 		}
 
-		if done, err := runInContainer(cmd, projectPath); done {
+		if done, err := runInContainer(cmd, projectPath, localOnly); done {
 			return err
 		}
 

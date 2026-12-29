@@ -91,9 +91,9 @@ that can run in a container calls `orchestration.RunInContainer` with an
 command passes `shop.ReadContainerSettings` as the command's `Project`.
 `WrappedCommand.Check` is an optional check of the command before its container
 starts. It gets the options of that container, and an error stops the run. The
-extension commands use it with `orchestration.MissingPath` to report files the
+QA commands use it with `orchestration.MissingPath` to report files the
 container does not see, such as project files that an extension's PHPStan config
-includes.
+includes, or symlinked extensions missing in `docker.additional_mounts`.
 `orchestration.RunWrappedCLI` starts the wrapped CLI, and
 `orchestration.WorkspaceContainerOptions` describes its container. The image
 sets `SHOPWARE_CLI_TOOLING_CONTEXT`, so a CLI in the image never starts another

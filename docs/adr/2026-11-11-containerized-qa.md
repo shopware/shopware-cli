@@ -118,6 +118,14 @@ path arguments and paths in the output stay valid. A working directory outside
 the source is read-only, and one that the image brings itself, such as `/tmp`,
 is not mounted. On Linux the container runs as the calling user.
 
+A project lists further host paths in `docker.additional_mounts`. They are
+mounted writable at their host paths, so symlinks to them work. Relative
+entries start at the project directory. The container never gets a path outside
+the project that the user did not name. When an extension of the project is a
+symlink to a place the container does not see, the command fails before the
+container starts and names the missing path. Extensions in
+`validation.ignore_extensions` are left out of this check.
+
 A standalone extension can refer to files of the project it is developed in,
 for example in its PHPStan configuration or in a Composer path repository. When
 a selected tool needs such a file and the container does not see it, the

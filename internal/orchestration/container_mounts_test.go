@@ -26,7 +26,7 @@ func TestMissingPath(t *testing.T) {
 	require.NoError(t, os.Symlink(source, inside))
 	require.NoError(t, os.Symlink(shared, outside))
 
-	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, source)
+	options, err := orchestration.WorkspaceContainerOptions(t.Context(), "", source, source, nil)
 	require.NoError(t, err)
 
 	for name, tc := range map[string]struct {

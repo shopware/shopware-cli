@@ -113,13 +113,7 @@ func GetConfigFromProject(ctx context.Context, root string, onlyLocal bool) (*To
 		return nil, err
 	}
 
-	excludeExtensions := []string{}
-
-	if shopCfg.Validation != nil {
-		for _, ignore := range shopCfg.Validation.IgnoreExtensions {
-			excludeExtensions = append(excludeExtensions, ignore.Name)
-		}
-	}
+	excludeExtensions := shopCfg.IgnoredExtensions()
 
 	checkExtensions := []extension.Extension{}
 

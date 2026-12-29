@@ -2,6 +2,7 @@ package shop
 
 import (
 	"context"
+	"path/filepath"
 
 	"github.com/shopware/shopware-cli/internal/orchestration"
 	"github.com/shopware/shopware-cli/logging"
@@ -45,9 +46,29 @@ func ReadContainerSettings(
 		settings.PinnedRuntime = cfg.Container.Runtime
 	}
 
+	if cfg.Docker != nil {
+		settings.AdditionalMounts = additionalMounts(projectPath, cfg.Docker.AdditionalMounts)
+	}
+
 	if resolved, err := cfg.ResolveEnvironment(environment); err == nil {
 		settings.EnvironmentType = resolved.Type
 	}
 
 	return settings
+}
+
+// additionalMounts returns the configured paths as absolute paths. A relative
+// path starts at the project directory.
+func additionalMounts(projectPath string, configured []string) []string {
+	var paths []string
+
+	for _, path := range configured {
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(projectPath, path)
+		}
+
+		paths = append(paths, filepath.Clean(path))
+	}
+
+	return paths
 }

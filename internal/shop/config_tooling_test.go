@@ -67,3 +67,13 @@ func projectWithConfig(t *testing.T, config string) string {
 
 	return project
 }
+
+func TestReadContainerSettingsResolvesAdditionalMounts(t *testing.T) {
+	project := projectWithConfig(t, "docker:\n  additional_mounts:\n    - ../plugins/Shared\n")
+	local := "docker:\n  additional_mounts:\n    - /home/me/plugins/Mine/\n"
+	require.NoError(t, os.WriteFile(filepath.Join(project, ".config", "shopware-project.local.yml"), []byte(local), 0o600))
+
+	settings := ReadContainerSettings(t.Context(), project, "", "")
+
+	assert.Equal(t, []string{filepath.Join(filepath.Dir(project), "plugins", "Shared"), "/home/me/plugins/Mine"}, settings.AdditionalMounts)
+}
