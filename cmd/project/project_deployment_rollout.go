@@ -43,13 +43,17 @@ In non-interactive mode, a reference is required and confirmation is skipped.`,
 }
 
 func runProjectDeploymentRollout(cmd *cobra.Command, backend deployment.Backend, artifact deployment.Deployment) error {
+	return runProjectDeploymentRolloutWithConfirm(cmd, backend, artifact, confirmDeployment)
+}
+
+func runProjectDeploymentRolloutWithConfirm(cmd *cobra.Command, backend deployment.Backend, artifact deployment.Deployment, confirm deploymentConfirmFunc) error {
 	environment, _ := cmd.Flags().GetString("env")
 	if err := deployment.WritePreflight(cmd.Context(), backend, deployment.PreflightOptions{
 		Action: deployment.PreflightRollout, Environment: environment, Deployment: artifact,
 	}, cmd.ErrOrStderr()); err != nil {
 		return err
 	}
-	confirmed, err := confirmDeployment(cmd, artifact, rolloutSelection)
+	confirmed, err := confirm(cmd, artifact, rolloutSelection)
 	if err != nil || !confirmed {
 		return err
 	}
