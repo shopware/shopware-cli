@@ -3,6 +3,7 @@ package extension
 import (
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -64,7 +65,13 @@ func runCreateForm(opts *extension.CreateOptions) error {
 	}
 }
 
-func runExtensionOptionsForm(opts *extension.CreateOptions) error {
+// newExtensionOptionsForm builds the form that fills opts and the raw input of
+// the entity field.
+func newExtensionOptionsForm(opts *extension.CreateOptions, entities *string) *huh.Form {
+	// The generators scaffold plugin code, themes cannot use them.
+	hideGenerators := func() bool { return opts.Type != extension.Plugin }
+	hideEntities := func() bool { return hideGenerators() || !needsEntityNames(opts.Generators) }
+
 	generatorSelect, generatorDescription := newGeneratorFields(&opts.Generators)
 
 	optionsGroup := huh.NewGroup(
@@ -73,7 +80,7 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 			Description("Provide a name in PascalCase, e.g. MyExtension.").
 			Placeholder("MyExtension").
 			Value(&opts.Name).
-			Validate(extension.ValidateName),
+			Validate(orPrefilled(&opts.Name, extension.ValidateName)),
 		huh.NewSelect[extension.ExtensionType]().
 			Title("Extension Type").
 			Description("Choose the type of extension you want to create.").
@@ -95,31 +102,36 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 			Description("Optional, but required for the Community Store. Use PascalCase.").
 			Placeholder("MyVendor").
 			Value(&opts.Vendor).
-			Validate(func(vendor string) error {
+			Validate(orPrefilled(&opts.Vendor, func(vendor string) error {
 				if vendor == "" && !opts.Store {
 					return nil
 				}
 				return extension.ValidateVendor(vendor)
-			}),
+			})),
 	).Title(createFormTitle)
 
-	// The generators scaffold plugin code, themes cannot use them.
-	generatorGroup := huh.NewGroup(generatorSelect, generatorDescription).
+	generatorGroup := huh.NewGroup(
+		&accessibleHideField{Field: generatorSelect, hide: hideGenerators},
+		generatorDescription,
+	).
 		Title(createFormTitle).
-		WithHideFunc(func() bool { return opts.Type != extension.Plugin })
+		WithHideFunc(hideGenerators)
 
-	entities := strings.Join(opts.Entities, entitySeparator+" ")
-	entityGroup := huh.NewGroup(newEntityNamesField(&entities)).
+	entityGroup := huh.NewGroup(
+		&accessibleHideField{Field: newEntityNamesField(entities), hide: hideEntities},
+	).
 		Title(createFormTitle).
-		WithHideFunc(func() bool {
-			return opts.Type != extension.Plugin || !needsEntityNames(opts.Generators)
-		})
+		WithHideFunc(hideEntities)
 
-	err := huh.NewForm(optionsGroup, generatorGroup, entityGroup).
+	return huh.NewForm(optionsGroup, generatorGroup, entityGroup).
 		WithTheme(tui.ShopwareTheme()).
-		WithKeyMap(newCreateFormKeyMap()).
-		Run()
-	if err != nil {
+		WithKeyMap(newCreateFormKeyMap())
+}
+
+func runExtensionOptionsForm(opts *extension.CreateOptions) error {
+	entities := strings.Join(opts.Entities, entitySeparator+" ")
+
+	if err := newExtensionOptionsForm(opts, &entities).Run(); err != nil {
 		return err
 	}
 
@@ -140,7 +152,21 @@ func runExtensionOptionsForm(opts *extension.CreateOptions) error {
 	return nil
 }
 
-// newCreateFormKeyMap makes esc go back. While a list is filtered, esc still
+// orPrefilled accepts an empty line for a pre-filled value. In accessible mode
+// huh validates the line before it falls back to the current value, so enter
+// would not keep it. In the normal mode the value follows the typed text, so a
+// cleared input is still validated.
+func orPrefilled(current *string, validate func(string) error) func(string) error {
+	return func(value string) error {
+		if value == "" && *current != "" {
+			return nil
+		}
+
+		return validate(value)
+	}
+}
+
+// newCreateFormKeyMap makes esc go back. While a select is filtered, esc still
 // ends or clears the filter first.
 func newCreateFormKeyMap() *huh.KeyMap {
 	back := key.NewBinding(key.WithKeys(tui.KeyEsc, tui.KeyShiftTab), key.WithHelp(tui.KeyEsc, "back"))
@@ -161,10 +187,10 @@ func newEntityNamesField(entities *string) huh.Field {
 		Placeholder("ExampleEntity").
 		Value(entities)
 
-	return newBackNavigableInput(input, func(value string) error {
+	return newBackNavigableInput(input, orPrefilled(entities, func(value string) error {
 		_, err := parseEntityNames(value)
 		return err
-	})
+	}))
 }
 
 // needsEntityNames reports whether one of the selected generators takes entity
@@ -278,6 +304,8 @@ func newGeneratorFields(selected *[]string) (huh.Field, huh.Field) {
 		Title("Advanced Scaffolding Options").
 		Description("Select optional scaffolding for your extension.").
 		Options(huh.NewOptions(titles...)...).
+		// huh panics when the cursor moves while the filter matches nothing.
+		Filterable(false).
 		Value(selected)
 
 	hoveredTitle, _ := multiSelect.Hovered()
@@ -368,4 +396,27 @@ func (i *backNavigableInput) Blur() tea.Cmd {
 func (i *backNavigableInput) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
 	_, cmd := i.Input.Update(msg)
 	return i, cmd
+}
+
+// accessibleHideField skips a field of a hidden group in accessible mode, which
+// huh uses for TERM=dumb. That mode prompts for every field and ignores the
+// hide functions of the groups.
+type accessibleHideField struct {
+	huh.Field
+	hide func() bool
+}
+
+func (f *accessibleHideField) RunAccessible(w io.Writer, r io.Reader) error {
+	if f.hide() {
+		return nil
+	}
+
+	return f.Field.RunAccessible(w, r)
+}
+
+// Update returns the wrapper, otherwise the group would replace it with the
+// wrapped field.
+func (f *accessibleHideField) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
+	_, cmd := f.Field.Update(msg)
+	return f, cmd
 }

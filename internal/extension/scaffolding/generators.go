@@ -94,7 +94,7 @@ func Generators() []Generator {
 			Name:        "admin-module",
 			Short:       "Create an example administration module",
 			Title:       "Admin Module",
-			Description: "A custom Administration module is an app-provided interface that is embedded as an iframe in the Shopware Administration and added through the app manifest. Use one when your app needs its own management interface or menu entry within the Shopware backend.",
+			Description: "A custom Administration module adds its own pages, routes and menu entry to the Shopware Administration. It is built with Vue.js components that ship with your plugin. Use one when your plugin needs its own management interface in the Administration.",
 			build:       buildAdminModule,
 		},
 		{

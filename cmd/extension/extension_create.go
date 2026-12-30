@@ -56,9 +56,8 @@ func newCreateCmd() *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			shouldRunForm := missing(isProvided, opts.Store) && system.IsInteractionEnabled(cmd.Context())
-
-			if shouldRunForm {
+			// Provided flags pre-fill the form.
+			if system.IsInteractionEnabled(cmd.Context()) {
 				if err := runCreateForm(opts); err != nil {
 					return fmt.Errorf("running create form: %w", err)
 				}
@@ -84,22 +83,6 @@ func newCreateCmd() *cobra.Command {
 
 func init() {
 	extensionRootCmd.AddCommand(newCreateCmd())
-}
-
-func missing(isProvided map[string]bool, store bool) bool {
-	required := []string{NameFlagName, TypeFlagName}
-
-	if isProvided[StoreFlagName] && store {
-		required = append(required, VendorFlagName)
-	}
-
-	for _, flagName := range required {
-		if !isProvided[flagName] {
-			return true
-		}
-	}
-
-	return false
 }
 
 func validateFlagRelations(isProvided map[string]bool, store bool, interactive bool) error {

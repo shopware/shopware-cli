@@ -31,13 +31,6 @@ type CreateOptions struct {
 	Entities []string
 }
 
-type ExtensionInfo struct {
-	Options       CreateOptions
-	ProjectDir    string
-	TechnicalName string
-	ExtensionDir  string
-}
-
 // Create writes extension scaffolding in the closest Shopware project.
 func Create(ctx context.Context, opts CreateOptions) (err error) {
 	logger := logging.FromContext(ctx)
@@ -108,8 +101,7 @@ func Create(ctx context.Context, opts CreateOptions) (err error) {
 			return fmt.Errorf("run generator %q: %w", planned.generator.Title, err)
 		}
 
-		// result.Created, result.Updated and result.Skipped contain the paths.
-		_ = result
+		logGeneratorResult(ctx, result)
 	}
 
 	logger.Infof("✓ Extension successfully created in %s", extensionDir)

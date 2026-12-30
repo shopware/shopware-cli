@@ -23,8 +23,6 @@ func Generators() []scaffolding.Generator {
 
 // Add runs a generator inside the plugin in the current directory.
 func Add(ctx context.Context, generator scaffolding.Generator, args []string) error {
-	logger := logging.FromContext(ctx)
-
 	projectDir, err := shop.FindClosestShopwareProject(false)
 	if err != nil {
 		return err
@@ -44,6 +42,15 @@ func Add(ctx context.Context, generator scaffolding.Generator, args []string) er
 		return err
 	}
 
+	logGeneratorResult(ctx, result)
+
+	return nil
+}
+
+// logGeneratorResult lists the files a generator run touched.
+func logGeneratorResult(ctx context.Context, result scaffolding.Result) {
+	logger := logging.FromContext(ctx)
+
 	for _, path := range result.Created {
 		logger.Infof("✓ created %s", path)
 	}
@@ -53,8 +60,6 @@ func Add(ctx context.Context, generator scaffolding.Generator, args []string) er
 	for _, path := range result.Skipped {
 		logger.Infof("• skipped %s, it is already up to date", path)
 	}
-
-	return nil
 }
 
 // ensureAddSupported fails when the project runs a Shopware release that does
