@@ -16,8 +16,9 @@ import (
 )
 
 var projectDeploymentInitCmd = &cobra.Command{
-	Use:   "init [project-directory]",
-	Short: "Initialize a deployment environment",
+	Use:         "init [project-directory]",
+	Short:       "Initialize a deployment environment",
+	Annotations: map[string]string{deploymentProjectDirArgAnnotation: "true"},
 	Long: `Initialize the selected environment for deployments before the first rollout.
 The project directory defaults to the current directory. Select the environment
 with -e and follow the prompts to provide its initialization values.
