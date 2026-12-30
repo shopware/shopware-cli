@@ -11,14 +11,19 @@ import (
 // TestSSHResolveHostsInheritanceAndIsolation checks host overrides and independence of mutable resolved settings.
 func TestSSHResolveHostsInheritanceAndIsolation(t *testing.T) {
 	base := &EnvironmentSSHConfig{
-		User:          "deploy",
-		HTTPUser:      "www-data",
-		BecomeUser:    "shop",
-		Port:          2222,
-		Directory:     "/srv/shop",
-		IdentityFile:  "/key",
-		PHPBinary:     "php8.4",
-		PHPArgs:       []string{"-d", "memory_limit=192M"},
+		User:         "deploy",
+		HTTPUser:     "www-data",
+		BecomeUser:   "shop",
+		Port:         2222,
+		Directory:    "/srv/shop",
+		IdentityFile: "/key",
+		PHPBinary:    "php8.4",
+		PHPArgs:      []string{"-d", "memory_limit=192M"},
+		Hooks: &EnvironmentSSHDeploymentHooks{
+			TimeoutSeconds: 60,
+			Pre:            []string{"pre-base"},
+			Post:           []string{"post-base"},
+		},
 		MigrationHost: "web-2",
 		Parallelism:   3,
 		Shared: &EnvironmentSSHSharedConfig{
@@ -70,6 +75,12 @@ func TestSSHResolveHostsInheritanceAndIsolation(t *testing.T) {
 	one.PHPArgs[1] = "memory_limit=256M"
 	assert.Equal(t, []string{"-d", "memory_limit=192M"}, base.PHPArgs)
 	assert.Equal(t, base.PHPArgs, two.PHPArgs)
+	one.Hooks.Pre[0] = "changed-pre"
+	one.Hooks.Post[0] = "changed-post"
+	assert.Equal(t, []string{"pre-base"}, base.Hooks.Pre)
+	assert.Equal(t, []string{"post-base"}, base.Hooks.Post)
+	assert.Equal(t, []string{"pre-base"}, two.Hooks.Pre)
+	assert.Equal(t, []string{"post-base"}, two.Hooks.Post)
 	(*two.Shared.Files)[0] = "changed"
 	(*two.Shared.Directories)[0] = "changed"
 	*one.Shared.Files = append(*one.Shared.Files, "changed")

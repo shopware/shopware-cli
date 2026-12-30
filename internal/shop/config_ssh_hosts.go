@@ -221,6 +221,12 @@ func validSSHDestinationPart(value string) bool {
 // cloneSSHMember copies a resolved host without retaining group settings or mutable shared slices.
 func cloneSSHMember(c *EnvironmentSSHConfig) *EnvironmentSSHConfig {
 	member := *c
+	if c.Hooks != nil {
+		hooks := *c.Hooks
+		hooks.Pre = slices.Clone(hooks.Pre)
+		hooks.Post = slices.Clone(hooks.Post)
+		member.Hooks = &hooks
+	}
 	if c.Cachetool != nil {
 		cachetool := *c.Cachetool
 		if cachetool.Enabled != nil {
