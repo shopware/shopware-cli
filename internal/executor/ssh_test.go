@@ -30,7 +30,8 @@ func TestSSHRemotePHPCommand(t *testing.T) {
 	p := e.RemotePHPCommand(t.Context(), "-r", `echo "hello";`, "--", "secret's value")
 	assert.Equal(t, []string{
 		"ssh", "-o", "ControlMaster=auto", "-o", "ControlPath=" + e.controlPath(),
-		"-o", "ControlPersist=10m", "-o", "LogLevel=ERROR", "-p", "2222", "-i", "/keys/deploy key",
+		"-o", "ControlPersist=10m", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3",
+		"-o", "LogLevel=ERROR", "-p", "2222", "-i", "/keys/deploy key",
 		"-T", "--", "deploy@shop.example.com",
 		`exec '/opt/php'\''s bin/php' -r 'echo "hello";' -- 'secret'\''s value'`,
 	}, p.Cmd.Args)
@@ -143,6 +144,8 @@ func TestSSHExecutorConsoleCommand(t *testing.T) {
 		"-o", "ControlMaster=auto",
 		"-o", "ControlPath=" + e.controlPath(),
 		"-o", "ControlPersist=10m",
+		"-o", "ServerAliveInterval=30",
+		"-o", "ServerAliveCountMax=3",
 		"-o", "LogLevel=ERROR",
 		"-T",
 		"--",
@@ -415,8 +418,7 @@ func TestSSHExecutorDatabaseConnection(t *testing.T) {
 
 	cfg, err := conn.MySQLConfig()
 	require.NoError(t, err)
-	assert.NotEqual(t, "tcp", cfg.Net, "SSH connections must be tunneled through a registered dialer network")
-	assert.True(t, strings.HasPrefix(cfg.Net, "shopware-cli-ssh-"))
+	assert.NotNil(t, cfg.DialFunc, "SSH connections must be tunneled through a custom dialer")
 	assert.Equal(t, "db.internal:3307", cfg.Addr, "the dialer receives the remote address")
 
 	recorded, err := os.ReadFile(argsFile)
@@ -471,7 +473,7 @@ func TestSSHExecutorDatabaseConnectionDefaults(t *testing.T) {
 	assert.Equal(t, "shopware", conn.Database)
 	cfg, err := conn.MySQLConfig()
 	require.NoError(t, err)
-	assert.NotEqual(t, "tcp", cfg.Net)
+	assert.NotNil(t, cfg.DialFunc)
 }
 
 func TestSSHExecutorDatabaseConnectionLocalhostSocket(t *testing.T) {
@@ -510,8 +512,7 @@ func TestSSHExecutorDatabaseConnectionExplicitSocket(t *testing.T) {
 	assert.Equal(t, "/run/custom.sock", conn.Addr())
 	cfg, err := conn.MySQLConfig()
 	require.NoError(t, err)
-	assert.NotEqual(t, "unix", cfg.Net)
-	assert.NotEqual(t, "tcp", cfg.Net)
+	assert.NotNil(t, cfg.DialFunc)
 }
 
 func TestDialViaSSHUnixSocket(t *testing.T) {
