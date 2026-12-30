@@ -18,6 +18,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shopware/shopware-cli/internal/deployment"
 )
 
 // Drives the packaged commands through a rollout, a rollback and retention
@@ -33,7 +35,7 @@ func TestDeploymentPayloadLifecycle(t *testing.T) {
 		"public/index.php":                      "<?php",
 	})
 	checksum := sha256.Sum256(archive)
-	deploy := func(input sshRolloutInput) Rollout {
+	deploy := func(input sshRolloutInput) deployment.Rollout {
 		t.Helper()
 		input.Root = root
 		input.Deployment = input.Release
@@ -58,7 +60,7 @@ func TestDeploymentPayloadLifecycle(t *testing.T) {
 		require.NoError(t, err, "%s", stderr.String())
 		return result
 	}
-	rollout := func(release, reference string) Rollout {
+	rollout := func(release, reference string) deployment.Rollout {
 		t.Helper()
 		return deploy(sshRolloutInput{
 			Release: release, Reference: reference, SHA256: hex.EncodeToString(checksum[:]), Size: int64(len(archive)),
@@ -79,7 +81,7 @@ func TestDeploymentPayloadLifecycle(t *testing.T) {
 	assert.Equal(t, "releases/two", active())
 	assert.DirExists(t, filepath.Join(root, "shared", "files"))
 
-	var rollouts []Rollout
+	var rollouts []deployment.Rollout
 	require.NoError(t, json.Unmarshal(runLocalDeploymentCommand(t, "list", sshDeploymentListInput{Root: root, Current: "current"}), &rollouts))
 	require.Len(t, rollouts, 2)
 	assert.Equal(t, "event-2", rollouts[0].Reference)
@@ -105,7 +107,7 @@ func TestDeploymentPayloadLifecycle(t *testing.T) {
 	logs := runLocalDeploymentCommand(t, "logs", sshDeploymentLogsInput{Root: root, Release: "one"})
 	assert.Equal(t, "helper ran\n", string(logs))
 
-	var pruned DeploymentPruneResult
+	var pruned deployment.DeploymentPruneResult
 	output = runLocalDeploymentCommand(t, "prune", map[string]any{"root": root, "keep": 1, "dry_run": false})
 	require.NoError(t, json.Unmarshal(output, &pruned))
 	assert.Equal(t, []string{"two"}, pruned.RecentDeployments)
@@ -114,10 +116,10 @@ func TestDeploymentPayloadLifecycle(t *testing.T) {
 
 	ageDeactivation(t, root, "two", "event-2")
 	output = runLocalDeploymentCommand(t, "prune", map[string]any{"root": root, "keep": 1, "dry_run": false})
-	pruned = DeploymentPruneResult{}
+	pruned = deployment.DeploymentPruneResult{}
 	require.NoError(t, json.Unmarshal(output, &pruned))
 	assert.Empty(t, pruned.RecentDeployments)
-	assert.Equal(t, []Deployment{{Reference: "two"}}, pruned.Deployments)
+	assert.Equal(t, []deployment.Deployment{{Reference: "two"}}, pruned.Deployments)
 	assert.Empty(t, pruned.Artifacts, "the retained release still uses the artifact")
 	assert.NoDirExists(t, filepath.Join(root, "releases", "two"))
 	assert.DirExists(t, filepath.Join(root, "releases", "one"))

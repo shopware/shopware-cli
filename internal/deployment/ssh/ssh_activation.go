@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"io"
 	"time"
+
+	"github.com/shopware/shopware-cli/internal/deployment"
 )
 
-func (s *SSH) RollbackCandidates(ctx context.Context) ([]Candidate, error) {
+func (s *SSH) RollbackCandidates(ctx context.Context) ([]deployment.Candidate, error) {
 	raw, err := s.rollbackCandidates(ctx)
-	candidates := make([]Candidate, len(raw))
+	candidates := make([]deployment.Candidate, len(raw))
 	for i := range raw {
 		candidates[i] = raw[i].Candidate
 	}
@@ -19,7 +21,7 @@ func (s *SSH) RollbackCandidates(ctx context.Context) ([]Candidate, error) {
 }
 
 type sshCandidate struct {
-	Candidate
+	deployment.Candidate
 	SHA256 string `json:"sha256"`
 }
 
@@ -43,22 +45,22 @@ func (s *SSH) rollbackCandidates(ctx context.Context) ([]sshCandidate, error) {
 	return candidates, nil
 }
 
-func (s *SSH) ActivateDeployment(ctx context.Context, deployment Deployment, output io.Writer) (Rollout, error) {
+func (s *SSH) ActivateDeployment(ctx context.Context, artifact deployment.Deployment, output io.Writer) (deployment.Rollout, error) {
 	root, err := s.deploymentRoot()
 	if err != nil {
-		return Rollout{}, err
+		return deployment.Rollout{}, err
 	}
-	if !sshReleaseNamePattern.MatchString(deployment.Reference) {
-		return Rollout{}, fmt.Errorf("invalid retained deployment name %q", deployment.Reference)
+	if !sshReleaseNamePattern.MatchString(artifact.Reference) {
+		return deployment.Rollout{}, fmt.Errorf("invalid retained deployment name %q", artifact.Reference)
 	}
 	cachetool, err := s.cachetoolInput()
 	if err != nil {
-		return Rollout{}, err
+		return deployment.Rollout{}, err
 	}
 	input := sshRolloutInput{
 		Action: sshDeploymentActivate, Root: root, Current: s.activeLinkName(),
 		Reference: time.Now().UTC().Format("20060102T150405Z") + "-" + rand.Text(),
-		Release:   deployment.Reference, Deployment: deployment.Reference,
+		Release:   artifact.Reference, Deployment: artifact.Reference,
 		Cachetool:    cachetool,
 		ProbePHPHost: cachetool == nil,
 	}

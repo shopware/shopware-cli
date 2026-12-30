@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+
+	"github.com/shopware/shopware-cli/internal/deployment"
 )
 
 type sshDeploymentLogsInput struct {
@@ -14,12 +16,12 @@ type sshDeploymentLogsInput struct {
 }
 
 // WriteDeploymentLogs streams remote helper logs without a local archive.
-func (s *SSH) WriteDeploymentLogs(ctx context.Context, deployment Deployment, output io.Writer) error {
+func (s *SSH) WriteDeploymentLogs(ctx context.Context, artifact deployment.Deployment, output io.Writer) error {
 	root, err := s.deploymentRoot()
 	if err != nil {
 		return err
 	}
-	release, err := sshDeploymentReleaseName(deployment.Reference)
+	release, err := sshDeploymentReleaseName(artifact.Reference)
 	if err != nil {
 		return err
 	}

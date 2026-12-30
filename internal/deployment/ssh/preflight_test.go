@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/deployment"
 	"github.com/shopware/shopware-cli/internal/shop"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
@@ -44,13 +45,13 @@ func TestSSHDeploymentPreflightResolvesLocalPaths(t *testing.T) {
 	t.Chdir(cwd)
 	s.configPath = "../custom-project.yml"
 	for _, reference := range []string{"release", "../.shopware-cli/deployments/release.tar.gz"} {
-		preview, err := s.DeploymentPreflight(t.Context(), Deployment{Reference: reference}, PreflightRollout)
+		preview, err := s.DeploymentPreflight(t.Context(), deployment.Deployment{Reference: reference}, deployment.PreflightRollout)
 		require.NoError(t, err)
 		assert.Equal(t, s.root, preview.ProjectDirectory)
 		assert.Equal(t, filepath.Join(s.root, "custom-project.yml"), preview.ConfigPath)
 		assert.Equal(t, filepath.Join(s.root, ".shopware-cli/deployments/release.tar.gz"), preview.ArchivePath)
-		assert.Equal(t, []PreflightTarget{{
-			Fields: []PreflightField{
+		assert.Equal(t, []deployment.PreflightTarget{{
+			Fields: []deployment.PreflightField{
 				{Label: "SSH host", Value: "production-alias"},
 				{Label: "SSH user", Value: "deploy"},
 				{Label: "SSH port", Value: "2222"},
@@ -66,12 +67,12 @@ func TestSSHDeploymentPreflightResolvesLocalPaths(t *testing.T) {
 func TestSSHDeploymentPreflightRollbackNeedsNoLocalArchive(t *testing.T) {
 	s := preflightBackend(t)
 	require.NoError(t, os.RemoveAll(filepath.Join(s.root, ".shopware-cli")))
-	preview, err := s.DeploymentPreflight(t.Context(), Deployment{Reference: "retained-release"}, PreflightRollback)
+	preview, err := s.DeploymentPreflight(t.Context(), deployment.Deployment{Reference: "retained-release"}, deployment.PreflightRollback)
 	require.NoError(t, err)
 	assert.Empty(t, preview.ArchivePath)
 	require.Len(t, preview.Targets, 1)
-	assert.NotContains(t, preview.Targets[0].Fields, PreflightField{Label: "Role", Value: "Deployment Helper host"})
-	_, err = s.DeploymentPreflight(t.Context(), Deployment{Reference: "../retained-release"}, PreflightRollback)
+	assert.NotContains(t, preview.Targets[0].Fields, deployment.PreflightField{Label: "Role", Value: "Deployment Helper host"})
+	_, err = s.DeploymentPreflight(t.Context(), deployment.Deployment{Reference: "../retained-release"}, deployment.PreflightRollback)
 	require.Error(t, err)
 	assert.NoDirExists(t, filepath.Dir(s.directory))
 }
@@ -100,10 +101,10 @@ func TestSSHDeploymentPreflightShowsInheritedGroupTargets(t *testing.T) {
 		SSH:  config,
 	})
 	require.NoError(t, err)
-	preview, err := backend.(PreflightProvider).DeploymentPreflight(t.Context(), Deployment{Reference: "release"}, PreflightRollout)
+	preview, err := backend.(deployment.PreflightProvider).DeploymentPreflight(t.Context(), deployment.Deployment{Reference: "release"}, deployment.PreflightRollout)
 	require.NoError(t, err)
-	assert.Equal(t, []PreflightTarget{
-		{Fields: []PreflightField{
+	assert.Equal(t, []deployment.PreflightTarget{
+		{Fields: []deployment.PreflightField{
 			{
 				Label: "SSH target",
 				Value: "web-a",
@@ -137,7 +138,7 @@ func TestSSHDeploymentPreflightShowsInheritedGroupTargets(t *testing.T) {
 				Value: "www-data",
 			},
 		}},
-		{Fields: []PreflightField{
+		{Fields: []deployment.PreflightField{
 			{
 				Label: "SSH target",
 				Value: "web-b",
@@ -177,20 +178,20 @@ func TestSSHDeploymentPreflightShowsInheritedGroupTargets(t *testing.T) {
 		}},
 	}, preview.Targets)
 
-	preview, err = backend.(PreflightProvider).DeploymentPreflight(t.Context(), Deployment{Reference: "release"}, PreflightRollback)
+	preview, err = backend.(deployment.PreflightProvider).DeploymentPreflight(t.Context(), deployment.Deployment{Reference: "release"}, deployment.PreflightRollback)
 	require.NoError(t, err)
 	for _, target := range preview.Targets {
-		assert.NotContains(t, target.Fields, PreflightField{Label: "Role", Value: "Deployment Helper host"})
+		assert.NotContains(t, target.Fields, deployment.PreflightField{Label: "Role", Value: "Deployment Helper host"})
 	}
 
 	// A single named target must retain its name even without a group backend.
 	delete(config.Hosts, "web-a")
 	backend, err = New(s.root, s.configPath, s.config, &shop.EnvironmentConfig{Type: "ssh", SSH: config})
 	require.NoError(t, err)
-	preview, err = backend.(PreflightProvider).DeploymentPreflight(t.Context(), Deployment{Reference: "release"}, PreflightRollout)
+	preview, err = backend.(deployment.PreflightProvider).DeploymentPreflight(t.Context(), deployment.Deployment{Reference: "release"}, deployment.PreflightRollout)
 	require.NoError(t, err)
 	require.Len(t, preview.Targets, 1)
-	assert.Contains(t, preview.Targets[0].Fields, PreflightField{Label: "SSH target", Value: "web-b"})
+	assert.Contains(t, preview.Targets[0].Fields, deployment.PreflightField{Label: "SSH target", Value: "web-b"})
 }
 
 func TestWriteDeploymentPreflight(t *testing.T) {
@@ -200,8 +201,8 @@ func TestWriteDeploymentPreflight(t *testing.T) {
 	require.NoError(t, err)
 	for _, environment := range []string{"", "production"} {
 		var output bytes.Buffer
-		require.NoError(t, WritePreflight(t.Context(), s, PreflightOptions{
-			Action: PreflightRollout, Environment: environment, Deployment: Deployment{Reference: "release"},
+		require.NoError(t, deployment.WritePreflight(t.Context(), s, deployment.PreflightOptions{
+			Action: deployment.PreflightRollout, Environment: environment, Deployment: deployment.Deployment{Reference: "release"},
 		}, &output))
 		for _, value := range []string{
 			cwd, s.root, s.configPath, "release",
@@ -223,8 +224,8 @@ func TestWriteDeploymentPreflight(t *testing.T) {
 	s.env.SSH.User = ""
 	s.env.SSH.Port = 0
 	var output bytes.Buffer
-	require.NoError(t, WritePreflight(t.Context(), s, PreflightOptions{
-		Action: PreflightRollback, Deployment: Deployment{Reference: "retained"},
+	require.NoError(t, deployment.WritePreflight(t.Context(), s, deployment.PreflightOptions{
+		Action: deployment.PreflightRollback, Deployment: deployment.Deployment{Reference: "retained"},
 	}, &output))
 	assert.Contains(t, output.String(), "SSH user: SSH config/default")
 	assert.Contains(t, output.String(), "SSH port: SSH config/default")
@@ -236,7 +237,7 @@ func TestDeploymentPreflightRejectsInvalidInputs(t *testing.T) {
 	for _, scenario := range []string{"missing archive", "archive directory", "invalid layout", "invalid shared paths", "invalid action"} {
 		t.Run(scenario, func(t *testing.T) {
 			s := preflightBackend(t)
-			options := PreflightOptions{Action: PreflightRollout, Deployment: Deployment{Reference: "release"}}
+			options := deployment.PreflightOptions{Action: deployment.PreflightRollout, Deployment: deployment.Deployment{Reference: "release"}}
 			switch scenario {
 			case "missing archive":
 				options.Deployment.Reference = "missing"
@@ -250,7 +251,7 @@ func TestDeploymentPreflightRejectsInvalidInputs(t *testing.T) {
 				options.Action = "unknown"
 			}
 			var output bytes.Buffer
-			require.Error(t, WritePreflight(t.Context(), s, options, &output))
+			require.Error(t, deployment.WritePreflight(t.Context(), s, options, &output))
 			assert.Empty(t, output.String())
 		})
 	}
@@ -270,8 +271,8 @@ func TestDeploymentPreflightRequiresEveryHost(t *testing.T) {
 	})
 	require.NoError(t, err)
 	var output bytes.Buffer
-	require.Error(t, WritePreflight(t.Context(), backend, PreflightOptions{
-		Action: PreflightRollout, Deployment: Deployment{Reference: "release"},
+	require.Error(t, deployment.WritePreflight(t.Context(), backend, deployment.PreflightOptions{
+		Action: deployment.PreflightRollout, Deployment: deployment.Deployment{Reference: "release"},
 	}, &output))
 	assert.Empty(t, output.String(), "do not show a partial set of targets")
 }
@@ -282,13 +283,13 @@ func (w preflightErrorWriter) Write([]byte) (int, error) { return 0, w.err }
 
 func TestDeploymentPreflightCancellationAndOutputFailure(t *testing.T) {
 	s := preflightBackend(t)
-	options := PreflightOptions{Action: PreflightRollout, Deployment: Deployment{Reference: "release"}}
+	options := deployment.PreflightOptions{Action: deployment.PreflightRollout, Deployment: deployment.Deployment{Reference: "release"}}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	var output bytes.Buffer
-	require.ErrorIs(t, WritePreflight(ctx, s, options, &output), context.Canceled)
+	require.ErrorIs(t, deployment.WritePreflight(ctx, s, options, &output), context.Canceled)
 	assert.Empty(t, output.String())
 	writeErr := errors.New("closed output")
-	require.ErrorIs(t, WritePreflight(t.Context(), s, options, preflightErrorWriter{writeErr}), writeErr)
+	require.ErrorIs(t, deployment.WritePreflight(t.Context(), s, options, preflightErrorWriter{writeErr}), writeErr)
 	assert.NoDirExists(t, filepath.Dir(s.directory))
 }

@@ -20,6 +20,7 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/archiver"
 	"github.com/shopware/shopware-cli/internal/ci"
+	"github.com/shopware/shopware-cli/internal/deployment"
 	"github.com/shopware/shopware-cli/internal/shop"
 )
 
@@ -86,13 +87,13 @@ func (s *SSH) rolloutInput(input sshRolloutInput) sshRolloutInput {
 }
 
 // RolloutDeployment prepares a release and atomically switches current.
-func (s *SSH) RolloutDeployment(ctx context.Context, deployment Deployment, output io.Writer) (result Rollout, err error) {
-	archive := resolveDeploymentArchive(s.root, deployment.Reference)
-	return s.rolloutArchive(ctx, deployment, archive, output)
+func (s *SSH) RolloutDeployment(ctx context.Context, artifact deployment.Deployment, output io.Writer) (result deployment.Rollout, err error) {
+	archive := resolveDeploymentArchive(s.root, artifact.Reference)
+	return s.rolloutArchive(ctx, artifact, archive, output)
 }
 
 // rolloutArchive retains the deployment identity independently of its local path.
-func (s *SSH) rolloutArchive(ctx context.Context, deployment Deployment, archive string, output io.Writer) (result Rollout, err error) {
+func (s *SSH) rolloutArchive(ctx context.Context, artifact deployment.Deployment, archive string, output io.Writer) (result deployment.Rollout, err error) {
 	root, err := s.deploymentRoot()
 	if err != nil {
 		return result, err
@@ -109,13 +110,13 @@ func (s *SSH) rolloutArchive(ctx context.Context, deployment Deployment, archive
 	if err != nil {
 		return result, err
 	}
-	if deployment.Reference == "" {
+	if artifact.Reference == "" {
 		return result, errors.New("deployment archive reference must not be empty")
 	}
 	if archive == "" {
 		return result, errors.New("deployment archive path must not be empty")
 	}
-	release, err := sshDeploymentReleaseName(deployment.Reference)
+	release, err := sshDeploymentReleaseName(artifact.Reference)
 	if err != nil {
 		return result, err
 	}
@@ -148,7 +149,7 @@ func (s *SSH) rolloutArchive(ctx context.Context, deployment Deployment, archive
 	input := sshRolloutInput{
 		Action: sshDeploymentRollout,
 		Root:   root, Current: s.activeLinkName(), Reference: time.Now().UTC().Format("20060102T150405Z") + "-" + rand.Text(),
-		Release: release, Deployment: deployment.Reference, Archive: archivePath,
+		Release: release, Deployment: artifact.Reference, Archive: archivePath,
 		SHA256: hex.EncodeToString(hash.Sum(nil)), Size: info.Size(),
 		SharedFiles: sharedFiles, SharedDirectories: sharedDirectories,
 		Cachetool:    cachetool,
@@ -171,7 +172,7 @@ type sshDeploymentListInput struct {
 }
 
 // ListRollouts returns successful retained releases in newest-first order.
-func (s *SSH) ListRollouts(ctx context.Context) ([]Rollout, error) {
+func (s *SSH) ListRollouts(ctx context.Context) ([]deployment.Rollout, error) {
 	root, err := s.deploymentRoot()
 	if err != nil {
 		return nil, err
@@ -180,7 +181,7 @@ func (s *SSH) ListRollouts(ctx context.Context) ([]Rollout, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list SSH rollouts: %w", err)
 	}
-	var rollouts []Rollout
+	var rollouts []deployment.Rollout
 	if err := json.Unmarshal(output, &rollouts); err != nil {
 		return nil, fmt.Errorf("decode SSH rollouts: %w", err)
 	}
@@ -194,7 +195,7 @@ func (s *SSH) ListRollouts(ctx context.Context) ([]Rollout, error) {
 	return rollouts, nil
 }
 
-func (s *SSH) runSSHDeployment(ctx context.Context, archive io.Reader, input sshRolloutInput, output io.Writer) (Rollout, error) {
+func (s *SSH) runSSHDeployment(ctx context.Context, archive io.Reader, input sshRolloutInput, output io.Writer) (deployment.Rollout, error) {
 	if output == nil {
 		output = io.Discard
 	}
@@ -202,7 +203,7 @@ func (s *SSH) runSSHDeployment(ctx context.Context, archive io.Reader, input ssh
 	// current may not exist yet.
 	session, err := s.openDeploymentSession(ctx, input, output)
 	if err != nil {
-		return Rollout{}, err
+		return deployment.Rollout{}, err
 	}
 	result, protocolErr := exchangeSSHDeployment(ctx, session.stdin, session.reader, archive, input, output)
 	if protocolErr == nil && input.Action == sshDeploymentActivate {
@@ -211,39 +212,39 @@ func (s *SSH) runSSHDeployment(ctx context.Context, archive io.Reader, input ssh
 	// EOF aborts any activation the client did not authorize.
 	if err := errors.Join(ctx.Err(), protocolErr, session.close()); err != nil {
 		if errors.Is(err, errSSHPreparationCanceled) {
-			return Rollout{}, fmt.Errorf("cannot complete SSH rollout %s: %w", input.Reference, err)
+			return deployment.Rollout{}, fmt.Errorf("cannot complete SSH rollout %s: %w", input.Reference, err)
 		}
 		current := input.Current
 		if current == "" {
 			current = "current"
 		}
-		return Rollout{}, fmt.Errorf("cannot complete SSH rollout %s; if activation was interrupted, inspect %s before retrying: %w", input.Reference, path.Join(input.Root, current), err)
+		return deployment.Rollout{}, fmt.Errorf("cannot complete SSH rollout %s; if activation was interrupted, inspect %s before retrying: %w", input.Reference, path.Join(input.Root, current), err)
 	}
 	return result, nil
 }
 
-func exchangeSSHDeployment(ctx context.Context, stdin io.Writer, stdout *bufio.Reader, archive io.Reader, input sshRolloutInput, output io.Writer) (Rollout, error) {
+func exchangeSSHDeployment(ctx context.Context, stdin io.Writer, stdout *bufio.Reader, archive io.Reader, input sshRolloutInput, output io.Writer) (deployment.Rollout, error) {
 	sections := ci.New(output)
 	action, err := readRolloutAction(stdout, input.Reference)
 	if err != nil {
-		return Rollout{}, fmt.Errorf("negotiate deployment: %w", err)
+		return deployment.Rollout{}, fmt.Errorf("negotiate deployment: %w", err)
 	}
 	if input.Action == sshDeploymentActivate && action != sshRolloutReuse && action != sshRolloutUnchanged {
-		return Rollout{}, fmt.Errorf("unexpected archive operation %s during retained deployment activation", action)
+		return deployment.Rollout{}, fmt.Errorf("unexpected archive operation %s during retained deployment activation", action)
 	}
 	if action == sshRolloutUpload && archive == nil {
-		return Rollout{}, errors.New("archive upload requested without an archive")
+		return deployment.Rollout{}, errors.New("archive upload requested without an archive")
 	}
 	if action == sshRolloutUnchanged {
 		line, err := stdout.ReadSlice('\n')
 		if err != nil {
-			return Rollout{}, err
+			return deployment.Rollout{}, err
 		}
 		reference := strings.TrimSuffix(string(line), "\n")
 		if !sshReleaseNamePattern.MatchString(reference) {
-			return Rollout{}, fmt.Errorf("invalid existing rollout reference %q", reference)
+			return deployment.Rollout{}, fmt.Errorf("invalid existing rollout reference %q", reference)
 		}
-		return Rollout{Reference: reference, Deployment: Deployment{Reference: input.Deployment}, Active: true, Unchanged: true}, nil
+		return deployment.Rollout{Reference: reference, Deployment: deployment.Deployment{Reference: input.Deployment}, Active: true, Unchanged: true}, nil
 	}
 	if action == sshRolloutReuse {
 		section := sections.Section("Reusing prepared release")
@@ -253,20 +254,20 @@ func exchangeSSHDeployment(ctx context.Context, stdin io.Writer, stdout *bufio.R
 		err = prepareSSHRelease(ctx, stdin, stdout, archive, input, sections, output, action == sshRolloutUpload)
 	}
 	if err != nil {
-		return Rollout{}, err
+		return deployment.Rollout{}, err
 	}
 	if err := ctx.Err(); err != nil {
-		return Rollout{}, err
+		return deployment.Rollout{}, err
 	}
 	activationSection := sections.Section("Activating release")
 	defer activationSection.End()
 	if _, err := fmt.Fprintln(stdin, sshRolloutActivate+" "+input.Reference); err != nil {
-		return Rollout{}, err
+		return deployment.Rollout{}, err
 	}
 	if err := readRolloutMessage(stdout, sshRolloutActive+" "+input.Reference); err != nil {
-		return Rollout{}, err
+		return deployment.Rollout{}, err
 	}
-	return Rollout{Reference: input.Reference, Deployment: Deployment{Reference: input.Deployment}, Active: true}, nil
+	return deployment.Rollout{Reference: input.Reference, Deployment: deployment.Deployment{Reference: input.Deployment}, Active: true}, nil
 }
 
 func prepareSSHRelease(ctx context.Context, stdin io.Writer, stdout *bufio.Reader, archive io.Reader, input sshRolloutInput, sections ci.Helper, output io.Writer, upload bool) error {

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/deployment"
 	"github.com/shopware/shopware-cli/internal/shop"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
@@ -22,12 +23,12 @@ func TestSSHRolloutRejectsUnsafeInputsBeforeSSH(t *testing.T) {
 	testhelper.WriteFile(t, archive, "archive")
 	for _, dir := range []string{"relative/current", "/var/www/releases", "/current"} {
 		e := &SSH{directory: dir}
-		_, err := e.RolloutDeployment(t.Context(), Deployment{Reference: archive}, nil)
+		_, err := e.RolloutDeployment(t.Context(), deployment.Deployment{Reference: archive}, nil)
 		require.ErrorContains(t, err, "ssh.directory")
 	}
 	e := &SSH{directory: "/var/www/shop/current"}
 	for _, reference := range []string{"", "missing", t.TempDir()} {
-		_, err := e.RolloutDeployment(t.Context(), Deployment{Reference: reference}, nil)
+		_, err := e.RolloutDeployment(t.Context(), deployment.Deployment{Reference: reference}, nil)
 		require.Error(t, err)
 		assert.NotContains(t, err.Error(), "executable file not found", "must fail before looking for ssh")
 	}
@@ -40,7 +41,7 @@ func TestSSHRolloutRejectsInvalidSharedPathsBeforeSSH(t *testing.T) {
 		e := &SSH{directory: "/var/www/shop/current", env: &shop.EnvironmentConfig{
 			SSH: &shop.EnvironmentSSHConfig{Shared: &shop.EnvironmentSSHSharedConfig{Directories: &directories}},
 		}}
-		_, err := e.RolloutDeployment(t.Context(), Deployment{Reference: "unused.tar.gz"}, nil)
+		_, err := e.RolloutDeployment(t.Context(), deployment.Deployment{Reference: "unused.tar.gz"}, nil)
 		require.ErrorContains(t, err, "ssh.shared")
 	}
 }
@@ -132,7 +133,7 @@ func TestSSHNamedReleaseRejectsUnsafeNames(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	e := &SSH{directory: "/var/www/shop/current"}
 	for _, reference := range []string{".tar.gz", "..", ".hidden.tar.gz", "name with spaces.tar.gz", strings.Repeat("x", 129)} {
-		_, err := e.rolloutArchive(t.Context(), Deployment{Reference: reference}, "missing.tar.gz", io.Discard)
+		_, err := e.rolloutArchive(t.Context(), deployment.Deployment{Reference: reference}, "missing.tar.gz", io.Discard)
 		require.ErrorContains(t, err, "invalid deployment name")
 	}
 }

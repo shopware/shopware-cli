@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shopware/shopware-cli/internal/deployment"
 	"github.com/shopware/shopware-cli/internal/shop"
 	"github.com/shopware/shopware-cli/internal/testhelper"
 )
@@ -24,10 +25,10 @@ func TestSSHDeploymentLogsCancellationAndValidation(t *testing.T) {
 	e := backend.(*SSH)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	require.ErrorIs(t, e.WriteDeploymentLogs(ctx, Deployment{Reference: "happy-euclid"}, io.Discard), context.Canceled)
+	require.ErrorIs(t, e.WriteDeploymentLogs(ctx, deployment.Deployment{Reference: "happy-euclid"}, io.Discard), context.Canceled)
 	t.Setenv("PATH", t.TempDir())
 	for _, reference := range []string{"", "..", ".hidden", "name\ninjection"} {
-		require.ErrorContains(t, e.WriteDeploymentLogs(t.Context(), Deployment{Reference: reference}, io.Discard), "invalid deployment name")
+		require.ErrorContains(t, e.WriteDeploymentLogs(t.Context(), deployment.Deployment{Reference: reference}, io.Discard), "invalid deployment name")
 	}
 }
 

@@ -4,18 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/shopware/shopware-cli/internal/deployment"
 )
 
-var _ DeploymentPruner = (*sshGroup)(nil)
+var _ deployment.DeploymentPruner = (*sshGroup)(nil)
 
 // PruneDeployments applies retention independently on each host. Successful
 // results remain available when another host fails; cleanup is not atomic across hosts.
-func (g *sshGroup) PruneDeployments(ctx context.Context, options DeploymentPruneOptions) (DeploymentPruneResult, error) {
-	var result DeploymentPruneResult
+func (g *sshGroup) PruneDeployments(ctx context.Context, options deployment.DeploymentPruneOptions) (deployment.DeploymentPruneResult, error) {
+	var result deployment.DeploymentPruneResult
 	if options.Keep < 0 {
 		return result, errors.New("deployment retention count must not be negative")
 	}
-	hostOptions := make([]DeploymentPruneOptions, len(g.hosts))
+	hostOptions := make([]deployment.DeploymentPruneOptions, len(g.hosts))
 	for i, host := range g.hosts {
 		hostOptions[i] = options
 		if options.ExpectedPlan == nil {
@@ -24,7 +26,7 @@ func (g *sshGroup) PruneDeployments(ctx context.Context, options DeploymentPrune
 		hostOptions[i].ExpectedPlan = nil
 		for _, preview := range options.ExpectedPlan.Hosts {
 			if preview.Host == host.name {
-				hostOptions[i].ExpectedPlan = &DeploymentPruneResult{
+				hostOptions[i].ExpectedPlan = &deployment.DeploymentPruneResult{
 					Deployments: preview.Deployments,
 					Artifacts:   preview.Artifacts,
 				}
@@ -35,12 +37,12 @@ func (g *sshGroup) PruneDeployments(ctx context.Context, options DeploymentPrune
 			return result, fmt.Errorf("cannot prune deployments: missing confirmed preview for host %q", host.name)
 		}
 	}
-	rows := make([]*DeploymentPruneHostResult, len(g.hosts))
+	rows := make([]*deployment.DeploymentPruneHostResult, len(g.hosts))
 	err := g.parallel(ctx, func(i int) error {
 		host := g.hosts[i]
 		pruned, err := host.backend.PruneDeployments(ctx, hostOptions[i])
 		if err == nil || !pruned.Empty() {
-			rows[i] = &DeploymentPruneHostResult{
+			rows[i] = &deployment.DeploymentPruneHostResult{
 				Host:                  host.name,
 				Deployments:           pruned.Deployments,
 				Artifacts:             pruned.Artifacts,
