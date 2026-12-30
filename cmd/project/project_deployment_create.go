@@ -13,6 +13,7 @@ import (
 
 	"github.com/shopware/shopware-cli/internal/cliversion"
 	"github.com/shopware/shopware-cli/internal/deployment"
+	"github.com/shopware/shopware-cli/internal/system"
 )
 
 var projectDeploymentCreateCmd = &cobra.Command{
@@ -80,12 +81,9 @@ func runProjectDeploymentCreate(cmd *cobra.Command, backend deployment.Backend, 
 
 // Format a POSIX-shell command without interpreting the backend's reference.
 func nextDeploymentRolloutCommand(cmd *cobra.Command, projectRoot, reference string) (string, error) {
-	quote := func(value string) string {
-		return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
-	}
 	args := []string{"shopware-cli", "project", "deploy", "rollout"}
 	if env, _ := cmd.Flags().GetString("env"); env != "" {
-		args = append(args, "-e", quote(env))
+		args = append(args, "-e", system.ShellSingleQuote(env))
 	}
 	if cmd.Flags().Changed("project-config") {
 		config, err := cmd.Flags().GetString("project-config")
@@ -96,12 +94,12 @@ func nextDeploymentRolloutCommand(cmd *cobra.Command, projectRoot, reference str
 		if err != nil {
 			return "", err
 		}
-		args = append(args, "--project-config", quote(config))
+		args = append(args, "--project-config", system.ShellSingleQuote(config))
 	}
 	if strings.HasPrefix(reference, "-") {
 		args = append(args, "--")
 	}
-	args = append(args, quote(reference))
+	args = append(args, system.ShellSingleQuote(reference))
 	command := strings.Join(args, " ")
 	if projectRoot != "" {
 		root, err := filepath.Abs(projectRoot)
@@ -117,7 +115,7 @@ func nextDeploymentRolloutCommand(cmd *cobra.Command, projectRoot, reference str
 			return "", err
 		}
 		if !os.SameFile(rootInfo, cwdInfo) {
-			command = "cd " + quote(root) + " && " + command
+			command = "cd " + system.ShellSingleQuote(root) + " && " + command
 		}
 	}
 	return command, nil

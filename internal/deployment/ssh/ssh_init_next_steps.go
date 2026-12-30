@@ -11,6 +11,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/shopware/shopware-cli/internal/deployment"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/tui"
 )
 
@@ -37,12 +38,9 @@ func writeSSHInitializationNextSteps(source *SSH, targets []*SSH, environment st
 	if err != nil {
 		return fmt.Errorf("cannot resolve project directory for next steps: %w", err)
 	}
-	quote := func(value string) string {
-		return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
-	}
 	args := []string{"shopware-cli", "project", "deploy", "create"}
 	if environment != "" {
-		args = append(args, "-e", quote(environment))
+		args = append(args, "-e", system.ShellSingleQuote(environment))
 	}
 	if source.configPath != "" {
 		configPath, err := filepath.Abs(source.configPath)
@@ -50,13 +48,13 @@ func writeSSHInitializationNextSteps(source *SSH, targets []*SSH, environment st
 			return fmt.Errorf("cannot resolve project config for next steps: %w", err)
 		}
 		if configPath != filepath.Join(root, ".config", "shopware-project.yml") {
-			args = append(args, "--project-config", quote(configPath))
+			args = append(args, "--project-config", system.ShellSingleQuote(configPath))
 		}
 	}
 	args = append(args, "--rollout")
 	cwd, err := os.Getwd()
 	if err != nil || cwd != root {
-		args = append(args, "--", quote(root))
+		args = append(args, "--", system.ShellSingleQuote(root))
 	}
 
 	heading := func(text string) string { return tui.SectionTitleStyle.Render(text) }

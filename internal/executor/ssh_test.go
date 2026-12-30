@@ -624,15 +624,6 @@ func TestSSHExecutorGetLogWithRelDir(t *testing.T) {
 	assert.Contains(t, string(recorded), "tail -n 100 /var/www/shop/custom/plugins/Foo/var/log/prod.log")
 }
 
-func TestShellQuoteArg(t *testing.T) {
-	assert.Equal(t, "cache:clear", shellQuoteArg("cache:clear"))
-	assert.Equal(t, "''", shellQuoteArg(""))
-	assert.Equal(t, "'with space'", shellQuoteArg("with space"))
-	assert.Equal(t, `'it'\''s'`, shellQuoteArg("it's"))
-	assert.Equal(t, "'semi;colon'", shellQuoteArg("semi;colon"))
-	assert.Equal(t, "'dollar$var'", shellQuoteArg("dollar$var"))
-}
-
 func TestSSHSocketDelimiterEscaping(t *testing.T) {
 	for _, tc := range []struct{ addr, want string }{
 		{"/run/mysql:blue.sock", `/run/mysql\:blue.sock`},

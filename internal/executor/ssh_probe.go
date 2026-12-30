@@ -104,8 +104,8 @@ func (s *SSHExecutor) probeScript(becomeUser string) string {
 	checkPHP := s.quotedPHP() + " -r 'exit(0);' >/dev/null 2>&1 && echo php"
 	commands = append(commands,
 		checkPHP,
-		"test -d "+shellQuoteArg(path.Dir(s.directory))+" && echo parent-directory",
-		"cd "+shellQuoteArg(s.directory)+" 2>/dev/null || exit 0",
+		"test -d "+system.ShellQuoteArg(path.Dir(s.directory))+" && echo parent-directory",
+		"cd "+system.ShellQuoteArg(s.directory)+" 2>/dev/null || exit 0",
 		"echo directory",
 	)
 	// For relative paths the project check supersedes the login result.

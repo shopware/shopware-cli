@@ -362,13 +362,7 @@ func killTreeScript(pattern string) string {
 	// script (which embeds the pattern) matches itself; skip our own PID ($$),
 	// or kill_tree would terminate the cleanup shell before the real targets.
 	return "kill_tree() { for c in $(pgrep -P \"$1\" 2>/dev/null); do kill_tree \"$c\"; done; kill -INT \"$1\" 2>/dev/null; }; " +
-		"for p in $(pgrep -f " + shellSingleQuote(pattern) + " 2>/dev/null); do [ \"$p\" = \"$$\" ] && continue; kill_tree \"$p\"; done"
-}
-
-// shellSingleQuote wraps s in single quotes safely for embedding in an sh -c
-// script.
-func shellSingleQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+		"for p in $(pgrep -f " + system.ShellSingleQuote(pattern) + " 2>/dev/null); do [ \"$p\" = \"$$\" ] && continue; kill_tree \"$p\"; done"
 }
 
 func (d *DockerExecutor) StartEnvironment(ctx context.Context) error {
