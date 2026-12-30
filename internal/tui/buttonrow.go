@@ -24,7 +24,9 @@ type ButtonRow struct {
 
 // NewButtonRow creates a button row.
 func NewButtonRow(opts ButtonRowOptions) ButtonRow {
-	return ButtonRow{opts: opts}
+	return ButtonRow{
+		opts: opts,
+	}
 }
 
 // Render implements the component contract.
@@ -81,5 +83,8 @@ func ConfirmButtons(yesLabel, noLabel string, yesActive bool) string {
 	if yesActive {
 		active = 0
 	}
-	return NewButtonRow(ButtonRowOptions{Labels: []string{yesLabel, noLabel}, Active: active}).Render()
+	return NewButtonRow(ButtonRowOptions{
+		Labels: []string{yesLabel, noLabel},
+		Active: active,
+	}).Render()
 }

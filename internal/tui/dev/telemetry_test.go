@@ -25,7 +25,10 @@ func TestMain(m *testing.M) {
 func TestInstallTagsOnlyIncludesMadeChoices(t *testing.T) {
 	tel := newTelemetryState(true)
 
-	w := installWizard{CredentialStep: newInstallCredentialStep(), step: installStepLanguage}
+	w := installWizard{
+		CredentialStep: newInstallCredentialStep(),
+		step:           installStepLanguage,
+	}
 	tags := tel.installTags("cancelled", w)
 
 	assert.Equal(t, "cancelled", tags["result"])
@@ -39,7 +42,12 @@ func TestInstallTagsNeverContainCredentialValues(t *testing.T) {
 	tel := newTelemetryState(true)
 	tel.beginInstall()
 
-	w := installWizard{CredentialStep: newInstallCredentialStep(), step: installStepCredentials, language: "de-DE", currency: "EUR"}
+	w := installWizard{
+		CredentialStep: newInstallCredentialStep(),
+		step:           installStepCredentials,
+		language:       "de-DE",
+		currency:       "EUR",
+	}
 	w.SetUsername("hidden-admin-name")
 	w.SetPassword("super-secret-password")
 	tags := tel.installTags("success", w)
@@ -55,7 +63,10 @@ func TestInstallTagsNeverContainCredentialValues(t *testing.T) {
 }
 
 func TestInstallTagsDefaultCredentials(t *testing.T) {
-	w := installWizard{CredentialStep: newInstallCredentialStep(), step: installStepCredentials}
+	w := installWizard{
+		CredentialStep: newInstallCredentialStep(),
+		step:           installStepCredentials,
+	}
 	w.SetUsername("admin")
 	w.SetPassword("shopware")
 
@@ -64,7 +75,10 @@ func TestInstallTagsDefaultCredentials(t *testing.T) {
 }
 
 func TestMigrationWizardTagsCancelledOnWelcome(t *testing.T) {
-	sg := migrationWizard{step: migrationStepWelcome, phpVersions: []string{"8.2"}}
+	sg := migrationWizard{
+		step:        migrationStepWelcome,
+		phpVersions: []string{"8.2"},
+	}
 	tags := migrationWizardTags("cancelled", sg)
 
 	assert.Equal(t, "cancelled", tags["result"])
@@ -226,10 +240,22 @@ func TestDockerStartTagsRequireBegin(t *testing.T) {
 
 func TestHealthEventTagsOnePerCheck(t *testing.T) {
 	checks := []healthCheck{
-		{Name: "PHP version", Level: healthCritical},
-		{Name: "Memory limit", Level: healthOK},
-		{Name: "Admin Worker", Level: healthWarn},
-		{Name: "Flow Builder log level", Level: healthWarn},
+		{
+			Name:  "PHP version",
+			Level: healthCritical,
+		},
+		{
+			Name:  "Memory limit",
+			Level: healthOK,
+		},
+		{
+			Name:  "Admin Worker",
+			Level: healthWarn,
+		},
+		{
+			Name:  "Flow Builder log level",
+			Level: healthWarn,
+		},
 	}
 
 	events := healthEventTags(checks)
@@ -290,7 +316,10 @@ func TestNilTelemetryStateIsSafe(t *testing.T) {
 
 func TestInstallFailureTags(t *testing.T) {
 	tel := &telemetryState{}
-	w := installWizard{language: "de-DE", currency: "EUR"}
+	w := installWizard{
+		language: "de-DE",
+		currency: "EUR",
+	}
 
 	f := installFailure{
 		failingStep: installStartStep,
@@ -362,7 +391,10 @@ func TestWatcherEndTagsCarryPhaseAndProxied(t *testing.T) {
 }
 
 func TestWatcherFailedStep(t *testing.T) {
-	stepErr := &extension.WatcherStepError{Step: extension.WatcherStepNPMInstall, Err: errors.New("boom")}
+	stepErr := &extension.WatcherStepError{
+		Step: extension.WatcherStepNPMInstall,
+		Err:  errors.New("boom"),
+	}
 	assert.Equal(t, "npm_install", watcherFailedStep(fmt.Errorf("starting admin watcher: %w", stepErr)))
 	assert.Empty(t, watcherFailedStep(errors.New("boom")))
 }

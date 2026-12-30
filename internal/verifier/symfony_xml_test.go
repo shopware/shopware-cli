@@ -60,7 +60,10 @@ func TestSymfonyXMLConverterFixesPlugin(t *testing.T) {
 	ext, err := extension.GetExtensionByFolder(t.Context(), tmpDir)
 	require.NoError(t, err)
 
-	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{Extensions: []extension.Extension{ext}, RootDir: tmpDir})
+	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+		Extensions: []extension.Extension{ext},
+		RootDir:    tmpDir,
+	})
 	require.Empty(t, result.Errors)
 
 	assertConvertedConfigDir(t, filepath.Join(tmpDir, "src", "Resources", "config"))
@@ -68,7 +71,10 @@ func TestSymfonyXMLConverterFixesPlugin(t *testing.T) {
 	assert.Len(t, result.ChangedFiles, 2)
 	assert.Equal(t, []string{"src/Resources/config/routes.xml", "src/Resources/config/services.xml"}, result.ChangedFiles)
 
-	second := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{Extensions: []extension.Extension{ext}, RootDir: tmpDir})
+	second := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+		Extensions: []extension.Extension{ext},
+		RootDir:    tmpDir,
+	})
 	assert.Empty(t, second.Errors)
 	assert.Empty(t, second.Findings)
 	assert.Equal(t, "skipped", second.Status())
@@ -86,7 +92,8 @@ func TestSymfonyXMLConverterFindingMessagesThroughSymlinkedRoot(t *testing.T) {
 	require.NoError(t, err)
 	for _, dryRun := range []bool{false, true} {
 		result := runFixToolWithDryRun(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
-			RootDir: alias, Extensions: []extension.Extension{ext},
+			RootDir:    alias,
+			Extensions: []extension.Extension{ext},
 		}, dryRun)
 		require.Empty(t, result.Errors)
 		require.NotEmpty(t, result.Findings)
@@ -105,7 +112,10 @@ func TestSymfonyXMLConverterFixesExtraBundles(t *testing.T) {
 	ext, err := extension.GetExtensionByFolder(t.Context(), tmpDir)
 	require.NoError(t, err)
 
-	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{Extensions: []extension.Extension{ext}, RootDir: tmpDir})
+	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+		Extensions: []extension.Extension{ext},
+		RootDir:    tmpDir,
+	})
 	require.Empty(t, result.Errors)
 
 	assert.NoFileExists(t, filepath.Join(bundleConfigDir, "services.xml"))
@@ -122,7 +132,10 @@ func TestSymfonyXMLConverterSkipsApps(t *testing.T) {
 	ext, err := extension.GetExtensionByFolder(t.Context(), tmpDir)
 	require.NoError(t, err)
 
-	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{Extensions: []extension.Extension{ext}, RootDir: tmpDir})
+	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+		Extensions: []extension.Extension{ext},
+		RootDir:    tmpDir,
+	})
 	require.Empty(t, result.Errors)
 
 	assert.Equal(t, "skipped", result.Status())
@@ -141,7 +154,10 @@ func TestSymfonyXMLConverterKeepsUnconvertibleFile(t *testing.T) {
 	ext, err := extension.GetExtensionByFolder(t.Context(), tmpDir)
 	require.NoError(t, err)
 
-	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{Extensions: []extension.Extension{ext}, RootDir: tmpDir})
+	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+		Extensions: []extension.Extension{ext},
+		RootDir:    tmpDir,
+	})
 	require.Empty(t, result.Errors)
 	require.Len(t, result.Findings, 1)
 	assert.Equal(t, validation.SeverityError, result.Findings[0].Severity)
@@ -179,7 +195,10 @@ func TestSymfonyXMLConverterReportsBlockedConversions(t *testing.T) {
 			ext, err := extension.GetExtensionByFolder(t.Context(), root)
 			require.NoError(t, err)
 			// Duplicate discovery must not publish the same blocked conversion twice.
-			result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{RootDir: root, Extensions: []extension.Extension{ext, ext}})
+			result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+				RootDir:    root,
+				Extensions: []extension.Extension{ext, ext},
+			})
 			require.Empty(t, result.Errors)
 			require.Len(t, result.Findings, 1)
 			assert.Equal(t, "src/Resources/config/"+scenario.findingPath, result.Findings[0].Path)
@@ -217,7 +236,10 @@ func TestSymfonyXMLConverterReportsFilesystemFailure(t *testing.T) {
 	require.NoError(t, os.Mkdir(filepath.Join(directory, "services.xml"), 0o755))
 	ext, err := extension.GetExtensionByFolder(t.Context(), root)
 	require.NoError(t, err)
-	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{RootDir: root, Extensions: []extension.Extension{ext}})
+	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+		RootDir:    root,
+		Extensions: []extension.Extension{ext},
+	})
 	require.Len(t, result.Errors, 1)
 	var pathError *os.PathError
 	assert.ErrorAs(t, result.Errors[0], &pathError)
@@ -232,7 +254,10 @@ func TestSymfonyXMLConverterFixesProjectPlugins(t *testing.T) {
 	exts, err := extension.FindExtensionsFromProject(t.Context(), tmpDir, true)
 	require.NoError(t, err)
 	require.NotEmpty(t, exts)
-	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{RootDir: tmpDir, Extensions: exts})
+	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+		RootDir:    tmpDir,
+		Extensions: exts,
+	})
 	require.Empty(t, result.Errors)
 
 	assertConvertedConfigDir(t, filepath.Join(tmpDir, "custom", "plugins", "TestPlugin", "src", "Resources", "config"))
@@ -248,7 +273,10 @@ func TestSymfonyXMLConverterCountsImportedFiles(t *testing.T) {
 	ext, err := extension.GetExtensionByFolder(t.Context(), root)
 	require.NoError(t, err)
 
-	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{RootDir: root, Extensions: []extension.Extension{ext}})
+	result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+		RootDir:    root,
+		Extensions: []extension.Extension{ext},
+	})
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Findings)
 	assert.Len(t, result.ChangedFiles, 3)
@@ -287,7 +315,10 @@ func TestSymfonyXMLConverterFailureDoesNotClaimNoChanges(t *testing.T) {
 			ext, err := extension.GetExtensionByFolder(t.Context(), root)
 			require.NoError(t, err)
 
-			result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{RootDir: root, Extensions: []extension.Extension{ext}})
+			result := runFixTool(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+				RootDir:    root,
+				Extensions: []extension.Extension{ext},
+			})
 			require.Len(t, result.Errors, 1)
 			var pathErr *os.PathError
 			require.ErrorAs(t, result.Errors[0], &pathErr)
@@ -316,13 +347,18 @@ func TestSymfonyXMLConverterDryRunPlansWithoutWriting(t *testing.T) {
 	ext, err := extension.GetExtensionByFolder(t.Context(), root)
 	require.NoError(t, err)
 	// Repeated discovery and imported-file traversal must not duplicate proposals.
-	config := ToolConfig{RootDir: root, Extensions: []extension.Extension{ext, ext}}
+	config := ToolConfig{
+		RootDir:    root,
+		Extensions: []extension.Extension{ext, ext},
+	}
 	var expected []validation.CheckResult
 	for name := range originals {
 		expected = append(expected, validation.CheckResult{
-			Path: "src/Resources/config/" + name + ".xml", Line: 1,
-			Severity: validation.SeverityError, Identifier: "symfony-xml/conversion",
-			Message: "XML configuration can be converted to YAML. Run fix without dry-run to apply it.",
+			Path:       "src/Resources/config/" + name + ".xml",
+			Line:       1,
+			Severity:   validation.SeverityError,
+			Identifier: "symfony-xml/conversion",
+			Message:    "XML configuration can be converted to YAML. Run fix without dry-run to apply it.",
 		})
 	}
 	for range 2 {
@@ -347,7 +383,10 @@ func TestSymfonyXMLConverterDryRunPreservesBlockedAndSiblingFiles(t *testing.T) 
 	require.NoError(t, os.WriteFile(source, original, 0o644))
 	ext, err := extension.GetExtensionByFolder(t.Context(), root)
 	require.NoError(t, err)
-	result := runFixToolWithDryRun(t, local.New(), SymfonyXMLConverter{}, ToolConfig{RootDir: root, Extensions: []extension.Extension{ext}}, true)
+	result := runFixToolWithDryRun(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+		RootDir:    root,
+		Extensions: []extension.Extension{ext},
+	}, true)
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.Note)
 	require.Len(t, result.Findings, 2)
@@ -384,7 +423,10 @@ func TestSymfonyXMLConverterDryRunCleanAndFilesystemFailure(t *testing.T) {
 			}
 			ext, err := extension.GetExtensionByFolder(t.Context(), root)
 			require.NoError(t, err)
-			result := runFixToolWithDryRun(t, local.New(), SymfonyXMLConverter{}, ToolConfig{RootDir: root, Extensions: []extension.Extension{ext}}, true)
+			result := runFixToolWithDryRun(t, local.New(), SymfonyXMLConverter{}, ToolConfig{
+				RootDir:    root,
+				Extensions: []extension.Extension{ext},
+			}, true)
 			assert.Empty(t, result.Findings)
 			assert.Empty(t, result.Note)
 			if failed {
@@ -421,7 +463,10 @@ func TestSymfonyXMLConverterConvertsOtherConfigFiles(t *testing.T) {
 	}
 	ext, err := extension.GetExtensionByFolder(t.Context(), root)
 	require.NoError(t, err)
-	config := ToolConfig{RootDir: root, Extensions: []extension.Extension{ext}}
+	config := ToolConfig{
+		RootDir:    root,
+		Extensions: []extension.Extension{ext},
+	}
 
 	dryRun := runFixToolWithDryRun(t, local.New(), SymfonyXMLConverter{}, config, true)
 	assert.Empty(t, dryRun.Errors)

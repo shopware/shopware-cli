@@ -10,12 +10,21 @@ import (
 
 func TestTableRendersTerminalAndJSONFromSameRows(t *testing.T) {
 	result := NewTable(
-		TableColumn{Title: "Name", JSONKey: "name"},
-		TableColumn{Title: "Compatible", JSONKey: "compatible"},
+		TableColumn{
+			Title:   "Name",
+			JSONKey: "name",
+		},
+		TableColumn{
+			Title:   "Compatible",
+			JSONKey: "compatible",
+		},
 	)
 	result.AddRow(
 		"Example",
-		TableCell{Value: true, TerminalText: "Yes"},
+		TableCell{
+			Value:        true,
+			TerminalText: "Yes",
+		},
 	)
 
 	terminal, err := result.Render(TableFormatTable)
@@ -32,7 +41,10 @@ func TestTableRendersTerminalAndJSONFromSameRows(t *testing.T) {
 }
 
 func TestTableJSONUsesEmptyArrayForNoRows(t *testing.T) {
-	result := NewTable(TableColumn{Title: "Name", JSONKey: "name"})
+	result := NewTable(TableColumn{
+		Title:   "Name",
+		JSONKey: "name",
+	})
 
 	output, err := result.Render(TableFormatJSON)
 	require.NoError(t, err)
@@ -45,8 +57,14 @@ func TestTableSupportsEstablishedJSONRowContract(t *testing.T) {
 		Active bool   `json:"active"`
 	}
 
-	result := NewTable(TableColumn{Title: "Name", JSONKey: "name"})
-	result.AddRowWithJSON(item{Name: "Example", Active: true}, "Example")
+	result := NewTable(TableColumn{
+		Title:   "Name",
+		JSONKey: "name",
+	})
+	result.AddRowWithJSON(item{
+		Name:   "Example",
+		Active: true,
+	}, "Example")
 
 	terminal, err := result.Render(TableFormatTable)
 	require.NoError(t, err)
@@ -59,7 +77,10 @@ func TestTableSupportsEstablishedJSONRowContract(t *testing.T) {
 }
 
 func TestTableWriteAddsTrailingNewline(t *testing.T) {
-	result := NewTable(TableColumn{Title: "Name", JSONKey: "name"})
+	result := NewTable(TableColumn{
+		Title:   "Name",
+		JSONKey: "name",
+	})
 	result.AddRow("Example")
 
 	var output bytes.Buffer
@@ -79,27 +100,40 @@ func TestTableValidatesConfiguration(t *testing.T) {
 			error: "table must have at least one column",
 		},
 		{
-			name:  "missing title",
-			table: NewTable(TableColumn{JSONKey: "name"}),
+			name: "missing title",
+			table: NewTable(TableColumn{
+				JSONKey: "name",
+			}),
 			error: "table column 1 must have a title",
 		},
 		{
-			name:  "missing JSON key",
-			table: NewTable(TableColumn{Title: "Name"}),
+			name: "missing JSON key",
+			table: NewTable(TableColumn{
+				Title: "Name",
+			}),
 			error: `table column "Name" must have a JSON key`,
 		},
 		{
 			name: "duplicate JSON key",
 			table: NewTable(
-				TableColumn{Title: "Name", JSONKey: "name"},
-				TableColumn{Title: "Other name", JSONKey: "name"},
+				TableColumn{
+					Title:   "Name",
+					JSONKey: "name",
+				},
+				TableColumn{
+					Title:   "Other name",
+					JSONKey: "name",
+				},
 			),
 			error: `table JSON key "name" is duplicated`,
 		},
 		{
 			name: "wrong row width",
 			table: func() *Table {
-				result := NewTable(TableColumn{Title: "Name", JSONKey: "name"})
+				result := NewTable(TableColumn{
+					Title:   "Name",
+					JSONKey: "name",
+				})
 				result.AddRow("Example", "extra")
 				return result
 			}(),

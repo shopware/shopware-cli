@@ -322,7 +322,10 @@ var extensionAdminWatchCmd = &cobra.Command{
 						newJS = append(newJS, parsedUrl.String())
 					}
 
-					bundleInfo.Bundles[name] = adminBundlesInfoAsset{Css: newCss, Js: newJS}
+					bundleInfo.Bundles[name] = adminBundlesInfoAsset{
+						Css: newCss,
+						Js:  newJS,
+					}
 				}
 
 				for _, ext := range esbuildInstances {
@@ -346,7 +349,10 @@ var extensionAdminWatchCmd = &cobra.Command{
 					}
 				}
 
-				bundleInfo.Bundles["ShopwareCLI"] = adminBundlesInfoAsset{Css: []string{}, Js: []string{browserUrl.String() + "/__internal-admin-proxy/live-reload.js"}}
+				bundleInfo.Bundles["ShopwareCLI"] = adminBundlesInfoAsset{
+					Css: []string{},
+					Js:  []string{browserUrl.String() + "/__internal-admin-proxy/live-reload.js"},
+				}
 
 				newJson, err := json.Marshal(bundleInfo)
 				if err != nil {
@@ -367,7 +373,11 @@ var extensionAdminWatchCmd = &cobra.Command{
 
 			if len(esbuildMatch) > 0 {
 				if ext, ok := esbuildInstances[esbuildMatch[1]]; ok {
-					req.URL = &url.URL{Scheme: "http", Host: fmt.Sprintf("%s:%d", ext.watchServer.Hosts[0], ext.watchServer.Port), Path: "/" + esbuildMatch[2]}
+					req.URL = &url.URL{
+						Scheme: "http",
+						Host:   fmt.Sprintf("%s:%d", ext.watchServer.Hosts[0], ext.watchServer.Port),
+						Path:   "/" + esbuildMatch[2],
+					}
 					req.Host = req.URL.Host
 					req.RequestURI = req.URL.Path
 

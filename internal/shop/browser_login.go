@@ -43,7 +43,10 @@ func (c *browserCredentials) login(ctx context.Context) (*oauth2.Token, error) {
 		default:
 		}
 	})
-	server := http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	server := http.Server{
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
 	stopped := make(chan error, 1)
 	go func() { stopped <- server.Serve(listener) }()
 	defer func() { _ = server.Close(); _ = listener.Close() }()

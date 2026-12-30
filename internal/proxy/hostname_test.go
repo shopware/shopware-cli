@@ -69,7 +69,9 @@ func TestProjectHostname(t *testing.T) {
 		t.Parallel()
 
 		root := filepath.Join(t.TempDir(), "my-shop")
-		hostname, err := ProjectHostname(root, &shop.Config{URL: "https://MyShop.shopware.local"}, "shopware.local")
+		hostname, err := ProjectHostname(root, &shop.Config{
+			URL: "https://MyShop.shopware.local",
+		}, "shopware.local")
 		assert.NoError(t, err)
 		assert.Equal(t, "myshop.shopware.local", hostname)
 	})
@@ -86,7 +88,9 @@ func TestProjectHostname(t *testing.T) {
 		t.Parallel()
 
 		root := filepath.Join(t.TempDir(), "my-shop")
-		_, err := ProjectHostname(root, &shop.Config{URL: "https://my shop.shopware.local"}, "shopware.local")
+		_, err := ProjectHostname(root, &shop.Config{
+			URL: "https://my shop.shopware.local",
+		}, "shopware.local")
 		assert.Error(t, err)
 	})
 
@@ -94,7 +98,9 @@ func TestProjectHostname(t *testing.T) {
 		t.Parallel()
 
 		root := filepath.Join(t.TempDir(), "my-shop")
-		hostname, err := ProjectHostname(root, &shop.Config{URL: "https://custom-name.shopware.local:8443"}, "shopware.local")
+		hostname, err := ProjectHostname(root, &shop.Config{
+			URL: "https://custom-name.shopware.local:8443",
+		}, "shopware.local")
 		assert.NoError(t, err)
 		assert.Equal(t, "custom-name.shopware.local", hostname)
 	})
@@ -104,7 +110,9 @@ func TestProjectHostname(t *testing.T) {
 
 		root := filepath.Join(t.TempDir(), "my-shop")
 		for _, u := range []string{"http://127.0.0.1:8000", "http://localhost:8000", "http://[::1]:8000"} {
-			hostname, err := ProjectHostname(root, &shop.Config{URL: u}, "shopware.local")
+			hostname, err := ProjectHostname(root, &shop.Config{
+				URL: u,
+			}, "shopware.local")
 			assert.NoError(t, err, u)
 			assert.Equal(t, "my-shop.shopware.local", hostname, u)
 		}

@@ -21,13 +21,21 @@ func TestSSHRolloutRejectsUnsafeInputsBeforeSSH(t *testing.T) {
 	archive := filepath.Join(t.TempDir(), "shop.tar.gz")
 	testhelper.WriteFile(t, archive, "archive")
 	for _, dir := range []string{"relative/current", "/var/www/releases", "/current"} {
-		e := &SSH{directory: dir}
-		_, err := e.RolloutDeployment(t.Context(), Deployment{Reference: archive}, nil)
+		e := &SSH{
+			directory: dir,
+		}
+		_, err := e.RolloutDeployment(t.Context(), Deployment{
+			Reference: archive,
+		}, nil)
 		require.ErrorContains(t, err, "ssh.directory")
 	}
-	e := &SSH{directory: "/var/www/shop/current"}
+	e := &SSH{
+		directory: "/var/www/shop/current",
+	}
 	for _, reference := range []string{"", "missing", t.TempDir()} {
-		_, err := e.RolloutDeployment(t.Context(), Deployment{Reference: reference}, nil)
+		_, err := e.RolloutDeployment(t.Context(), Deployment{
+			Reference: reference,
+		}, nil)
 		require.Error(t, err)
 		assert.NotContains(t, err.Error(), "executable file not found", "must fail before looking for ssh")
 	}
@@ -37,10 +45,19 @@ func TestSSHRolloutRejectsInvalidSharedPathsBeforeSSH(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	for _, name := range []string{"../outside", "public"} {
 		directories := []string{name}
-		e := &SSH{directory: "/var/www/shop/current", env: &shop.EnvironmentConfig{
-			SSH: &shop.EnvironmentSSHConfig{Shared: &shop.EnvironmentSSHSharedConfig{Directories: &directories}},
-		}}
-		_, err := e.RolloutDeployment(t.Context(), Deployment{Reference: "unused.tar.gz"}, nil)
+		e := &SSH{
+			directory: "/var/www/shop/current",
+			env: &shop.EnvironmentConfig{
+				SSH: &shop.EnvironmentSSHConfig{
+					Shared: &shop.EnvironmentSSHSharedConfig{
+						Directories: &directories,
+					},
+				},
+			},
+		}
+		_, err := e.RolloutDeployment(t.Context(), Deployment{
+			Reference: "unused.tar.gz",
+		}, nil)
 		require.ErrorContains(t, err, "ssh.shared")
 	}
 }
@@ -55,7 +72,9 @@ func TestDeploymentHandshakeDoesNotAuthorizeCancellation(t *testing.T) {
 			&stdin,
 			bufio.NewReader(strings.NewReader(response)),
 			bytes.NewReader(nil),
-			sshRolloutInput{Reference: "id"},
+			sshRolloutInput{
+				Reference: "id",
+			},
 			io.Discard,
 		)
 		require.ErrorIs(t, err, context.Canceled)
@@ -74,7 +93,10 @@ func TestDeploymentHandshakeSkipsCachedArchive(t *testing.T) {
 		&stdin,
 		bufio.NewReader(strings.NewReader("CACHED id\nPREPARE id\nREADY id\nACTIVE id\n")),
 		archive,
-		sshRolloutInput{Reference: "id", Size: int64(archive.Len())},
+		sshRolloutInput{
+			Reference: "id",
+			Size:      int64(archive.Len()),
+		},
 		io.Discard,
 	)
 	require.NoError(t, err)
@@ -90,7 +112,10 @@ func TestDeploymentHandshakeUploadsMissingArchive(t *testing.T) {
 		&stdin,
 		bufio.NewReader(strings.NewReader("UPLOAD id\nPREPARE id\nREADY id\nACTIVE id\n")),
 		strings.NewReader(archive),
-		sshRolloutInput{Reference: "id", Size: int64(len(archive))},
+		sshRolloutInput{
+			Reference: "id",
+			Size:      int64(len(archive)),
+		},
 		io.Discard,
 	)
 	require.NoError(t, err)
@@ -112,7 +137,10 @@ func TestDeploymentHandshakeReusesPreparedRelease(t *testing.T) {
 			var stdin, output bytes.Buffer
 			result, err := exchangeSSHDeployment(t.Context(), &stdin,
 				bufio.NewReader(strings.NewReader(tc.response)), archive,
-				sshRolloutInput{Reference: "id", Deployment: "happy-euclid"}, &output)
+				sshRolloutInput{
+					Reference:  "id",
+					Deployment: "happy-euclid",
+				}, &output)
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantInput, stdin.String())
 			assert.Equal(t, "must remain unread", archive.String())
@@ -130,9 +158,13 @@ func TestDeploymentHandshakeReusesPreparedRelease(t *testing.T) {
 
 func TestSSHNamedReleaseRejectsUnsafeNames(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	e := &SSH{directory: "/var/www/shop/current"}
+	e := &SSH{
+		directory: "/var/www/shop/current",
+	}
 	for _, reference := range []string{".tar.gz", "..", ".hidden.tar.gz", "name with spaces.tar.gz", strings.Repeat("x", 129)} {
-		_, err := e.rolloutArchive(t.Context(), Deployment{Reference: reference}, "missing.tar.gz", io.Discard)
+		_, err := e.rolloutArchive(t.Context(), Deployment{
+			Reference: reference,
+		}, "missing.tar.gz", io.Discard)
 		require.ErrorContains(t, err, "invalid deployment name")
 	}
 }

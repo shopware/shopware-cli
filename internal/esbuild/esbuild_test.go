@@ -194,8 +194,14 @@ func TestWriteBundlerResultToDiskDoesNotTreatAssetAsEntrypoint(t *testing.T) {
 	hashedJS, hashedCSS, err := writeBundlerResultToDisk(api.BuildResult{
 		Metafile: string(metafile),
 		OutputFiles: []api.OutputFile{
-			{Path: entryPath, Contents: []byte("entry")},
-			{Path: picturePath, Contents: []byte("picture")},
+			{
+				Path:     entryPath,
+				Contents: []byte("entry"),
+			},
+			{
+				Path:     picturePath,
+				Contents: []byte("picture"),
+			},
 		},
 	}, options)
 	require.NoError(t, err)

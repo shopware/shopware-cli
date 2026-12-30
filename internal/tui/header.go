@@ -60,7 +60,11 @@ func (h Header) withUpdateHint(showUpdateHint bool) Header {
 	}
 
 	branding := icon + " " + title + " " + version + updateHint + sep + docsLink + sep + ghLink
-	return Header{branding: branding, width: lipgloss.Width(branding), showUpdateHint: showUpdateHint}
+	return Header{
+		branding:       branding,
+		width:          lipgloss.Width(branding),
+		showUpdateHint: showUpdateHint,
+	}
 }
 
 // Init starts the update-hint wait; every host that renders the header gets

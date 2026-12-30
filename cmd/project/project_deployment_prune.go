@@ -49,7 +49,10 @@ Use --dry-run to preview cleanup without changing the target.`,
 		if err != nil {
 			return err
 		}
-		return runProjectDeploymentPrune(cmd, target, deployment.DeploymentPruneOptions{Keep: keep, DryRun: dryRun})
+		return runProjectDeploymentPrune(cmd, target, deployment.DeploymentPruneOptions{
+			Keep:   keep,
+			DryRun: dryRun,
+		})
 	},
 }
 

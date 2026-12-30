@@ -13,14 +13,24 @@ import (
 
 func updateResult(name, installed, available string) ExtensionResult {
 	return ExtensionResult{
-		Extension: InstalledExtension{Name: name, Version: installed, ComposerManaged: true},
+		Extension: InstalledExtension{
+			Name:            name,
+			Version:         installed,
+			ComposerManaged: true,
+		},
 		Status:    ExtOK,
 		Available: available,
 	}
 }
 
 func storeChangelog(v, date, text string) account_api.StoreChangelog {
-	return account_api.StoreChangelog{Version: v, Text: text, CreationDate: account_api.StoreDate{Date: date}}
+	return account_api.StoreChangelog{
+		Version: v,
+		Text:    text,
+		CreationDate: account_api.StoreDate{
+			Date: date,
+		},
+	}
 }
 
 func TestLoadExtensionChangelogs(t *testing.T) {
@@ -48,7 +58,13 @@ func TestLoadExtensionChangelogs(t *testing.T) {
 	results := []ExtensionResult{
 		updateResult("SwagDemo", "1.0.0", "2.1.0"),
 		updateResult("NoUpdate", "3.0.0", "3.0.0"),
-		{Extension: InstalledExtension{Name: "NoRelease", Version: "1.0.0"}, Status: ExtBlocked},
+		{
+			Extension: InstalledExtension{
+				Name:    "NoRelease",
+				Version: "1.0.0",
+			},
+			Status: ExtBlocked,
+		},
 	}
 
 	changelogs := u.LoadExtensionChangelogs(t.Context(), "6.7.11.0", results)
@@ -108,7 +124,11 @@ func TestReportIncludesChangelogs(t *testing.T) {
 			To:        "2.0.0",
 			StoreLink: "https://store.shopware.com/swag-demo.html",
 			Entries: []ChangelogEntry{
-				{Version: "2.0.0", Date: "2026-01-15", Text: "Major rework"},
+				{
+					Version: "2.0.0",
+					Date:    "2026-01-15",
+					Text:    "Major rework",
+				},
 			},
 		}},
 	})

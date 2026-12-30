@@ -104,5 +104,8 @@ func OpenOutput(path string, compression Compression) (io.WriteCloser, string, e
 	case CompressionNone:
 	}
 
-	return &output{Writer: w, closers: closers}, path, nil
+	return &output{
+		Writer:  w,
+		closers: closers,
+	}, path, nil
 }

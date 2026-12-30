@@ -377,14 +377,18 @@ type domainChange struct {
 // persist saves the new domain machine-wide without touching the OS resolver,
 // used in manual mode where the user applies the resolver change themselves.
 func (c *domainChange) persist() error {
-	return proxy.SaveSettings(proxy.Settings{Domain: c.requested})
+	return proxy.SaveSettings(proxy.Settings{
+		Domain: c.requested,
+	})
 }
 
 // commit persists the new domain and removes the previous domain's resolver
 // configuration (best-effort; it is harmless but useless once the settings
 // point elsewhere).
 func (c *domainChange) commit(ctx context.Context) error {
-	if err := proxy.SaveSettings(proxy.Settings{Domain: c.requested}); err != nil {
+	if err := proxy.SaveSettings(proxy.Settings{
+		Domain: c.requested,
+	}); err != nil {
 		return err
 	}
 
@@ -426,7 +430,10 @@ func resolveDomainFlag(cmd *cobra.Command) (string, *domainChange, error) {
 		return "", nil, fmt.Errorf("cannot change the proxy domain while %d project(s) are registered, run \"shopware-cli project proxy teardown\" first", len(reg.Projects))
 	}
 
-	return requested, &domainChange{previous: settings.BaseDomain(), requested: requested}, nil
+	return requested, &domainChange{
+		previous:  settings.BaseDomain(),
+		requested: requested,
+	}, nil
 }
 
 func init() {

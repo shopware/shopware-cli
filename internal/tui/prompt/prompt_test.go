@@ -15,9 +15,18 @@ func threeChoices() *Overlay {
 		Title:   "Leaving",
 		Message: "Really?",
 		Choices: []Choice{
-			{ID: "stop", Label: "Stop & quit"},
-			{ID: "quit", Label: "Quit, keep running"},
-			{ID: "cancel", Label: "Cancel"},
+			{
+				ID:    "stop",
+				Label: "Stop & quit",
+			},
+			{
+				ID:    "quit",
+				Label: "Quit, keep running",
+			},
+			{
+				ID:    "cancel",
+				Label: "Cancel",
+			},
 		},
 	})
 }
@@ -31,42 +40,71 @@ func TestPrompt_DefaultsToFirstChoice(t *testing.T) {
 	assert.Equal(t, 0, o.selected)
 
 	// Out-of-range default falls back to the first choice.
-	o = New(Options{Choices: []Choice{{ID: "a", Label: "A"}}, Default: 5})
+	o = New(Options{
+		Choices: []Choice{{
+			ID:    "a",
+			Label: "A",
+		}},
+		Default: 5,
+	})
 	assert.Equal(t, 0, o.selected)
 }
 
 func TestPrompt_ArrowsMoveAndClamp(t *testing.T) {
 	o := threeChoices()
 
-	press(o, tea.Key{Code: tea.KeyRight})
+	press(o, tea.Key{
+		Code: tea.KeyRight,
+	})
 	assert.Equal(t, 1, o.selected)
-	press(o, tea.Key{Code: tea.KeyRight})
-	press(o, tea.Key{Code: tea.KeyRight})
+	press(o, tea.Key{
+		Code: tea.KeyRight,
+	})
+	press(o, tea.Key{
+		Code: tea.KeyRight,
+	})
 	assert.Equal(t, 2, o.selected, "right must clamp at the last choice")
 
-	press(o, tea.Key{Code: tea.KeyLeft})
+	press(o, tea.Key{
+		Code: tea.KeyLeft,
+	})
 	assert.Equal(t, 1, o.selected)
-	press(o, tea.Key{Code: 'h', Text: "h"})
-	press(o, tea.Key{Code: 'h', Text: "h"})
+	press(o, tea.Key{
+		Code: 'h',
+		Text: "h",
+	})
+	press(o, tea.Key{
+		Code: 'h',
+		Text: "h",
+	})
 	assert.Equal(t, 0, o.selected, "left must clamp at the first choice")
 
-	press(o, tea.Key{Code: 'l', Text: "l"})
+	press(o, tea.Key{
+		Code: 'l',
+		Text: "l",
+	})
 	assert.Equal(t, 1, o.selected, "'l' advances the selection")
 }
 
 func TestPrompt_TabWraps(t *testing.T) {
 	o := threeChoices()
 	for _, want := range []int{1, 2, 0} {
-		press(o, tea.Key{Code: tea.KeyTab})
+		press(o, tea.Key{
+			Code: tea.KeyTab,
+		})
 		assert.Equal(t, want, o.selected)
 	}
 }
 
 func TestPrompt_EnterEmitsSelectedChoice(t *testing.T) {
 	o := threeChoices()
-	press(o, tea.Key{Code: tea.KeyRight})
+	press(o, tea.Key{
+		Code: tea.KeyRight,
+	})
 
-	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Nil(t, next, "enter should dismiss the prompt")
 	require.NotNil(t, cmd)
 
@@ -79,7 +117,9 @@ func TestPrompt_EnterEmitsSelectedChoice(t *testing.T) {
 func TestPrompt_EscEmitsEmptyChoice(t *testing.T) {
 	o := threeChoices()
 
-	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}))
+	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEscape,
+	}))
 	assert.Nil(t, next, "esc should dismiss the prompt")
 	require.NotNil(t, cmd)
 
@@ -90,9 +130,13 @@ func TestPrompt_EscEmitsEmptyChoice(t *testing.T) {
 }
 
 func TestPrompt_DefaultsYesNo(t *testing.T) {
-	o := New(Options{Title: "Sure?"})
+	o := New(Options{
+		Title: "Sure?",
+	})
 
-	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Nil(t, next)
 	res := cmd().(ResultMsg)
 	assert.Equal(t, "confirm", res.ID, "default overlay ID")

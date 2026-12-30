@@ -11,7 +11,9 @@ import (
 func makeOptions(n int) []SelectOption {
 	opts := make([]SelectOption, n)
 	for i := range opts {
-		opts[i] = SelectOption{Label: "v" + strconv.Itoa(i)}
+		opts[i] = SelectOption{
+			Label: "v" + strconv.Itoa(i),
+		}
 	}
 	return opts
 }

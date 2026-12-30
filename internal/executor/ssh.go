@@ -276,11 +276,37 @@ func (s *SSHExecutor) WithEnv(env map[string]string) Executor {
 		}
 	}
 
-	return &SSHExecutor{host: s.host, user: s.user, port: s.port, directory: s.directory, identityFile: s.identityFile, phpBinary: s.phpBinary, phpArgs: s.phpArgs, env: mergeEnv(s.env, env), projectRoot: s.projectRoot, relDir: s.relDir, shopCfg: s.shopCfg, envCfg: s.envCfg}
+	return &SSHExecutor{
+		host:         s.host,
+		user:         s.user,
+		port:         s.port,
+		directory:    s.directory,
+		identityFile: s.identityFile,
+		phpBinary:    s.phpBinary,
+		phpArgs:      s.phpArgs,
+		env:          mergeEnv(s.env, env),
+		projectRoot:  s.projectRoot,
+		relDir:       s.relDir,
+		shopCfg:      s.shopCfg,
+		envCfg:       s.envCfg,
+	}
 }
 
 func (s *SSHExecutor) WithRelDir(relDir string) Executor {
-	return &SSHExecutor{host: s.host, user: s.user, port: s.port, directory: s.directory, identityFile: s.identityFile, phpBinary: s.phpBinary, phpArgs: s.phpArgs, env: s.env, projectRoot: s.projectRoot, relDir: relDir, shopCfg: s.shopCfg, envCfg: s.envCfg}
+	return &SSHExecutor{
+		host:         s.host,
+		user:         s.user,
+		port:         s.port,
+		directory:    s.directory,
+		identityFile: s.identityFile,
+		phpBinary:    s.phpBinary,
+		phpArgs:      s.phpArgs,
+		env:          s.env,
+		projectRoot:  s.projectRoot,
+		relDir:       relDir,
+		shopCfg:      s.shopCfg,
+		envCfg:       s.envCfg,
+	}
 }
 
 func (s *SSHExecutor) AdminAPIClient(ctx context.Context) (*adminSdk.Client, error) {
@@ -480,7 +506,13 @@ func dialViaSSH(_ context.Context, sshArgs []string, target, addr string) (net.C
 		return nil, fmt.Errorf("starting ssh tunnel: %w", err)
 	}
 
-	return &sshTunnelConn{addr: addr, stdin: stdin, stdout: stdout, cmd: cmd, stderr: &stderr}, nil
+	return &sshTunnelConn{
+		addr:   addr,
+		stdin:  stdin,
+		stdout: stdout,
+		cmd:    cmd,
+		stderr: &stderr,
+	}, nil
 }
 
 // sshTunnelConn adapts an `ssh -W` process to net.Conn.

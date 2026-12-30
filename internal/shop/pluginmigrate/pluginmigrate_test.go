@@ -31,7 +31,9 @@ type fakeExecutor struct {
 }
 
 func shellProcess(ctx context.Context, script string) *executor.Process {
-	return &executor.Process{Cmd: exec.CommandContext(ctx, "sh", "-c", script)}
+	return &executor.Process{
+		Cmd: exec.CommandContext(ctx, "sh", "-c", script),
+	}
 }
 
 func (f *fakeExecutor) ComposerCommand(ctx context.Context, args ...string) *executor.Process {
@@ -165,8 +167,10 @@ func TestScanSkipsComposerManagedPathPlugins(t *testing.T) {
 	}.String())
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testhelper.ComposerLock(
 		testhelper.LockPackage{
-			Name: "acme/custom-plugin", Version: "1.0.0", Type: "shopware-platform-plugin",
-			Dist: map[string]string{"type": "path", "url": "custom/static-plugins/MyCustomPlugin"},
+			Name:    "acme/custom-plugin",
+			Version: "1.0.0",
+			Type:    "shopware-platform-plugin",
+			Dist:    map[string]string{"type": "path", "url": "custom/static-plugins/MyCustomPlugin"},
 		},
 	))
 
@@ -205,7 +209,9 @@ func TestBuildPlanClassifiesExtensions(t *testing.T) {
 	dir := setupProject(t)
 	scanned := NewPluginMigrator(dir, nil).Scan(t.Context())
 
-	plan := BuildPlan(scanned, Availability{Store: storeSet()})
+	plan := BuildPlan(scanned, Availability{
+		Store: storeSet(),
+	})
 
 	require.Len(t, plan.Extensions, 2)
 	assert.True(t, plan.AddStoreRepository)
@@ -234,7 +240,9 @@ func TestBuildPlanWithoutTokenManagesEverythingLocally(t *testing.T) {
 }
 
 func TestBuildPlanUnsupportedWithoutComposerName(t *testing.T) {
-	plan := BuildPlan([]ScannedExtension{{Name: "NoComposer"}}, Availability{})
+	plan := BuildPlan([]ScannedExtension{{
+		Name: "NoComposer",
+	}}, Availability{})
 
 	require.Len(t, plan.Extensions, 1)
 	assert.Equal(t, ActionUnsupported, plan.Extensions[0].Kind)
@@ -328,7 +336,9 @@ func TestFetchPublishedVersionsUsesConfiguredRepository(t *testing.T) {
 func TestRunMigratesProject(t *testing.T) {
 	dir := setupProject(t)
 	m := NewPluginMigrator(dir, trueExecutor())
-	plan := BuildPlan(m.Scan(t.Context()), Availability{Store: storeSet()})
+	plan := BuildPlan(m.Scan(t.Context()), Availability{
+		Store: storeSet(),
+	})
 
 	events := collectEvents(t, m.Run(t.Context(), plan, "secret-token"))
 	require.Equal(t, StateOK, finalEvent(t, events).State)
@@ -360,7 +370,9 @@ func TestRunFailingRequireRollsBack(t *testing.T) {
 		return shellProcess(ctx, "echo boom >&2; exit 2")
 	}
 	m := NewPluginMigrator(dir, exec)
-	plan := BuildPlan(m.Scan(t.Context()), Availability{Store: storeSet()})
+	plan := BuildPlan(m.Scan(t.Context()), Availability{
+		Store: storeSet(),
+	})
 
 	events := collectEvents(t, m.Run(t.Context(), plan, "secret-token"))
 	final := finalEvent(t, events)
@@ -411,7 +423,12 @@ func TestBackupRestrictsSensitiveFilePermissions(t *testing.T) {
 func TestConsumeRunEventsReturnsFailureThatAlsoHasOutput(t *testing.T) {
 	runErr := errors.New("migration failed")
 	events := make(chan StepEvent, 1)
-	events <- StepEvent{Step: StepFinished, State: StateFail, Line: "rollback detail", Err: runErr}
+	events <- StepEvent{
+		Step:  StepFinished,
+		State: StateFail,
+		Line:  "rollback detail",
+		Err:   runErr,
+	}
 	close(events)
 
 	var out bytes.Buffer
@@ -439,7 +456,9 @@ func TestRunHeadlessNothingToDo(t *testing.T) {
 	m := headlessMigrator(dir, trueExecutor(), nil, nil)
 
 	var out bytes.Buffer
-	require.NoError(t, m.RunHeadless(t.Context(), HeadlessOptions{Out: &out}))
+	require.NoError(t, m.RunHeadless(t.Context(), HeadlessOptions{
+		Out: &out,
+	}))
 	assert.Contains(t, ansi.Strip(out.String()), "already managed through Composer")
 }
 
@@ -448,7 +467,10 @@ func TestRunHeadlessInvalidToken(t *testing.T) {
 	m := headlessMigrator(dir, trueExecutor(), nil, errors.New("401 unauthorized"))
 
 	var out bytes.Buffer
-	err := m.RunHeadless(t.Context(), HeadlessOptions{Token: "bad", Out: &out})
+	err := m.RunHeadless(t.Context(), HeadlessOptions{
+		Token: "bad",
+		Out:   &out,
+	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "SHOPWARE_PACKAGIST_TOKEN")
 }
@@ -460,7 +482,11 @@ func TestRunHeadlessDryRun(t *testing.T) {
 	m := headlessMigrator(dir, trueExecutor(), storeSet(), nil)
 
 	var out bytes.Buffer
-	require.NoError(t, m.RunHeadless(t.Context(), HeadlessOptions{Token: "tok", DryRun: true, Out: &out}))
+	require.NoError(t, m.RunHeadless(t.Context(), HeadlessOptions{
+		Token:  "tok",
+		DryRun: true,
+		Out:    &out,
+	}))
 
 	content := ansi.Strip(out.String())
 	assert.Contains(t, content, "StorePlugin")
@@ -479,7 +505,9 @@ func TestRunHeadlessWithoutTokenExecutes(t *testing.T) {
 	m := headlessMigrator(dir, trueExecutor(), nil, nil)
 
 	var out bytes.Buffer
-	require.NoError(t, m.RunHeadless(t.Context(), HeadlessOptions{Out: &out}))
+	require.NoError(t, m.RunHeadless(t.Context(), HeadlessOptions{
+		Out: &out,
+	}))
 
 	content := ansi.Strip(out.String())
 	assert.Contains(t, content, "No SHOPWARE_PACKAGIST_TOKEN set")
@@ -500,7 +528,9 @@ func TestRunHeadlessFailingRequireReportsRestore(t *testing.T) {
 	m := headlessMigrator(dir, exec, nil, nil)
 
 	var out bytes.Buffer
-	err := m.RunHeadless(t.Context(), HeadlessOptions{Out: &out})
+	err := m.RunHeadless(t.Context(), HeadlessOptions{
+		Out: &out,
+	})
 	require.Error(t, err)
 	assert.Contains(t, ansi.Strip(out.String()), "were restored")
 }
@@ -508,14 +538,18 @@ func TestRunHeadlessFailingRequireReportsRestore(t *testing.T) {
 func TestRunHeadlessNothingActionable(t *testing.T) {
 	dir := t.TempDir()
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.json"),
-		testhelper.ComposerJSON{Require: map[string]string{"shopware/core": "6.6.10.3"}}.String())
+		testhelper.ComposerJSON{
+			Require: map[string]string{"shopware/core": "6.6.10.3"},
+		}.String())
 	// An extension without a composer package name cannot be migrated.
 	testhelper.WriteFile(t, filepath.Join(dir, "custom", "plugins", "Broken", "composer.json"),
 		testhelper.PluginComposer("", "1.0.0", `Broken\Broken`).String())
 	m := headlessMigrator(dir, trueExecutor(), nil, nil)
 
 	var out bytes.Buffer
-	err := m.RunHeadless(t.Context(), HeadlessOptions{Out: &out})
+	err := m.RunHeadless(t.Context(), HeadlessOptions{
+		Out: &out,
+	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "none of the extensions can be migrated automatically")
 }

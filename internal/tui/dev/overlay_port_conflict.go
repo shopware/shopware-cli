@@ -36,8 +36,14 @@ func newPortConflictPrompt(conflicts []dockerpkg.PortConflict) *prompt.Overlay {
 		Message: message,
 		Danger:  true,
 		Choices: []prompt.Choice{
-			{ID: portConflictRandom, Label: "Use random free ports"},
-			{ID: portConflictQuit, Label: "Quit"},
+			{
+				ID:    portConflictRandom,
+				Label: "Use random free ports",
+			},
+			{
+				ID:    portConflictQuit,
+				Label: "Quit",
+			},
 		},
 	})
 }

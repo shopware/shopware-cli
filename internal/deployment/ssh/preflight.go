@@ -51,7 +51,10 @@ func (s *SSH) DeploymentPreflight(ctx context.Context, artifact Deployment, acti
 		if !info.Mode().IsRegular() {
 			return preview, errors.New("cannot use deployment archive: it must be a regular file")
 		}
-		target.Fields = append(target.Fields, PreflightField{Label: "Role", Value: "Deployment Helper host"})
+		target.Fields = append(target.Fields, PreflightField{
+			Label: "Role",
+			Value: "Deployment Helper host",
+		})
 	}
 	preview.Targets = []PreflightTarget{target}
 	return preview, nil
@@ -140,7 +143,10 @@ func (g *sshGroup) DeploymentPreflight(ctx context.Context, artifact Deployment,
 			return Preflight{}, fmt.Errorf("cannot preview SSH target %s: %w", host.name, err)
 		}
 		if action == PreflightRollout && i == g.migration {
-			target.Fields = append(target.Fields, PreflightField{Label: "Role", Value: "Deployment Helper host"})
+			target.Fields = append(target.Fields, PreflightField{
+				Label: "Role",
+				Value: "Deployment Helper host",
+			})
 		}
 		preview.Targets = append(preview.Targets, target)
 	}

@@ -21,7 +21,11 @@ import (
 func writeLockWithCore(t *testing.T, dir, phpRequire string) {
 	t.Helper()
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "shopware/core", Version: "v6.6.10.0", Require: map[string]string{"php": phpRequire}},
+		testhelper.LockPackage{
+			Name:    "shopware/core",
+			Version: "v6.6.10.0",
+			Require: map[string]string{"php": phpRequire},
+		},
 	))
 }
 
@@ -59,7 +63,9 @@ func TestMigrationWizardAdminUser_EnterOnUsernameFocusesPassword(t *testing.T) {
 	sg.step = migrationStepAdminUser
 	sg.Focus(tui.CredFocusUsername)
 
-	out, _ := sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	out, _ := sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Equal(t, migrationStepAdminUser, out.step, "should stay on the admin account step")
 	assert.Equal(t, tui.CredFocusPassword, out.FocusTarget())
 	assert.Equal(t, tui.CredFocusPassword, out.FocusTarget())
@@ -71,7 +77,9 @@ func TestMigrationWizardAdminUser_ShortPasswordBlocksAdvance(t *testing.T) {
 	sg.Focus(tui.CredFocusPassword)
 	sg.SetPassword("shopwar")
 
-	out, _ := sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	out, _ := sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Equal(t, migrationStepAdminUser, out.step, "should stay on the admin account step")
 	assert.NotEmpty(t, out.PasswordErr(), "should set a validation error")
 }
@@ -82,7 +90,9 @@ func TestMigrationWizardAdminUser_ValidPasswordAdvances(t *testing.T) {
 	sg.Focus(tui.CredFocusPassword)
 	sg.SetPassword("shopware")
 
-	out, _ := sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	out, _ := sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Equal(t, migrationStepDockerPHP, out.step)
 	assert.Empty(t, out.PasswordErr())
 }
@@ -92,10 +102,15 @@ func TestMigrationWizardAdminUser_TypingClearsError(t *testing.T) {
 	sg.step = migrationStepAdminUser
 	sg.Focus(tui.CredFocusPassword)
 	sg.SetPassword("short")
-	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.NotEmpty(t, sg.PasswordErr())
 
-	out, _ := sg.update(tea.KeyPressMsg(tea.Key{Code: 'x', Text: "x"}))
+	out, _ := sg.update(tea.KeyPressMsg(tea.Key{
+		Code: 'x',
+		Text: "x",
+	}))
 	assert.Empty(t, out.PasswordErr())
 }
 
@@ -104,15 +119,21 @@ func TestMigrationWizardAdminUser_TabNavigatesFocus(t *testing.T) {
 	sg.step = migrationStepAdminUser
 	sg.Focus(tui.CredFocusUsername)
 
-	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab}))
+	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyTab,
+	}))
 	assert.Equal(t, tui.CredFocusPassword, sg.FocusTarget())
 	assert.Equal(t, tui.CredFocusPassword, sg.FocusTarget())
 
-	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab}))
+	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyTab,
+	}))
 	assert.Equal(t, tui.CredFocusShowPassword, sg.FocusTarget())
 
 	// Tab past the switch stays on the switch.
-	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab}))
+	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyTab,
+	}))
 	assert.Equal(t, tui.CredFocusShowPassword, sg.FocusTarget())
 }
 
@@ -121,11 +142,15 @@ func TestMigrationWizardAdminUser_SpaceOnSwitchTogglesEcho(t *testing.T) {
 	sg.step = migrationStepAdminUser
 	sg.Focus(tui.CredFocusShowPassword)
 
-	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeySpace}))
+	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeySpace,
+	}))
 	assert.False(t, sg.PasswordMasked())
 	assert.Equal(t, migrationStepAdminUser, sg.step)
 
-	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeySpace}))
+	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeySpace,
+	}))
 	assert.True(t, sg.PasswordMasked())
 }
 
@@ -134,7 +159,9 @@ func TestMigrationWizardAdminUser_EnterOnSwitchContinues(t *testing.T) {
 	sg.step = migrationStepAdminUser
 	sg.Focus(tui.CredFocusShowPassword)
 
-	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	sg, _ = sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Equal(t, migrationStepDockerPHP, sg.step)
 	assert.True(t, sg.PasswordMasked(), "enter must not toggle the switch")
 }
@@ -151,7 +178,9 @@ func TestMigrationWizardReview_QuitButtonQuits(t *testing.T) {
 		watchers:        make(map[string]*watcherHandle),
 	}
 
-	_, cmd := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	_, cmd := m.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.NotNil(t, cmd, "Enter on Quit button should yield a cmd")
 	_, isQuit := cmd().(tea.QuitMsg)
 	assert.True(t, isQuit, "Enter on Quit button should emit tea.QuitMsg")
@@ -170,7 +199,9 @@ func TestMigrationWizardReview_SaveButtonDoesNotQuit(t *testing.T) {
 		watchers:        make(map[string]*watcherHandle),
 	}
 
-	updated, cmd := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	updated, cmd := m.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	// Should have transitioned to the done step, not quit.
 	if cmd != nil {
 		_, isQuit := cmd().(tea.QuitMsg)
@@ -183,7 +214,10 @@ func TestMergeLocalProfilerSecrets(t *testing.T) {
 	t.Run("copies blackfire and tideways onto runtime config", func(t *testing.T) {
 		dst := &shop.Config{
 			Docker: &shop.ConfigDocker{
-				PHP: &shop.ConfigDockerPHP{Version: "8.3", Profiler: "blackfire"},
+				PHP: &shop.ConfigDockerPHP{
+					Version:  "8.3",
+					Profiler: "blackfire",
+				},
 			},
 		}
 		src := &shop.Config{
@@ -208,7 +242,9 @@ func TestMergeLocalProfilerSecrets(t *testing.T) {
 		dst := &shop.Config{}
 		src := &shop.Config{
 			Docker: &shop.ConfigDocker{
-				PHP: &shop.ConfigDockerPHP{TidewaysAPIKey: "key"},
+				PHP: &shop.ConfigDockerPHP{
+					TidewaysAPIKey: "key",
+				},
 			},
 		}
 		mergeLocalProfilerSecrets(dst, src)
@@ -218,7 +254,13 @@ func TestMergeLocalProfilerSecrets(t *testing.T) {
 	})
 
 	t.Run("nil src is a no-op", func(t *testing.T) {
-		dst := &shop.Config{Docker: &shop.ConfigDocker{PHP: &shop.ConfigDockerPHP{Version: "8.4"}}}
+		dst := &shop.Config{
+			Docker: &shop.ConfigDocker{
+				PHP: &shop.ConfigDockerPHP{
+					Version: "8.4",
+				},
+			},
+		}
 		mergeLocalProfilerSecrets(dst, nil)
 		assert.Equal(t, "8.4", dst.Docker.PHP.Version)
 		assert.Empty(t, dst.Docker.PHP.BlackfireServerID)
@@ -285,7 +327,11 @@ func TestEnsureDeploymentHelper_MissingComposerJson(t *testing.T) {
 func TestResolvePHPVersions_PlatformFallback(t *testing.T) {
 	dir := t.TempDir()
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "shopware/platform", Version: "v6.5.0.0", Require: map[string]string{"php": ">=8.2"}},
+		testhelper.LockPackage{
+			Name:    "shopware/platform",
+			Version: "v6.5.0.0",
+			Require: map[string]string{"php": ">=8.2"},
+		},
 	))
 
 	versions, _, constraint := resolvePHPVersions(dir)
@@ -340,7 +386,9 @@ func TestMigrationWizardApplyToConfig(t *testing.T) {
 }
 
 func TestMigrationWizardApplyToConfig_PreservesExistingURL(t *testing.T) {
-	cfg := &shop.Config{URL: "https://myshop.example.com"}
+	cfg := &shop.Config{
+		URL: "https://myshop.example.com",
+	}
 	sg := newMigrationWizard("")
 
 	sg.applyToConfig(cfg)
@@ -407,7 +455,9 @@ func TestMigrationWizardDockerPHPAdvancesToReview(t *testing.T) {
 	sg := newMigrationWizard("")
 	sg.step = migrationStepDockerPHP
 
-	next, _ := sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	next, _ := sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Equal(t, migrationStepReview, next.step)
 }
 
@@ -416,7 +466,9 @@ func TestMigrationWizardWelcome_EnterSetsStartedAt(t *testing.T) {
 	sg.confirmYes = true
 
 	before := time.Now()
-	next, _ := sg.update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	next, _ := sg.update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	after := time.Now()
 
 	assert.False(t, next.startedAt.IsZero(), "startedAt should be set after Enter on welcome")
@@ -425,10 +477,17 @@ func TestMigrationWizardWelcome_EnterSetsStartedAt(t *testing.T) {
 }
 
 func TestMigrationWizardFitsA100x30Terminal(t *testing.T) {
-	ctx := app.Context{Width: 100, Height: 30, MainHeight: 28}
+	ctx := app.Context{
+		Width:      100,
+		Height:     30,
+		MainHeight: 28,
+	}
 
 	for _, step := range []migrationStep{migrationStepWelcome, migrationStepAdminUser, migrationStepDockerPHP, migrationStepReview, migrationStepDone} {
-		m := Model{phase: phaseMigrationWizard, migrationWizard: newMigrationWizard("")}
+		m := Model{
+			phase:           phaseMigrationWizard,
+			migrationWizard: newMigrationWizard(""),
+		}
 		m.migrationWizard.step = step
 
 		view := m.View(ctx)

@@ -37,7 +37,9 @@ type PHPConstraint struct {
 // NewPHPConstraint constructs a PHPConstraint from one or more composer-style
 // constraint strings. Empty strings are accepted and treated as "no constraint".
 func NewPHPConstraint(constraints ...string) *PHPConstraint {
-	return &PHPConstraint{raw: constraints}
+	return &PHPConstraint{
+		raw: constraints,
+	}
 }
 
 // SupportedVersions returns the entries from SupportedPHPVersions that satisfy

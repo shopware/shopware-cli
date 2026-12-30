@@ -96,7 +96,9 @@ func validateDockerChoice(choice string, dockerMissing []system.MissingDependenc
 func dockerUnavailableError(missing []system.MissingDependency) error {
 	dockerHint := "re-run with " + tui.BoldText.Render("--docker")
 	fmt.Fprintln(os.Stderr, system.RenderMissingDependencies(true, missing, "create a Shopware project", dockerHint))
-	return &system.MissingDependenciesError{Missing: missing}
+	return &system.MissingDependenciesError{
+		Missing: missing,
+	}
 }
 
 func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repository.Version, filteredVersions []*version.Version) error { //nolint:gocyclo
@@ -120,7 +122,10 @@ func runCreateForm(cmd *cobra.Command, opts *createOptions, releases []repositor
 			minorGroups[idx].versions = append(minorGroups[idx].versions, v.String())
 		} else {
 			minorIndex[key] = len(minorGroups)
-			minorGroups = append(minorGroups, minorGroup{label: key, versions: []string{v.String()}})
+			minorGroups = append(minorGroups, minorGroup{
+				label:    key,
+				versions: []string{v.String()},
+			})
 		}
 	}
 

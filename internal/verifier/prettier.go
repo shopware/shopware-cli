@@ -46,22 +46,30 @@ func (p Prettier) Check(ctx context.Context, config ToolConfig, execution *ToolE
 
 func (p Prettier) Format(ctx context.Context, config ToolConfig, execution *ToolExecution, dryRun bool) ToolSummary {
 	if len(config.SourceDirectories) == 0 {
-		return ToolSummary{SkipReason: "no source directories"}
+		return ToolSummary{
+			SkipReason: "no source directories",
+		}
 	}
 	runDirectories(ctx, config.SourceDirectories, func(directory string) {
 		ignore, err := os.CreateTemp(directory, ".shopware-cli-prettier-ignore-*")
 		if err != nil {
-			execution.Fail(&ToolError{Err: fmt.Errorf("cannot create prettier ignore file: %w", err)})
+			execution.Fail(&ToolError{
+				Err: fmt.Errorf("cannot create prettier ignore file: %w", err),
+			})
 			return
 		}
 		defer func() {
 			if err := os.Remove(ignore.Name()); err != nil && !errors.Is(err, os.ErrNotExist) {
-				execution.Fail(&ToolError{Err: fmt.Errorf("cannot remove prettier ignore file: %w", err)})
+				execution.Fail(&ToolError{
+					Err: fmt.Errorf("cannot remove prettier ignore file: %w", err),
+				})
 			}
 		}()
 		_, writeErr := ignore.WriteString(ignoredPaths)
 		if err := errors.Join(writeErr, ignore.Close()); err != nil {
-			execution.Fail(&ToolError{Err: fmt.Errorf("cannot write prettier ignore file: %w", err)})
+			execution.Fail(&ToolError{
+				Err: fmt.Errorf("cannot write prettier ignore file: %w", err),
+			})
 			return
 		}
 		// Pass the ignore file relative to the working directory: Prettier matches patterns relative
@@ -109,9 +117,10 @@ func (p Prettier) Format(ctx context.Context, config ToolConfig, execution *Tool
 				continue
 			}
 			execution.AddFindings(validation.CheckResult{
-				Path:     validation.NormalizeSourcePath(filePath, config.RootDir),
-				Message:  "Formatting violations found. Run format without dry-run to resolve them.",
-				Severity: validation.SeverityError, Identifier: "prettier/format",
+				Path:       validation.NormalizeSourcePath(filePath, config.RootDir),
+				Message:    "Formatting violations found. Run format without dry-run to resolve them.",
+				Severity:   validation.SeverityError,
+				Identifier: "prettier/format",
 			})
 		}
 		if len(changedFiles) > 0 {
@@ -119,7 +128,9 @@ func (p Prettier) Format(ctx context.Context, config ToolConfig, execution *Tool
 		}
 	})
 	if !dryRun {
-		return ToolSummary{ChangeAction: ChangeActionFormatted}
+		return ToolSummary{
+			ChangeAction: ChangeActionFormatted,
+		}
 	}
 	return ToolSummary{}
 }
@@ -179,7 +190,9 @@ func (p Prettier) Parse(output string) (PrettierOutput, error) {
 		return PrettierOutput{}, errors.Join(parsingErrors...)
 	}
 
-	return PrettierOutput{Files: files}, nil
+	return PrettierOutput{
+		Files: files,
+	}, nil
 }
 
 func init() {

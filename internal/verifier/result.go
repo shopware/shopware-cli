@@ -92,7 +92,10 @@ func RunTools[T Tool](
 			} else {
 				finish(nil)
 			}
-			results[i] = validation.ToolReport{ToolResult: result, Findings: collected}
+			results[i] = validation.ToolReport{
+				ToolResult: result,
+				Findings:   collected,
+			}
 		})
 	}
 	group.Wait()
@@ -114,7 +117,9 @@ func RunTools[T Tool](
 		tracking.SetCommandTag(tracking.TagCPUMS, strconv.FormatInt(time.Duration(cpuTime.Load()).Milliseconds(), 10))
 	}
 	for _, result := range skipped {
-		results = append(results, validation.ToolReport{ToolResult: result})
+		results = append(results, validation.ToolReport{
+			ToolResult: result,
+		})
 	}
 	return results
 }

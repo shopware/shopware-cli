@@ -110,7 +110,10 @@ func ReportTools(tools []ToolReport, reportingFormat, title string) error {
 		return err
 	}
 	if len(failedTools) > 0 || len(toolsWithErrorFindings) > 0 {
-		return &ToolReportError{FailedTools: failedTools, ToolsWithErrorFindings: toolsWithErrorFindings}
+		return &ToolReportError{
+			FailedTools:            failedTools,
+			ToolsWithErrorFindings: toolsWithErrorFindings,
+		}
 	}
 	return nil
 }
@@ -225,7 +228,13 @@ type GitLabCodeQualityLines struct {
 func doGitLabReport(findings []CheckResult, tools []ToolReport, title string) error {
 	for _, tool := range tools {
 		for _, failure := range tool.Errors {
-			findings = append(findings, CheckResult{Path: ".", Line: 1, Severity: SeverityError, Identifier: tool.Name + "/execution", Message: toolErrorDetail(tool, failure)})
+			findings = append(findings, CheckResult{
+				Path:       ".",
+				Line:       1,
+				Severity:   SeverityError,
+				Identifier: tool.Name + "/execution",
+				Message:    toolErrorDetail(tool, failure),
+			})
 		}
 	}
 
@@ -355,15 +364,28 @@ func doJUnitReport(findings []CheckResult, tools ...ToolReport) error {
 		testCases = append(testCases, testCase)
 	}
 	for _, tool := range tools {
-		testCase := JUnitTestCase{Name: tool.Name, ClassName: "tool"}
+		testCase := JUnitTestCase{
+			Name:      tool.Name,
+			ClassName: "tool",
+		}
 		if tool.Status() == "skipped" {
-			testCase.Skipped = &JUnitTestSkipped{Message: tool.SkipReason}
+			testCase.Skipped = &JUnitTestSkipped{
+				Message: tool.SkipReason,
+			}
 			skipped++
 		}
 
 		if len(tool.Errors) > 0 {
 			for _, failure := range tool.Errors {
-				testCases = append(testCases, JUnitTestCase{Name: tool.Name, ClassName: "tool", Error: &JUnitTestError{Message: failure.Error(), Type: "tool-execution", Content: toolErrorDetail(tool, failure)}})
+				testCases = append(testCases, JUnitTestCase{
+					Name:      tool.Name,
+					ClassName: "tool",
+					Error: &JUnitTestError{
+						Message: failure.Error(),
+						Type:    "tool-execution",
+						Content: toolErrorDetail(tool, failure),
+					},
+				})
 				errors++
 			}
 			continue

@@ -35,7 +35,9 @@ func TestRunHeadlessSkipsWhenInstalled(t *testing.T) {
 	var out bytes.Buffer
 	cfg := &shop.Config{}
 	envCfg := &shop.EnvironmentConfig{}
-	err := RunHeadless(t.Context(), fake, cfg, envCfg, t.TempDir(), HeadlessOptions{Out: &out})
+	err := RunHeadless(t.Context(), fake, cfg, envCfg, t.TempDir(), HeadlessOptions{
+		Out: &out,
+	})
 
 	require.NoError(t, err)
 	plain := ansi.Strip(out.String())
@@ -54,13 +56,20 @@ func TestRunHeadlessInstallsAndPersists(t *testing.T) {
 		},
 	}
 
-	envCfg := &shop.EnvironmentConfig{Type: "docker", URL: "http://localhost:8000"}
-	cfg := &shop.Config{Environments: map[string]*shop.EnvironmentConfig{"local": envCfg}}
+	envCfg := &shop.EnvironmentConfig{
+		Type: "docker",
+		URL:  "http://localhost:8000",
+	}
+	cfg := &shop.Config{
+		Environments: map[string]*shop.EnvironmentConfig{"local": envCfg},
+	}
 
 	var out bytes.Buffer
 	err := RunHeadless(t.Context(), fake, cfg, envCfg, dir, HeadlessOptions{
-		Install: Options{AdminPassword: "secret123"},
-		Out:     &out,
+		Install: Options{
+			AdminPassword: "secret123",
+		},
+		Out: &out,
 	})
 	require.NoError(t, err)
 
@@ -99,7 +108,9 @@ func TestRunHeadlessResumesUnfinishedInstall(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	err = RunHeadless(t.Context(), fake, &shop.Config{}, &shop.EnvironmentConfig{}, dir, HeadlessOptions{Out: &out})
+	err = RunHeadless(t.Context(), fake, &shop.Config{}, &shop.EnvironmentConfig{}, dir, HeadlessOptions{
+		Out: &out,
+	})
 	require.NoError(t, err)
 
 	assert.Contains(t, ansi.Strip(out.String()), ResumeNotice)
@@ -122,7 +133,9 @@ func TestRunHeadlessFailureNamesStep(t *testing.T) {
 	var out bytes.Buffer
 	cfg := &shop.Config{}
 	envCfg := &shop.EnvironmentConfig{}
-	err := RunHeadless(t.Context(), fake, cfg, envCfg, dir, HeadlessOptions{Out: &out})
+	err := RunHeadless(t.Context(), fake, cfg, envCfg, dir, HeadlessOptions{
+		Out: &out,
+	})
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "installing Shopware")
@@ -141,7 +154,9 @@ func TestRunHeadlessValidatesOptions(t *testing.T) {
 	}
 
 	err := RunHeadless(t.Context(), fake, &shop.Config{}, &shop.EnvironmentConfig{}, t.TempDir(), HeadlessOptions{
-		Install: Options{Locale: "xx-XX"},
+		Install: Options{
+			Locale: "xx-XX",
+		},
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unknown locale")
@@ -184,7 +199,9 @@ func TestRunHeadlessWarnsWhenMarkerCannotBeRemoved(t *testing.T) {
 	core, logs := observer.New(zap.WarnLevel)
 	ctx := logging.WithLogger(t.Context(), zap.New(core).Sugar())
 
-	err := RunHeadless(ctx, fake, &shop.Config{}, &shop.EnvironmentConfig{}, dir, HeadlessOptions{Out: &bytes.Buffer{}})
+	err := RunHeadless(ctx, fake, &shop.Config{}, &shop.EnvironmentConfig{}, dir, HeadlessOptions{
+		Out: &bytes.Buffer{},
+	})
 	require.NoError(t, err, "a marker that stays does not fail the installation")
 
 	require.Equal(t, 1, logs.Len())

@@ -325,7 +325,9 @@ func TestConvertServicesXMLFilesKeepsAbsolutelyImportedFiles(t *testing.T) {
 	// extra.xml is passed itself as well, like a file found by its namespace.
 	converted, err := ConvertServicesXMLFiles(t.Context(), services, extra)
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{services: filepath.Join(dir, "services.yaml")}, converted)
+	assert.Equal(t, map[string]string{
+		services: filepath.Join(dir, "services.yaml"),
+	}, converted)
 	assert.FileExists(t, extra)
 
 	content, err := os.ReadFile(filepath.Join(dir, "services.yaml"))

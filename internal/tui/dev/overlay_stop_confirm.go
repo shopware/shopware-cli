@@ -20,9 +20,18 @@ func newStopConfirm() *prompt.Overlay {
 		Message: "Do you also want to stop the running Docker containers?\nEither way you can restart them anytime with shopware-cli project dev.",
 		Danger:  true,
 		Choices: []prompt.Choice{
-			{ID: stopConfirmStop, Label: "Stop containers & quit"},
-			{ID: stopConfirmQuit, Label: "Quit, keep running"},
-			{ID: stopConfirmCancel, Label: "Cancel"},
+			{
+				ID:    stopConfirmStop,
+				Label: "Stop containers & quit",
+			},
+			{
+				ID:    stopConfirmQuit,
+				Label: "Quit, keep running",
+			},
+			{
+				ID:    stopConfirmCancel,
+				Label: "Cancel",
+			},
 		},
 	})
 }

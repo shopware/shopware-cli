@@ -55,7 +55,9 @@ func (r *Runtime) createContainer(ctx context.Context, options runtime.CreateCon
 	}
 
 	// Creation ignores cancellation, so the container is always known.
-	id, err := r.runDetached(ctx, runtime.Options{Stdin: input}, createArgs(name, options, env != "", interactive)...)
+	id, err := r.runDetached(ctx, runtime.Options{
+		Stdin: input,
+	}, createArgs(name, options, env != "", interactive)...)
 
 	if cancelled := ctx.Err(); cancelled != nil {
 		if err == nil {

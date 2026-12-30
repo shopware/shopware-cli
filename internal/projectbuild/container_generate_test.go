@@ -30,21 +30,32 @@ func TestGenerateContainerFiles(t *testing.T) {
 		cfg := &shop.Config{
 			PHPVersion:             tc.configPHP,
 			DisableComposerInstall: true,
-			Build:                  &shop.ConfigBuild{DisableAssetCopy: true},
+			Build: &shop.ConfigBuild{
+				DisableAssetCopy: true,
+			},
 			Environments: map[string]*shop.EnvironmentConfig{
-				"production": {AdminApi: &shop.ConfigAdminApi{Password: "private-password"}},
+				"production": {
+					AdminApi: &shop.ConfigAdminApi{
+						Password: "private-password",
+					},
+				},
 			},
 		}
 		paths, err := GenerateContainerFiles(t.Context(), root, cfg, ContainerOptions{
-			PHPVersion: tc.overridePHP, WithDevDependencies: true,
-			Load: true, Push: true, Tags: []string{"my-shop:test"}, Platform: "linux/amd64",
+			PHPVersion:          tc.overridePHP,
+			WithDevDependencies: true,
+			Load:                true,
+			Push:                true,
+			Tags:                []string{"my-shop:test"},
+			Platform:            "linux/amd64",
 		})
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []string{filepath.Join(root, "Dockerfile"), filepath.Join(root, ".dockerignore")}, paths)
 		data, err := os.ReadFile(filepath.Join(root, "Dockerfile"))
 		require.NoError(t, err)
 		expected, err := shop.ProductionDockerfile(shop.ProductionDockerfileOptions{
-			PHPVersion: tc.wantPHP, WithDevDependencies: true,
+			PHPVersion:          tc.wantPHP,
+			WithDevDependencies: true,
 		})
 		require.NoError(t, err)
 		assert.Equal(t, string(expected), string(data))
@@ -101,7 +112,11 @@ func TestGenerateContainerFilesNeverOverwrites(t *testing.T) {
 
 func TestGenerateContainerFilesInvalidOptionsAndCancellation(t *testing.T) {
 	for _, opts := range []ContainerOptions{
-		{PHPVersion: "invalid"}, {Tags: []string{" "}},
+		{
+			PHPVersion: "invalid",
+		}, {
+			Tags: []string{" "},
+		},
 	} {
 		root := t.TempDir()
 		paths, err := GenerateContainerFiles(t.Context(), root, &shop.Config{}, opts)
@@ -131,7 +146,10 @@ func TestContainerBuildCommand(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			command := ContainerBuildCommand("/project", ContainerOptions{
-				Load: tc.load, Push: tc.push, Tags: []string{"my-shop:release", "my-shop:latest"}, Platform: "linux/amd64",
+				Load:     tc.load,
+				Push:     tc.push,
+				Tags:     []string{"my-shop:release", "my-shop:latest"},
+				Platform: "linux/amd64",
 			})
 			assert.Equal(t, tc.load, strings.Contains(command, " --load"))
 			assert.Equal(t, tc.push, strings.Contains(command, " --push"))
@@ -154,7 +172,9 @@ func TestContainerBuildCommandShellQuoting(t *testing.T) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	root := "/a shop/it's $(printf injected); $HOME"
 	tag := "my-shop:$(printf injected)"
-	command := ContainerBuildCommand(root, ContainerOptions{Tags: []string{tag}})
+	command := ContainerBuildCommand(root, ContainerOptions{
+		Tags: []string{tag},
+	})
 	data, err := exec.CommandContext(t.Context(), "sh", "-c", command).CombinedOutput()
 	require.NoError(t, err)
 	assert.Equal(t, "buildx\nbuild\n--tag\n"+tag+"\n"+root+"\n", string(data))

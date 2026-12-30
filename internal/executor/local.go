@@ -150,11 +150,23 @@ func (l *LocalExecutor) Type() string {
 }
 
 func (l *LocalExecutor) WithEnv(env map[string]string) Executor {
-	return &LocalExecutor{env: mergeEnv(l.env, env), projectRoot: l.projectRoot, relDir: l.relDir, shopCfg: l.shopCfg, envCfg: l.envCfg}
+	return &LocalExecutor{
+		env:         mergeEnv(l.env, env),
+		projectRoot: l.projectRoot,
+		relDir:      l.relDir,
+		shopCfg:     l.shopCfg,
+		envCfg:      l.envCfg,
+	}
 }
 
 func (l *LocalExecutor) WithRelDir(relDir string) Executor {
-	return &LocalExecutor{env: l.env, projectRoot: l.projectRoot, relDir: relDir, shopCfg: l.shopCfg, envCfg: l.envCfg}
+	return &LocalExecutor{
+		env:         l.env,
+		projectRoot: l.projectRoot,
+		relDir:      relDir,
+		shopCfg:     l.shopCfg,
+		envCfg:      l.envCfg,
+	}
 }
 
 func (l *LocalExecutor) AdminAPIClient(ctx context.Context) (*adminSdk.Client, error) {

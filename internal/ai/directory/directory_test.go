@@ -34,16 +34,30 @@ func fixtureDirectory() *Directory {
 	return &Directory{
 		Integrations: []Integration{
 			{
-				Name: "alpha-skill", DisplayName: "Alpha", Type: TypeSkill,
-				Provider: "shopware", Description: "a", Status: StatusActive,
+				Name:          "alpha-skill",
+				DisplayName:   "Alpha",
+				Type:          TypeSkill,
+				Provider:      "shopware",
+				Description:   "a",
+				Status:        StatusActive,
 				Documentation: "https://example.test/a",
-				Delivery:      Delivery{Kind: DeliveryGit, Repository: "shopware/alpha"},
+				Delivery: Delivery{
+					Kind:       DeliveryGit,
+					Repository: "shopware/alpha",
+				},
 			},
 			{
-				Name: "beta-skill", DisplayName: "Beta", Type: TypeSkill,
-				Provider: "shopware", Description: "b", Status: StatusActive,
+				Name:          "beta-skill",
+				DisplayName:   "Beta",
+				Type:          TypeSkill,
+				Provider:      "shopware",
+				Description:   "b",
+				Status:        StatusActive,
 				Documentation: "https://example.test/b",
-				Delivery:      Delivery{Kind: DeliveryGit, Repository: "shopware/beta"},
+				Delivery: Delivery{
+					Kind:       DeliveryGit,
+					Repository: "shopware/beta",
+				},
 			},
 		},
 	}
@@ -58,16 +72,22 @@ func TestListReturnsAll(t *testing.T) {
 func TestListTypeFilter(t *testing.T) {
 	d := fixtureDirectory()
 
-	skills, err := d.List(ListOptions{Type: "skill"})
+	skills, err := d.List(ListOptions{
+		Type: "skill",
+	})
 	require.NoError(t, err)
 	assert.Len(t, skills, 2)
 
 	// "mcp" is a reserved-but-known filter: empty result, no error.
-	mcp, err := d.List(ListOptions{Type: "mcp"})
+	mcp, err := d.List(ListOptions{
+		Type: "mcp",
+	})
 	require.NoError(t, err)
 	assert.Empty(t, mcp)
 
-	_, err = d.List(ListOptions{Type: "bogus"})
+	_, err = d.List(ListOptions{
+		Type: "bogus",
+	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unknown type")
 }
@@ -100,7 +120,9 @@ func TestMeteorMCPEntry(t *testing.T) {
 }
 
 func TestListMCPTypeFromRealDirectory(t *testing.T) {
-	got, err := Load().List(ListOptions{Type: "mcp"})
+	got, err := Load().List(ListOptions{
+		Type: "mcp",
+	})
 	require.NoError(t, err)
 	require.NotEmpty(t, got)
 

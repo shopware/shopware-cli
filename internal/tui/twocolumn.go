@@ -25,7 +25,9 @@ type TwoColumn struct {
 
 // NewTwoColumn creates a two-column layout.
 func NewTwoColumn(opts TwoColumnOptions) TwoColumn {
-	return TwoColumn{opts: opts}
+	return TwoColumn{
+		opts: opts,
+	}
 }
 
 // Render implements the component contract.

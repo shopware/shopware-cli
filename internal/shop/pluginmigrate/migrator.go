@@ -64,7 +64,9 @@ func fetchPackageNames(ctx context.Context, repoURL, token string) (map[string]s
 
 	// Composer keys auth.json bearer tokens by hostname, and go-composer looks
 	// them up the same way.
-	auth := &composer.Auth{BearerAuth: map[string]string{parsed.Host: token}}
+	auth := &composer.Auth{
+		BearerAuth: map[string]string{parsed.Host: token},
+	}
 	packages, err := repository.New(repoURL, auth).GetPackages(ctx)
 	if err != nil {
 		return nil, err

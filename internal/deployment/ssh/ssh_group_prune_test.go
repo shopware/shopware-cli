@@ -50,11 +50,16 @@ esac
 		backend, err := New(t.TempDir(), "", &shop.Config{}, &shop.EnvironmentConfig{
 			Type: "ssh",
 			SSH: &shop.EnvironmentSSHConfig{
-				Host: name + ".invalid", Directory: filepath.Join(bin, name+"-root", "current"), PHPBinary: worker,
+				Host:      name + ".invalid",
+				Directory: filepath.Join(bin, name+"-root", "current"),
+				PHPBinary: worker,
 			},
 		})
 		require.NoError(t, err)
-		hosts = append(hosts, sshHost{name: name, backend: backend.(*SSH)})
+		hosts = append(hosts, sshHost{
+			name:    name,
+			backend: backend.(*SSH),
+		})
 	}
 	group, err := newSSHGroup(hosts, "m-failed", parallelism)
 	require.NoError(t, err)
@@ -69,15 +74,20 @@ func TestSSHGroupPrunePartialFailureAndOptions(t *testing.T) {
 				request := filepath.Join(requests, host.name+".request")
 				t.Cleanup(func() { require.NoError(t, os.Remove(request)) })
 			}
-			options := DeploymentPruneOptions{Keep: 7, DryRun: dryRun}
+			options := DeploymentPruneOptions{
+				Keep:   7,
+				DryRun: dryRun,
+			}
 			result, err := g.PruneDeployments(t.Context(), options)
 			require.ErrorContains(t, err, "host m-failed")
 			assert.ErrorContains(t, err, "cleanup may be partial or unknown")
 			assert.ErrorContains(t, err, "injected cleanup failure")
 			assert.Equal(t, []DeploymentPruneHostResult{
 				{
-					Host:              "a-success",
-					Deployments:       []Deployment{{Reference: "old"}},
+					Host: "a-success",
+					Deployments: []Deployment{{
+						Reference: "old",
+					}},
 					Artifacts:         []string{"old.tar.gz"},
 					RecentDeployments: []string{"previous"},
 				},
@@ -116,7 +126,9 @@ func TestSSHGroupPruneParallelismBound(t *testing.T) {
 
 func TestSSHGroupPruneValidatesBeforeCallingHosts(t *testing.T) {
 	g, requests := fakePruneGroup(t, 2)
-	result, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{Keep: -1})
+	result, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{
+		Keep: -1,
+	})
 	require.ErrorContains(t, err, "must not be negative")
 	assert.Empty(t, result.Hosts)
 	for _, host := range g.hosts {
@@ -144,7 +156,9 @@ func TestSSHGroupPrunePreservesFailedHostProgress(t *testing.T) {
 	result, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{})
 	require.Error(t, err)
 	require.Len(t, result.Hosts, 3)
-	assert.Equal(t, []Deployment{{Reference: "removed"}}, result.Hosts[1].Deployments)
+	assert.Equal(t, []Deployment{{
+		Reference: "removed",
+	}}, result.Hosts[1].Deployments)
 	assert.Equal(t, []string{"unfinished"}, result.Hosts[1].IncompleteDeployments)
 	assert.Equal(t, []string{"unknown metadata"}, result.Hosts[1].ArtifactSkipReasons)
 }
@@ -153,9 +167,16 @@ func TestSSHGroupPruneConfirmedPlans(t *testing.T) {
 	g, requests := fakePruneGroup(t, 2)
 	preview := DeploymentPruneResult{}
 	for _, host := range g.hosts {
-		preview.Hosts = append(preview.Hosts, DeploymentPruneHostResult{Host: host.name, Deployments: []Deployment{{Reference: host.name}}})
+		preview.Hosts = append(preview.Hosts, DeploymentPruneHostResult{
+			Host: host.name,
+			Deployments: []Deployment{{
+				Reference: host.name,
+			}},
+		})
 	}
-	_, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{ExpectedPlan: &preview})
+	_, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{
+		ExpectedPlan: &preview,
+	})
 	require.Error(t, err) // The fake m-failed host always fails.
 	for _, host := range g.hosts {
 		data, err := os.ReadFile(filepath.Join(requests, host.name+".request"))
@@ -163,13 +184,17 @@ func TestSSHGroupPruneConfirmedPlans(t *testing.T) {
 		var options DeploymentPruneOptions
 		require.NoError(t, json.Unmarshal(data, &options))
 		require.NotNil(t, options.ExpectedPlan)
-		assert.Equal(t, []Deployment{{Reference: host.name}}, options.ExpectedPlan.Deployments)
+		assert.Equal(t, []Deployment{{
+			Reference: host.name,
+		}}, options.ExpectedPlan.Deployments)
 	}
 }
 
 func TestSSHGroupPruneMissingConfirmedHost(t *testing.T) {
 	g, requests := fakePruneGroup(t, 2)
-	_, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{ExpectedPlan: &DeploymentPruneResult{}})
+	_, err := g.PruneDeployments(t.Context(), DeploymentPruneOptions{
+		ExpectedPlan: &DeploymentPruneResult{},
+	})
 	require.Error(t, err)
 	for _, host := range g.hosts {
 		assert.NoFileExists(t, filepath.Join(requests, host.name+".request"))

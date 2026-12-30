@@ -56,8 +56,13 @@ func TestCleanupExtensionFolder_RemovesShopwareCliCache(t *testing.T) {
 		name            string
 		additionalPaths []string
 	}{
-		{name: "default exclusions"},
-		{name: "custom exclusions", additionalPaths: []string{"custom-build"}},
+		{
+			name: "default exclusions",
+		},
+		{
+			name:            "custom exclusions",
+			additionalPaths: []string{"custom-build"},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tmpDir := t.TempDir()

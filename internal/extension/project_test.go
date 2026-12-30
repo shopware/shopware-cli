@@ -24,7 +24,11 @@ anonymize:
 `)
 	testhelper.WriteFile(t, filepath.Join(project, "vendor", "swag", "broken", "composer.json"), "{ invalid json")
 	testhelper.WriteFile(t, filepath.Join(project, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "swag/broken", Version: "1.0.0", Type: ComposerTypePlugin},
+		testhelper.LockPackage{
+			Name:    "swag/broken",
+			Version: "1.0.0",
+			Type:    ComposerTypePlugin,
+		},
 	))
 	require.NoError(t, os.MkdirAll(filepath.Join(project, "custom", "plugins", "not-an-extension"), 0o755))
 
@@ -199,7 +203,9 @@ func TestFindAssetSourcesOfProjectYAMLBundles(t *testing.T) {
 	shopCfg := &shop.Config{
 		Build: &shop.ConfigBuild{
 			Bundles: []shop.ConfigProjectBundle{
-				{Path: "src/MyBundle"},
+				{
+					Path: "src/MyBundle",
+				},
 			},
 		},
 	}
@@ -229,7 +235,10 @@ func TestFindAssetSourcesOfProjectYAMLBundleNameOverride(t *testing.T) {
 	shopCfg := &shop.Config{
 		Build: &shop.ConfigBuild{
 			Bundles: []shop.ConfigProjectBundle{
-				{Path: "src/MyBundle", Name: "CustomBundleName"},
+				{
+					Path: "src/MyBundle",
+					Name: "CustomBundleName",
+				},
 			},
 		},
 	}
@@ -256,7 +265,9 @@ func TestFindAssetSourcesOfProjectYAMLBundleDeduplication(t *testing.T) {
 	shopCfg := &shop.Config{
 		Build: &shop.ConfigBuild{
 			Bundles: []shop.ConfigProjectBundle{
-				{Path: "src/MyBundle"},
+				{
+					Path: "src/MyBundle",
+				},
 			},
 		},
 	}

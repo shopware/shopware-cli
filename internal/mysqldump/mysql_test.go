@@ -1272,13 +1272,25 @@ func stagingDumper(t *testing.T) (*Dumper, sqlmock.Sqlmock) {
 		"order_line_item": {
 			Name:       "order_line_item",
 			PrimaryKey: []string{"id"},
-			Columns:    []ColumnSchema{{Name: "id"}, {Name: "product_id", Nullable: true}},
+			Columns: []ColumnSchema{{
+				Name: "id",
+			}, {
+				Name:     "product_id",
+				Nullable: true,
+			}},
 			ForeignKeys: []ForeignKeySchema{
-				{Name: "fk.oli.product", Columns: []string{"product_id"}, ReferencedTable: "product", ReferencedColumns: []string{"id"}},
+				{
+					Name:              "fk.oli.product",
+					Columns:           []string{"product_id"},
+					ReferencedTable:   "product",
+					ReferencedColumns: []string{"id"},
+				},
 			},
 		},
 	}
-	dumper.LimitMap = map[string]TableLimit{"product": {Rows: 100}}
+	dumper.LimitMap = map[string]TableLimit{"product": {
+		Rows: 100,
+	}}
 	return dumper, mock
 }
 
@@ -1351,7 +1363,9 @@ func TestDumpBuildsExclusionsFromSchemaIncludingIgnoredTables(t *testing.T) {
 			dumper := NewMySQLDumper(db)
 			dumper.Ignore = []string{"app"}
 			if withLimit {
-				dumper.LimitMap = map[string]TableLimit{"app": {Rows: 1}}
+				dumper.LimitMap = map[string]TableLimit{"app": {
+					Rows: 1,
+				}}
 			}
 			called := false
 			dumper.BuildRowExclusions = func(schemas map[string]*TableSchema) map[string]string {

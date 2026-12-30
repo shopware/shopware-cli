@@ -21,14 +21,26 @@ func TestDumpDatabaseResetIdentityFiltersExportedAppRows(t *testing.T) {
 				appQuery = "^SELECT .* FROM `app` WHERE .*app_secret.*IS NOT NULL.*IS NOT TRUE"
 			}
 			expectSingleTableDump(mock, "app", []dumpTestColumn{
-				{name: "id", columnType: "int"},
-				{name: "app_secret", columnType: "varchar(255)", nullable: true},
-				{name: "name", columnType: "varchar(255)"},
+				{
+					name:       "id",
+					columnType: "int",
+				},
+				{
+					name:       "app_secret",
+					columnType: "varchar(255)",
+					nullable:   true,
+				},
+				{
+					name:       "name",
+					columnType: "varchar(255)",
+				},
 			}, appQuery, 7, nil, "local-app")
 
 			output := filepath.Join(t.TempDir(), "dump.sql")
 			_, err = dumpDatabase(t.Context(), db, nil, DumpDatabaseOptions{
-				Output: output, SkipLockTables: true, ResetIdentity: resetIdentity,
+				Output:         output,
+				SkipLockTables: true,
+				ResetIdentity:  resetIdentity,
 			})
 			require.NoError(t, err)
 

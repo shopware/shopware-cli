@@ -136,9 +136,15 @@ func UpdateLocalDockerPHP(configPath string, php *ConfigDockerPHP) error {
 		value string
 	}
 	credentials := []credential{
-		{key: "blackfire_server_id"},
-		{key: "blackfire_server_token"},
-		{key: "tideways_api_key"},
+		{
+			key: "blackfire_server_id",
+		},
+		{
+			key: "blackfire_server_token",
+		},
+		{
+			key: "tideways_api_key",
+		},
 	}
 	if php != nil {
 		credentials[0].value = php.BlackfireServerID
@@ -178,7 +184,10 @@ func UpdateLocalDockerPHP(configPath string, php *ConfigDockerPHP) error {
 // empty or missing documents.
 func documentRoot(doc *yaml.Node) (*yaml.Node, error) {
 	if doc.Kind == 0 || len(doc.Content) == 0 {
-		root := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		root := &yaml.Node{
+			Kind: yaml.MappingNode,
+			Tag:  "!!map",
+		}
 		doc.Kind = yaml.DocumentNode
 		doc.Tag = ""
 		doc.Content = []*yaml.Node{root}
@@ -224,9 +233,16 @@ func findOrCreateMapping(parent *yaml.Node, key string) (*yaml.Node, error) {
 		return child, nil
 	}
 
-	child := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	child := &yaml.Node{
+		Kind: yaml.MappingNode,
+		Tag:  "!!map",
+	}
 	parent.Content = append(parent.Content,
-		&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key},
+		&yaml.Node{
+			Kind:  yaml.ScalarNode,
+			Tag:   "!!str",
+			Value: key,
+		},
 		child,
 	)
 
@@ -244,7 +260,11 @@ func setMappingValue(parent *yaml.Node, key string, value *yaml.Node) {
 	}
 
 	parent.Content = append(parent.Content,
-		&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key},
+		&yaml.Node{
+			Kind:  yaml.ScalarNode,
+			Tag:   "!!str",
+			Value: key,
+		},
 		value,
 	)
 }

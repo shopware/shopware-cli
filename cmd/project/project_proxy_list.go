@@ -113,8 +113,14 @@ func proxyList(cmd *cobra.Command) error {
 // web UI.
 func projectLinks(entry proxy.ProjectEntry, instances []proxy.Instance) []docker.Link {
 	links := []docker.Link{
-		{Label: "Shop", URL: "https://" + entry.Hostname},
-		{Label: "Admin", URL: "https://" + entry.Hostname + "/admin"},
+		{
+			Label: "Shop",
+			URL:   "https://" + entry.Hostname,
+		},
+		{
+			Label: "Admin",
+			URL:   "https://" + entry.Hostname + "/admin",
+		},
 	}
 
 	for _, service := range runningServices(entry, instances) {

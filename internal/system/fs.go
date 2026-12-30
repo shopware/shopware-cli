@@ -142,7 +142,11 @@ func walkCopySource(currentPath string, targetPath string, jobs chan<- copyJob, 
 		}
 
 		select {
-		case jobs <- copyJob{src: path, dst: targetFilePath, entry: entry}:
+		case jobs <- copyJob{
+			src:   path,
+			dst:   targetFilePath,
+			entry: entry,
+		}:
 			return nil
 		case <-ctx.Done():
 			return ctx.Err()

@@ -163,10 +163,22 @@ func (s *ShopwareProjectScaffold) scaffold(ctx context.Context) error {
 		path    string
 		content string
 	}{
-		{path: ".env", content: envContent},
-		{path: ".env.local", content: envLocalContent(s.UseDocker)},
-		{path: ".gitignore", content: "/.idea\n/.shopware-cli\n/vendor"},
-		{path: "AGENTS.md", content: agentsMD},
+		{
+			path:    ".env",
+			content: envContent,
+		},
+		{
+			path:    ".env.local",
+			content: envLocalContent(s.UseDocker),
+		},
+		{
+			path:    ".gitignore",
+			content: "/.idea\n/.shopware-cli\n/vendor",
+		},
+		{
+			path:    "AGENTS.md",
+			content: agentsMD,
+		},
 	}
 	for _, file := range files {
 		if err := os.WriteFile(filepath.Join(s.ProjectFolder, file.path), []byte(file.content), os.ModePerm); err != nil {
@@ -267,7 +279,9 @@ func (s ShopwareProjectScaffold) setupDeployment(ctx context.Context) error {
 // writeDockerfile generates the production Dockerfile and its .dockerignore,
 // with both image stages pinned to the PHP the composer.lock was resolved with.
 func (s ShopwareProjectScaffold) writeDockerfile(ctx context.Context) error {
-	dockerfile, err := ProductionDockerfile(ProductionDockerfileOptions{PHPVersion: s.PHPVersion})
+	dockerfile, err := ProductionDockerfile(ProductionDockerfileOptions{
+		PHPVersion: s.PHPVersion,
+	})
 	if err != nil {
 		return err
 	}

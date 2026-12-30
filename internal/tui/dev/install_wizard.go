@@ -212,7 +212,10 @@ func (m Model) renderInstallPrompt(b *strings.Builder, contentRows int) {
 		b.WriteString("\n\n")
 		opts := make([]tui.SelectOption, len(install.Languages))
 		for i, lang := range install.Languages {
-			opts[i] = tui.SelectOption{Label: lang.Label, Detail: lang.ID}
+			opts[i] = tui.SelectOption{
+				Label:  lang.Label,
+				Detail: lang.ID,
+			}
 		}
 		b.WriteString(tui.RenderSelectListWindowed("Default Language", "Select the primary language for your storefront", opts, m.install.cursor, installListRows(contentRows, len(opts))))
 
@@ -221,7 +224,9 @@ func (m Model) renderInstallPrompt(b *strings.Builder, contentRows int) {
 		b.WriteString("\n\n")
 		opts := make([]tui.SelectOption, len(install.Currencies))
 		for i, curr := range install.Currencies {
-			opts[i] = tui.SelectOption{Label: curr}
+			opts[i] = tui.SelectOption{
+				Label: curr,
+			}
 		}
 		b.WriteString(tui.RenderSelectListWindowed("Default Currency", "Select the default currency for pricing", opts, m.install.cursor, installListRows(contentRows, len(opts))))
 
@@ -242,13 +247,25 @@ func (m Model) installFooterHint() string {
 	switch m.install.step {
 	case installStepAsk:
 		return tui.ShortcutBar(
-			tui.Shortcut{Key: "←/→", Label: "Select"},
-			tui.Shortcut{Key: "enter", Label: "Confirm"},
+			tui.Shortcut{
+				Key:   "←/→",
+				Label: "Select",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Confirm",
+			},
 		)
 	case installStepLanguage, installStepCurrency:
 		return tui.ShortcutBar(
-			tui.Shortcut{Key: "↑/↓", Label: "Select"},
-			tui.Shortcut{Key: "enter", Label: "Confirm"},
+			tui.Shortcut{
+				Key:   "↑/↓",
+				Label: "Select",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Confirm",
+			},
 		)
 	case installStepCredentials:
 		return m.install.FooterHint("Install")

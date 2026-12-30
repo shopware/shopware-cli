@@ -78,7 +78,9 @@ func TestListProducerExtensions(t *testing.T) {
 		},
 	}
 
-	extensions, err := ListProducerExtensions(t.Context(), producer, ListExtensionOptions{Search: "shop"})
+	extensions, err := ListProducerExtensions(t.Context(), producer, ListExtensionOptions{
+		Search: "shop",
+	})
 
 	require.NoError(t, err)
 	require.NotNil(t, gotCriteria)

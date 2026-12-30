@@ -16,7 +16,10 @@ func mutableSSHNode(env *yaml.Node, name, configPath string, refs map[*yaml.Node
 			}
 			ssh = flattenMapping(inherited, map[*yaml.Node]bool{})
 		} else {
-			ssh = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			ssh = &yaml.Node{
+				Kind: yaml.MappingNode,
+				Tag:  "!!map",
+			}
 		}
 		env.Content = append(env.Content, scalarNode("ssh"), ssh)
 		return ssh, nil
@@ -129,7 +132,10 @@ func mergeSources(node *yaml.Node) []*yaml.Node {
 // `<<`-merged entries of src, without copying anchors so shared anchors remain
 // unique in the document.
 func flattenMapping(src *yaml.Node, visited map[*yaml.Node]bool) *yaml.Node {
-	out := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	out := &yaml.Node{
+		Kind: yaml.MappingNode,
+		Tag:  "!!map",
+	}
 	seen := make(map[string]bool)
 	var collect func(*yaml.Node)
 	collect = func(m *yaml.Node) {

@@ -101,7 +101,9 @@ func EnsureQATimeoutResult(ctx context.Context, reports []validation.ToolReport)
 
 	tracking.SetCommandTag(tracking.TagQATimeoutPhase, QAPhaseExecution)
 	return append(reports, validation.ToolReport{
-		Name:   "QA",
-		Errors: []validation.ToolError{{Err: cause}},
+		Name: "QA",
+		Errors: []validation.ToolError{{
+			Err: cause,
+		}},
 	})
 }

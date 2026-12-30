@@ -93,14 +93,28 @@ func captureOptions(options Options) (Options, *capture, error) {
 		return options, nil, fmt.Errorf("cannot capture process output: invalid capture limit %d", options.CaptureLimit)
 	}
 
-	output := &capture{mode: options.Capture, limit: cmp.Or(options.CaptureLimit, DefaultCaptureLimit)}
-	out := &callerWriter{writer: options.Stdout}
-	stdout := &captureWriter{capture: output, out: out}
-	stderr := &captureWriter{capture: output, out: out, stderr: true}
+	output := &capture{
+		mode:  options.Capture,
+		limit: cmp.Or(options.CaptureLimit, DefaultCaptureLimit),
+	}
+	out := &callerWriter{
+		writer: options.Stdout,
+	}
+	stdout := &captureWriter{
+		capture: output,
+		out:     out,
+	}
+	stderr := &captureWriter{
+		capture: output,
+		out:     out,
+		stderr:  true,
+	}
 
 	switch {
 	case !runtime.SameWriter(options.Stdout, options.Stderr):
-		stderr.out = &callerWriter{writer: options.Stderr}
+		stderr.out = &callerWriter{
+			writer: options.Stderr,
+		}
 	case options.Capture == CaptureCombined:
 		// One writer for both streams lets the runtime keep their order.
 		stderr = stdout

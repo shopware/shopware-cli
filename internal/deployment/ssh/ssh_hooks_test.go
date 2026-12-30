@@ -28,13 +28,39 @@ func TestHostHooksAroundActivation(t *testing.T) {
 		timeoutPre  bool
 		timeoutPost bool
 	}{
-		{name: "success"},
-		{name: "timed out pre", failPre: true, timeoutPre: true},
-		{name: "timed out post", failPost: true, timeoutPost: true},
-		{name: "timed out cleanup", failPre: true, failPost: true, timeoutPre: true, timeoutPost: true},
-		{name: "failed pre", failPre: true},
-		{name: "failed post", failPost: true},
-		{name: "failed pre and post", failPre: true, failPost: true},
+		{
+			name: "success",
+		},
+		{
+			name:       "timed out pre",
+			failPre:    true,
+			timeoutPre: true,
+		},
+		{
+			name:        "timed out post",
+			failPost:    true,
+			timeoutPost: true,
+		},
+		{
+			name:        "timed out cleanup",
+			failPre:     true,
+			failPost:    true,
+			timeoutPre:  true,
+			timeoutPost: true,
+		},
+		{
+			name:    "failed pre",
+			failPre: true,
+		},
+		{
+			name:     "failed post",
+			failPost: true,
+		},
+		{
+			name:     "failed pre and post",
+			failPre:  true,
+			failPost: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -60,9 +86,19 @@ func TestHostHooksAroundActivation(t *testing.T) {
 			if tc.timeoutPre || tc.timeoutPost {
 				timeout = 1
 			}
-			payload, err := json.Marshal(sshRolloutInput{Size: 1, Root: root, Reference: "event", Release: "release", Deployment: "release", SHA256: checksum, Hooks: &shop.EnvironmentSSHDeploymentHooks{
-				TimeoutSeconds: timeout, Pre: []string{pre}, Post: []string{post, post, "printf restart >> hooks.log"},
-			}})
+			payload, err := json.Marshal(sshRolloutInput{
+				Size:       1,
+				Root:       root,
+				Reference:  "event",
+				Release:    "release",
+				Deployment: "release",
+				SHA256:     checksum,
+				Hooks: &shop.EnvironmentSSHDeploymentHooks{
+					TimeoutSeconds: timeout,
+					Pre:            []string{pre},
+					Post:           []string{post, post, "printf restart >> hooks.log"},
+				},
+			})
 			require.NoError(t, err)
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 			defer cancel()

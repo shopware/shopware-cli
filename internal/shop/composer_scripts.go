@@ -54,7 +54,9 @@ func GetComposerScripts(projectRoot string) ([]ComposerScript, error) {
 			continue
 		}
 
-		script := ComposerScript{Name: name}
+		script := ComposerScript{
+			Name: name,
+		}
 		if composerJSON.ScriptsDescriptions != nil {
 			script.Description = composerJSON.ScriptsDescriptions[name]
 		}

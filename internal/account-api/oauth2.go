@@ -61,21 +61,29 @@ func InteractiveLogin(ctx context.Context) (*oauth2.Token, error) {
 
 				ctx := r.Context()
 				if err := r.ParseForm(); err != nil {
-					result <- callbackResult{err: fmt.Errorf("failed to parse form: %w", err)}
+					result <- callbackResult{
+						err: fmt.Errorf("failed to parse form: %w", err),
+					}
 					return
 				}
 				if s := r.Form.Get("state"); s != state {
-					result <- callbackResult{err: fmt.Errorf("state mismatch: expected %q, got %q", state, s)}
+					result <- callbackResult{
+						err: fmt.Errorf("state mismatch: expected %q, got %q", state, s),
+					}
 					return
 				}
 				if r.Form.Has("error") {
 					e, d := r.Form.Get("error"), r.Form.Get("error_description")
-					result <- callbackResult{err: fmt.Errorf("upstream error: %s: %s", e, d)}
+					result <- callbackResult{
+						err: fmt.Errorf("upstream error: %s: %s", e, d),
+					}
 					return
 				}
 				code := r.Form.Get("code")
 				if code == "" {
-					result <- callbackResult{err: errors.New("missing code")}
+					result <- callbackResult{
+						err: errors.New("missing code"),
+					}
 					return
 				}
 				t, err := client.Exchange(
@@ -84,10 +92,14 @@ func InteractiveLogin(ctx context.Context) (*oauth2.Token, error) {
 					oauth2.VerifierOption(pkceVerifier),
 				)
 				if err != nil {
-					result <- callbackResult{err: fmt.Errorf("failed OAuth2 token exchange: %w", err)}
+					result <- callbackResult{
+						err: fmt.Errorf("failed OAuth2 token exchange: %w", err),
+					}
 					return
 				}
-				result <- callbackResult{token: t}
+				result <- callbackResult{
+					token: t,
+				}
 			})
 
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")

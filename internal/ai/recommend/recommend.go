@@ -135,7 +135,9 @@ func ShouldShow() bool {
 
 // MarkShown records that a recommendation was shown now.
 func MarkShown() error {
-	b, err := json.MarshalIndent(store{LastShownAt: time.Now()}, "", "  ")
+	b, err := json.MarshalIndent(store{
+		LastShownAt: time.Now(),
+	}, "", "  ")
 	if err != nil {
 		return err
 	}

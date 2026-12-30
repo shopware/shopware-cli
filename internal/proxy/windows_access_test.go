@@ -47,7 +47,9 @@ func TestProxyHostnamesWithStorefrontViteRoute(t *testing.T) {
 	dir := t.TempDir()
 	lock := `{"packages": [{"name": "shopware/core", "version": "6.7.17.0"}], "packages-dev": []}`
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "composer.lock"), []byte(lock), 0o644))
-	env, err := docker.NewEnvironment(dir, docker.Options{StorefrontUsesVite: true})
+	env, err := docker.NewEnvironment(dir, docker.Options{
+		StorefrontUsesVite: true,
+	})
 	require.NoError(t, err)
 	legacyEnv, err := docker.NewEnvironment(dir, docker.Options{})
 	require.NoError(t, err)

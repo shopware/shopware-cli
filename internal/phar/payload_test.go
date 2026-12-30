@@ -71,7 +71,9 @@ func TestPayloadWithPHP(t *testing.T) {
 	}
 	t.Run("invalid archive cleanup", func(t *testing.T) {
 		dir := t.TempDir()
-		invalid := &Payload{archive: append([]byte(nil), payload.archive...)}
+		invalid := &Payload{
+			archive: append([]byte(nil), payload.archive...),
+		}
 		invalid.archive[len(invalid.archive)-9] ^= 1 // Corrupt the signature.
 		cmd := exec.CommandContext(t.Context(), php, append([]string{"-d", "sys_temp_dir=" + dir}, invalid.PHPArgs()...)...)
 		cmd.Stdin = invalid.Stdin()
@@ -93,11 +95,15 @@ func TestBuild(t *testing.T) {
 		assert.ErrorIs(t, err, fs.ErrNotExist)
 	})
 	t.Run("symlink", func(t *testing.T) {
-		_, err := Build(fstest.MapFS{"main.php": {Mode: fs.ModeSymlink}}, "main.php")
+		_, err := Build(fstest.MapFS{"main.php": {
+			Mode: fs.ModeSymlink,
+		}}, "main.php")
 		assert.Error(t, err)
 	})
 	t.Run("reusable payload", func(t *testing.T) {
-		payload, err := Build(fstest.MapFS{"main.php": {Data: []byte("<?php echo 'hello';")}}, "main.php")
+		payload, err := Build(fstest.MapFS{"main.php": {
+			Data: []byte("<?php echo 'hello';"),
+		}}, "main.php")
 		require.NoError(t, err)
 		first, err := io.ReadAll(payload.Stdin())
 		require.NoError(t, err)
@@ -109,7 +115,9 @@ func TestBuild(t *testing.T) {
 
 func TestPayloadPreservesInteractiveStdin(t *testing.T) {
 	php := testhelper.RequireTool(t, "php")
-	payload, err := Build(fstest.MapFS{"main.php": {Data: []byte("<?php echo \"READY\\n\"; fflush(STDOUT); echo fgets(STDIN);")}}, "main.php")
+	payload, err := Build(fstest.MapFS{"main.php": {
+		Data: []byte("<?php echo \"READY\\n\"; fflush(STDOUT); echo fgets(STDIN);"),
+	}}, "main.php")
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -137,7 +145,9 @@ func TestPayloadPreservesInteractiveStdin(t *testing.T) {
 
 func TestPayloadRejectsTruncatedArchive(t *testing.T) {
 	php := testhelper.RequireTool(t, "php")
-	payload, err := Build(fstest.MapFS{"main.php": {Data: []byte("<?php echo 'executed';")}}, "main.php")
+	payload, err := Build(fstest.MapFS{"main.php": {
+		Data: []byte("<?php echo 'executed';"),
+	}}, "main.php")
 	require.NoError(t, err)
 	dir := t.TempDir()
 	cmd := exec.CommandContext(t.Context(), php, append([]string{"-d", "sys_temp_dir=" + dir}, payload.PHPArgs()...)...)

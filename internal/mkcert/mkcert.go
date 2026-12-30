@@ -122,7 +122,9 @@ func LoadOrCreateCA() (*CA, bool, error) {
 		return nil, false, fmt.Errorf("failed to create the CAROOT: %w", err)
 	}
 
-	ca := &CA{root: root}
+	ca := &CA{
+		root: root,
+	}
 
 	created := false
 	if !pathExists(filepath.Join(root, rootName)) {
@@ -203,12 +205,18 @@ func (c *CA) newCA() error {
 		return fmt.Errorf("failed to encode CA key: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(c.root, rootKeyName), pem.EncodeToMemory(
-		&pem.Block{Type: "PRIVATE KEY", Bytes: privDER}), 0o400); err != nil {
+		&pem.Block{
+			Type:  "PRIVATE KEY",
+			Bytes: privDER,
+		}), 0o400); err != nil {
 		return fmt.Errorf("failed to save CA key: %w", err)
 	}
 
 	if err := os.WriteFile(filepath.Join(c.root, rootName), pem.EncodeToMemory(
-		&pem.Block{Type: "CERTIFICATE", Bytes: cert}), 0o644); err != nil {
+		&pem.Block{
+			Type:  "CERTIFICATE",
+			Bytes: cert,
+		}), 0o644); err != nil {
 		return fmt.Errorf("failed to save CA certificate: %w", err)
 	}
 
@@ -238,10 +246,9 @@ func (c *CA) MakeCert(hosts []string, certFile, keyFile string) error {
 			Organization:       []string{"mkcert development certificate"},
 			OrganizationalUnit: []string{getUserAndHostname()},
 		},
-
-		NotBefore: time.Now(), NotAfter: expiration,
-
-		KeyUsage: x509.KeyUsageDigitalSignature,
+		NotBefore: time.Now(),
+		NotAfter:  expiration,
+		KeyUsage:  x509.KeyUsageDigitalSignature,
 	}
 
 	for _, h := range hosts {
@@ -261,12 +268,18 @@ func (c *CA) MakeCert(hosts []string, certFile, keyFile string) error {
 		return fmt.Errorf("failed to generate certificate: %w", err)
 	}
 
-	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert})
+	certPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: cert,
+	})
 	privDER, err := x509.MarshalPKCS8PrivateKey(priv)
 	if err != nil {
 		return fmt.Errorf("failed to encode certificate key: %w", err)
 	}
-	privPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privDER})
+	privPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "PRIVATE KEY",
+		Bytes: privDER,
+	})
 
 	if err := os.WriteFile(certFile, certPEM, 0o644); err != nil {
 		return fmt.Errorf("failed to save certificate: %w", err)

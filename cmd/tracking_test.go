@@ -32,8 +32,12 @@ func useTrackingTestRoot(t *testing.T, rootName string) *[]map[string]string {
 		rootCmd, trackEvent = originalRoot, originalTrack
 	})
 
-	rootCmd = &cobra.Command{Use: rootName}
-	projectCmd := &cobra.Command{Use: "project"}
+	rootCmd = &cobra.Command{
+		Use: rootName,
+	}
+	projectCmd := &cobra.Command{
+		Use: "project",
+	}
 	projectCmd.AddCommand(&cobra.Command{
 		Use:                "console",
 		DisableFlagParsing: true,
@@ -42,7 +46,9 @@ func useTrackingTestRoot(t *testing.T, rootName string) *[]map[string]string {
 		Use:  "create",
 		RunE: func(*cobra.Command, []string) error { return nil },
 	})
-	extensionCmd := &cobra.Command{Use: "extension"}
+	extensionCmd := &cobra.Command{
+		Use: "extension",
+	}
 	extensionCmd.AddCommand(&cobra.Command{
 		Use:  "build-me",
 		RunE: func(*cobra.Command, []string) error { return nil },
@@ -63,11 +69,26 @@ func TestTrackCommandExecution_NormalizesNameAcrossBinaryNames(t *testing.T) {
 		name string
 		argv []string
 	}{
-		{name: "regular binary", argv: []string{"shopware-cli", "project", "console", "cache:clear"}},
-		{name: "swx alias", argv: []string{"/usr/local/bin/swx", "cache:clear"}},
-		{name: "swx default command", argv: []string{"swx"}},
-		{name: "windows alias", argv: []string{`C:\tools\swx.exe`, "cache:clear"}},
-		{name: "renamed binary", argv: []string{"custom-cli", "project", "console", "cache:clear"}},
+		{
+			name: "regular binary",
+			argv: []string{"shopware-cli", "project", "console", "cache:clear"},
+		},
+		{
+			name: "swx alias",
+			argv: []string{"/usr/local/bin/swx", "cache:clear"},
+		},
+		{
+			name: "swx default command",
+			argv: []string{"swx"},
+		},
+		{
+			name: "windows alias",
+			argv: []string{`C:\tools\swx.exe`, "cache:clear"},
+		},
+		{
+			name: "renamed binary",
+			argv: []string{"custom-cli", "project", "console", "cache:clear"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -99,13 +120,19 @@ func TestTrackCommandExecution_ExtensionAddGenerator(t *testing.T) {
 		rootCmd, trackEvent = originalRoot, originalTrack
 	})
 
-	rootCmd = &cobra.Command{Use: "shopware-cli"}
-	addCmd := &cobra.Command{Use: "add"}
+	rootCmd = &cobra.Command{
+		Use: "shopware-cli",
+	}
+	addCmd := &cobra.Command{
+		Use: "add",
+	}
 	addCmd.AddCommand(&cobra.Command{
 		Use:  "admin-module",
 		RunE: func(*cobra.Command, []string) error { return nil },
 	})
-	extensionCmd := &cobra.Command{Use: "extension"}
+	extensionCmd := &cobra.Command{
+		Use: "extension",
+	}
 	extensionCmd.AddCommand(addCmd)
 	rootCmd.AddCommand(extensionCmd)
 
@@ -133,16 +160,58 @@ func TestTrackCommandExecution_Result(t *testing.T) {
 		runErr      error
 		want        string
 	}{
-		{name: "success", runErr: nil, want: tracking.ResultSuccess},
-		{name: "failure", runErr: errors.New("boom"), want: tracking.ResultFailure},
-		{name: "cancelled", runErr: context.Canceled, want: tracking.ResultCancelled},
-		{name: "wrapped cancelled", runErr: errors.Join(errors.New("stopped"), context.Canceled), want: tracking.ResultCancelled},
-		{name: "interrupted run with a child exit error", interrupted: true, runErr: errors.New("exit status 130"), want: tracking.ResultCancelled},
-		{name: "interrupted run that still succeeded", interrupted: true, runErr: nil, want: tracking.ResultSuccess},
-		{name: "prompt aborted with ctrl+c", runErr: fmt.Errorf("cannot create project: %w", huh.ErrUserAborted), want: tracking.ResultCancelled},
-		{name: "selection dismissed", runErr: tui.ErrFilterSelectCancelled, want: tracking.ResultCancelled},
-		{name: "declined prompt", runErr: fmt.Errorf("cannot create project: %w", tracking.NewCancelled("creation cancelled")), want: tracking.ResultCancelled},
-		{name: "custom declined error opts in", runErr: fmt.Errorf("cannot continue: %w", declinedError{}), want: tracking.ResultCancelled},
+		{
+			name:   "success",
+			runErr: nil,
+			want:   tracking.ResultSuccess,
+		},
+		{
+			name:   "failure",
+			runErr: errors.New("boom"),
+			want:   tracking.ResultFailure,
+		},
+		{
+			name:   "cancelled",
+			runErr: context.Canceled,
+			want:   tracking.ResultCancelled,
+		},
+		{
+			name:   "wrapped cancelled",
+			runErr: errors.Join(errors.New("stopped"), context.Canceled),
+			want:   tracking.ResultCancelled,
+		},
+		{
+			name:        "interrupted run with a child exit error",
+			interrupted: true,
+			runErr:      errors.New("exit status 130"),
+			want:        tracking.ResultCancelled,
+		},
+		{
+			name:        "interrupted run that still succeeded",
+			interrupted: true,
+			runErr:      nil,
+			want:        tracking.ResultSuccess,
+		},
+		{
+			name:   "prompt aborted with ctrl+c",
+			runErr: fmt.Errorf("cannot create project: %w", huh.ErrUserAborted),
+			want:   tracking.ResultCancelled,
+		},
+		{
+			name:   "selection dismissed",
+			runErr: tui.ErrFilterSelectCancelled,
+			want:   tracking.ResultCancelled,
+		},
+		{
+			name:   "declined prompt",
+			runErr: fmt.Errorf("cannot create project: %w", tracking.NewCancelled("creation cancelled")),
+			want:   tracking.ResultCancelled,
+		},
+		{
+			name:   "custom declined error opts in",
+			runErr: fmt.Errorf("cannot continue: %w", declinedError{}),
+			want:   tracking.ResultCancelled,
+		},
 	}
 
 	for _, tt := range tests {
@@ -242,11 +311,26 @@ func TestTrackCommandExecution_SkipsNonRunnableInvocations(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "no arguments resolves to root", args: nil},
-		{name: "root flag only", args: []string{"--help"}},
-		{name: "group command without RunE", args: []string{"project"}},
-		{name: "unknown command", args: []string{"does-not-exist"}},
-		{name: "unknown subcommand", args: []string{"project", "does-not-exist"}},
+		{
+			name: "no arguments resolves to root",
+			args: nil,
+		},
+		{
+			name: "root flag only",
+			args: []string{"--help"},
+		},
+		{
+			name: "group command without RunE",
+			args: []string{"project"},
+		},
+		{
+			name: "unknown command",
+			args: []string{"does-not-exist"},
+		},
+		{
+			name: "unknown subcommand",
+			args: []string{"project", "does-not-exist"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -281,10 +365,20 @@ func TestTrackCommandExecution_TracksAfterContextCancelled(t *testing.T) {
 
 func TestTrackCommandExecution_MissingDependencies(t *testing.T) {
 	events := useTrackingTestRoot(t, "shopware-cli")
-	runErr := fmt.Errorf("cannot create project: %w", &system.MissingDependenciesError{Missing: []system.MissingDependency{
-		{Name: "Docker", Reason: "not running", ID: "docker_not_running"},
-		{Name: "Docker Compose plugin", Reason: "not installed", ID: "compose_plugin_missing"},
-	}})
+	runErr := fmt.Errorf("cannot create project: %w", &system.MissingDependenciesError{
+		Missing: []system.MissingDependency{
+			{
+				Name:   "Docker",
+				Reason: "not running",
+				ID:     "docker_not_running",
+			},
+			{
+				Name:   "Docker Compose plugin",
+				Reason: "not installed",
+				ID:     "compose_plugin_missing",
+			},
+		},
+	})
 
 	trackCommandExecution(context.Background(), []string{"project", "console"}, 0, runErr, "")
 
@@ -313,25 +407,34 @@ func TestTrackCommandExecution_ToolReportTags(t *testing.T) {
 		toolsWithErrorFindings string
 	}{
 		{
-			name:                   "findings only",
-			report:                 &validation.ToolReportError{ToolsWithErrorFindings: []string{"builtin", "phpstan"}},
+			name: "findings only",
+			report: &validation.ToolReportError{
+				ToolsWithErrorFindings: []string{"builtin", "phpstan"},
+			},
 			toolsWithErrorFindings: "builtin,phpstan",
 		},
 		{
-			name:                   "tool failure and findings",
-			report:                 &validation.ToolReportError{FailedTools: []string{"eslint"}, ToolsWithErrorFindings: []string{"builtin", "eslint"}},
+			name: "tool failure and findings",
+			report: &validation.ToolReportError{
+				FailedTools:            []string{"eslint"},
+				ToolsWithErrorFindings: []string{"builtin", "eslint"},
+			},
 			failedTools:            "eslint",
 			toolsWithErrorFindings: "builtin,eslint",
 		},
 		{
-			name:        "tool failure only",
-			report:      &validation.ToolReportError{FailedTools: []string{"phpstan"}},
+			name: "tool failure only",
+			report: &validation.ToolReportError{
+				FailedTools: []string{"phpstan"},
+			},
 			failedTools: "phpstan",
 		},
 		{
 			name:      "cancelled run",
 			cancelled: true,
-			report:    &validation.ToolReportError{FailedTools: []string{"phpstan"}},
+			report: &validation.ToolReportError{
+				FailedTools: []string{"phpstan"},
+			},
 		},
 	}
 	for _, tt := range tests {
@@ -360,7 +463,9 @@ func TestTrackCommandExecution_ToolReportTags(t *testing.T) {
 
 func TestTrackCommandExecution_PinnedPHPNotFound(t *testing.T) {
 	events := useTrackingTestRoot(t, "shopware-cli")
-	runErr := fmt.Errorf("cannot start the development environment: %w", &system.PHPVersionNotFoundError{Pin: "8.3"})
+	runErr := fmt.Errorf("cannot start the development environment: %w", &system.PHPVersionNotFoundError{
+		Pin: "8.3",
+	})
 
 	trackCommandExecution(context.Background(), []string{"project", "console"}, 0, runErr, "")
 
@@ -409,8 +514,15 @@ func TestTrackCommandExecution_CommandTags(t *testing.T) {
 		runErr error
 		result string
 	}{
-		{name: "success", result: tracking.ResultSuccess},
-		{name: "failure", runErr: errors.New("boom"), result: tracking.ResultFailure},
+		{
+			name:   "success",
+			result: tracking.ResultSuccess,
+		},
+		{
+			name:   "failure",
+			runErr: errors.New("boom"),
+			result: tracking.ResultFailure,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

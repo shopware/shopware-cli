@@ -28,7 +28,9 @@ func probeVersion(ctx context.Context, cmd *Command, tool string, pattern *regex
 	ctx, cancel := context.WithTimeoutCause(ctx, versionProbeTimeout, errVersionProbeTimeout)
 	defer cancel()
 
-	result, err := cmd.Run(ctx, Options{Capture: CaptureSeparate})
+	result, err := cmd.Run(ctx, Options{
+		Capture: CaptureSeparate,
+	})
 	stdout := strings.TrimSpace(string(result.Output.Stdout))
 
 	if err != nil {

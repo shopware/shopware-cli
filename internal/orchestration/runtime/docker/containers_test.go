@@ -16,9 +16,15 @@ import (
 func TestCancellationDuringCreateRemovesContainer(t *testing.T) {
 	// The engine finishes creating a container even when its client is gone.
 	ctx, cancel := context.WithCancel(t.Context())
-	host := &fakeHost{onCall: map[string]func(){"create": cancel}}
+	host := &fakeHost{
+		onCall: map[string]func(){"create": cancel},
+	}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(ctx, runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.ErrorIs(t, err, context.Canceled)
 	assert.False(t, host.called("create")[0].cancelled, "creation must complete to learn the container")
@@ -31,19 +37,34 @@ func TestCancellationIsReportedWhenTheEngineDoesNotAnswerEither(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	host := &fakeHost{
-		replies: map[string]reply{"create": {block: true}},
-		onCall:  map[string]func(){"create": cancel},
+		replies: map[string]reply{"create": {
+			block: true,
+		}},
+		onCall: map[string]func(){"create": cancel},
 	}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(ctx, runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.ErrorIs(t, err, context.Canceled)
 }
 
 func TestFailedCreateCarriesTheEngineMessage(t *testing.T) {
-	host := &fakeHost{replies: map[string]reply{"create": {exitCode: 125, stderr: "invalid mount config"}}}
+	host := &fakeHost{
+		replies: map[string]reply{"create": {
+			exitCode: 125,
+			stderr:   "invalid mount config",
+		}},
+	}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.ErrorContains(t, err, "invalid mount config")
 	assert.Empty(t, host.called("start"))
@@ -52,12 +73,24 @@ func TestFailedCreateCarriesTheEngineMessage(t *testing.T) {
 func TestFailedCreateRemovesWhatTheEngineMayHaveCreated(t *testing.T) {
 	// The client can fail although the engine created the container. Only the
 	// name identifies it then.
-	host := &fakeHost{replies: map[string]reply{
-		"create": {exitCode: 1, stderr: "client lost the connection"},
-		"rm":     {exitCode: 1, stderr: "engine is gone"},
-	}}
+	host := &fakeHost{
+		replies: map[string]reply{
+			"create": {
+				exitCode: 1,
+				stderr:   "client lost the connection",
+			},
+			"rm": {
+				exitCode: 1,
+				stderr:   "engine is gone",
+			},
+		},
+	}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.ErrorContains(t, err, "client lost the connection")
 	assert.NotContains(t, err.Error(), "engine is gone", "a failed removal must not hide the cause")
@@ -69,10 +102,14 @@ func TestFailedCreateRemovesWhatTheEngineMayHaveCreated(t *testing.T) {
 
 func TestContainerNamesAreUnique(t *testing.T) {
 	host := &fakeHost{}
-	engineRuntime := docker.New(host, docker.Options{Image: "tools:1"})
+	engineRuntime := docker.New(host, docker.Options{
+		Image: "tools:1",
+	})
 
 	for range 2 {
-		process, err := engineRuntime.Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+		process, err := engineRuntime.Start(t.Context(), runtime.Command{
+			Name: "true",
+		}, runtime.Options{})
 		require.NoError(t, err)
 		_, err = process.Wait()
 		require.NoError(t, err)
@@ -86,12 +123,22 @@ func TestContainerNamesAreUnique(t *testing.T) {
 func TestExitCodeIsTheOneTheEngineRecorded(t *testing.T) {
 	// The attached client reports its own failure with exit code 1 as well, so
 	// only the recorded state tells a workload exit from a client failure.
-	host := &fakeHost{replies: map[string]reply{
-		"start":   {exitCode: 1},
-		"inspect": {stdout: "exited|7|\n"},
-	}}
+	host := &fakeHost{
+		replies: map[string]reply{
+			"start": {
+				exitCode: 1,
+			},
+			"inspect": {
+				stdout: "exited|7|\n",
+			},
+		},
+	}
 
-	result, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "false"}, runtime.Options{})
+	result, err := run(t, host, docker.Options{
+		Image: "tools:1",
+	}, runtime.Command{
+		Name: "false",
+	}, runtime.Options{})
 
 	require.NoError(t, err, "a runtime reports the workload's exit only through the exit code")
 	assert.Equal(t, 7, result.ExitCode)
@@ -99,12 +146,22 @@ func TestExitCodeIsTheOneTheEngineRecorded(t *testing.T) {
 }
 
 func TestCommandThatNeverRanIsARuntimeFailure(t *testing.T) {
-	host := &fakeHost{replies: map[string]reply{
-		"start":   {exitCode: 1},
-		"inspect": {stdout: "created|127|exec failed\n"},
-	}}
+	host := &fakeHost{
+		replies: map[string]reply{
+			"start": {
+				exitCode: 1,
+			},
+			"inspect": {
+				stdout: "created|127|exec failed\n",
+			},
+		},
+	}
 
-	result, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "missing"}, runtime.Options{})
+	result, err := run(t, host, docker.Options{
+		Image: "tools:1",
+	}, runtime.Command{
+		Name: "missing",
+	}, runtime.Options{})
 
 	require.ErrorContains(t, err, "exec failed")
 	assert.Equal(t, -1, result.ExitCode)
@@ -118,8 +175,12 @@ func TestLeftoverContainersAreRemovedOncePerProcess(t *testing.T) {
 
 	for range 2 {
 		// Every command uses its own runtime, as separate workflows would.
-		process, err := docker.New(host, docker.Options{Image: "tools:1"}).
-			Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+		process, err := docker.New(host, docker.Options{
+			Image: "tools:1",
+		}).
+			Start(t.Context(), runtime.Command{
+				Name: "true",
+			}, runtime.Options{})
 		require.NoError(t, err)
 
 		_, err = process.Wait()
@@ -138,10 +199,18 @@ func TestFailedLeftoverRemovalIsTriedAgain(t *testing.T) {
 	docker.ResetOrphanSweep(t)
 
 	// The first removal never reaches the engine.
-	host := &fakeHost{sequences: map[string][]reply{"container": {{startErr: errors.New("client is gone")}, {}}}}
+	host := &fakeHost{
+		sequences: map[string][]reply{"container": {{
+			startErr: errors.New("client is gone"),
+		}, {}}},
+	}
 
 	for range 3 {
-		_, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "true"}, runtime.Options{})
+		_, err := run(t, host, docker.Options{
+			Image: "tools:1",
+		}, runtime.Command{
+			Name: "true",
+		}, runtime.Options{})
 		require.NoError(t, err)
 	}
 
@@ -151,10 +220,19 @@ func TestFailedLeftoverRemovalIsTriedAgain(t *testing.T) {
 func TestRefusedLeftoverRemovalIsNotRepeated(t *testing.T) {
 	docker.ResetOrphanSweep(t)
 
-	host := &fakeHost{replies: map[string]reply{"container": {exitCode: 1, stderr: "prune is not allowed"}}}
+	host := &fakeHost{
+		replies: map[string]reply{"container": {
+			exitCode: 1,
+			stderr:   "prune is not allowed",
+		}},
+	}
 
 	for range 2 {
-		_, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "true"}, runtime.Options{})
+		_, err := run(t, host, docker.Options{
+			Image: "tools:1",
+		}, runtime.Command{
+			Name: "true",
+		}, runtime.Options{})
 		require.NoError(t, err, "leftovers do not affect a command")
 	}
 

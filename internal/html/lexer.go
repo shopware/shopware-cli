@@ -47,7 +47,17 @@ func newLexer(src string) *lexer {
 	// src/5 (slightly generous) means the slice almost never has to grow, so we
 	// pay one right-sized allocation instead of one allocation plus a doubling
 	// copy. The +16 covers tiny inputs and the trailing EOF.
-	return &lexer{src: src, pt: posTracker{src: src, cur: Pos{Offset: 0, Line: 1}}, tokens: make([]token, 0, len(src)/5+16)}
+	return &lexer{
+		src: src,
+		pt: posTracker{
+			src: src,
+			cur: Pos{
+				Offset: 0,
+				Line:   1,
+			},
+		},
+		tokens: make([]token, 0, len(src)/5+16),
+	}
 }
 
 // lex scans the entire source and returns the token stream.
@@ -57,7 +67,10 @@ func (l *lexer) lex() ([]token, error) {
 			return nil, err
 		}
 	}
-	l.emit(token{Type: tokEOF, Pos: l.pt.pos()})
+	l.emit(token{
+		Type: tokEOF,
+		Pos:  l.pt.pos(),
+	})
 	return l.tokens, nil
 }
 
@@ -218,7 +231,11 @@ func (l *lexer) lexHTMLComment() error {
 	// negative-length slice for inputs like "<!-->".
 	end := strings.Index(rem[4:], "-->")
 	if end == -1 {
-		return &ParseError{Pos: startPos, Msg: "unterminated HTML comment", Source: l.src}
+		return &ParseError{
+			Pos:    startPos,
+			Msg:    "unterminated HTML comment",
+			Source: l.src,
+		}
 	}
 	end += 4 // adjust back to an index into rem
 	raw := rem[:end+3]
@@ -235,7 +252,11 @@ func (l *lexer) lexHTMLDoctype() error {
 	rem := l.remaining()
 	end := strings.Index(rem, ">")
 	if end == -1 {
-		return &ParseError{Pos: startPos, Msg: "unterminated <!DOCTYPE>", Source: l.src}
+		return &ParseError{
+			Pos:    startPos,
+			Msg:    "unterminated <!DOCTYPE>",
+			Source: l.src,
+		}
 	}
 	l.emit(span(tokHTMLDoctype, startPos, startPos.Offset, end+1))
 	l.pt.advance(end + 1)
@@ -265,7 +286,11 @@ func (l *lexer) lexHTMLCloseTag() error {
 	}
 	l.skipASCIIWhitespace()
 	if l.peekByte(0) != '>' {
-		return &ParseError{Pos: l.pt.pos(), Msg: "expected '>' for closing tag", Source: l.src}
+		return &ParseError{
+			Pos:    l.pt.pos(),
+			Msg:    "expected '>' for closing tag",
+			Source: l.src,
+		}
 	}
 	endPos := l.pt.pos()
 	l.emit(span(tokHTMLTagEnd, endPos, endPos.Offset, 1))
@@ -277,7 +302,11 @@ func (l *lexer) lexHTMLTagName() error {
 	startPos := l.pt.pos()
 	start := l.pt.cur.Offset
 	if start >= len(l.src) || !isHTMLNameStart(l.src[start]) {
-		return &ParseError{Pos: startPos, Msg: "expected HTML tag name", Source: l.src}
+		return &ParseError{
+			Pos:    startPos,
+			Msg:    "expected HTML tag name",
+			Source: l.src,
+		}
 	}
 	end := start
 	for end < len(l.src) && isHTMLNameRune(l.src[end]) {
@@ -301,7 +330,11 @@ func (l *lexer) lexHTMLAttrsAndClose() error {
 		l.skipASCIIWhitespace()
 		c := l.peekByte(0)
 		if c == 0 {
-			return &ParseError{Pos: l.pt.pos(), Msg: "unterminated HTML open tag", Source: l.src}
+			return &ParseError{
+				Pos:    l.pt.pos(),
+				Msg:    "unterminated HTML open tag",
+				Source: l.src,
+			}
 		}
 		if c == '>' {
 			pos := l.pt.pos()
@@ -444,7 +477,11 @@ func (l *lexer) lexTwigStmt() error {
 	bodyPos := l.pt.pos()
 	closeOffset, trimRight := scanToTwigClose(l.src, l.pt.cur.Offset, "%}")
 	if closeOffset == -1 {
-		return &ParseError{Pos: openPos, Msg: "unterminated {% ... %}", Source: l.src}
+		return &ParseError{
+			Pos:    openPos,
+			Msg:    "unterminated {% ... %}",
+			Source: l.src,
+		}
 	}
 	litOff, litLen := trimSpaceWindow(l.src, bodyStart, closeOffset-bodyStart)
 	l.emit(mkTok(tokTwigRawExpr, bodyPos, litOff, litLen, bodyStart, closeOffset-bodyStart))
@@ -480,7 +517,11 @@ func (l *lexer) lexTwigExpr() error {
 	bodyPos := l.pt.pos()
 	closeOffset, trimRight := scanToTwigClose(l.src, l.pt.cur.Offset, "}}")
 	if closeOffset == -1 {
-		return &ParseError{Pos: openPos, Msg: "unterminated {{ ... }}", Source: l.src}
+		return &ParseError{
+			Pos:    openPos,
+			Msg:    "unterminated {{ ... }}",
+			Source: l.src,
+		}
 	}
 	litEnd := closeOffset
 	if trimRight {
@@ -528,7 +569,11 @@ func (l *lexer) lexTwigComment() error {
 	rem := l.src[l.pt.cur.Offset:]
 	end := strings.Index(rem, "#}")
 	if end == -1 {
-		return &ParseError{Pos: openPos, Msg: "unterminated {# ... #}", Source: l.src}
+		return &ParseError{
+			Pos:    openPos,
+			Msg:    "unterminated {# ... #}",
+			Source: l.src,
+		}
 	}
 	trimRight := end > 0 && rem[end-1] == '-'
 	bodyEnd := bodyStart + end

@@ -111,7 +111,9 @@ func ReadAllForEnvironment(projectRoot, environment string) (map[string]string, 
 
 // WriteValue is a convenience wrapper around WriteValues for a single key.
 func WriteValue(projectRoot, key, value string) error {
-	return WriteValues(projectRoot, map[string]string{key: value})
+	return WriteValues(projectRoot, map[string]string{
+		key: value,
+	})
 }
 
 // WriteValues persists all entries into .env.local. Existing assignments are

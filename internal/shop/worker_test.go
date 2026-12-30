@@ -25,41 +25,104 @@ func TestParseWorkerSpec(t *testing.T) {
 		{
 			name: "single queue with count",
 			spec: "async:5",
-			want: []WorkerQueue{{Name: "async", Count: 5}},
+			want: []WorkerQueue{{
+				Name:  "async",
+				Count: 5,
+			}},
 		},
 		{
 			name: "multiple queues with counts",
 			spec: "async:5,mail:5",
-			want: []WorkerQueue{{Name: "async", Count: 5}, {Name: "mail", Count: 5}},
+			want: []WorkerQueue{{
+				Name:  "async",
+				Count: 5,
+			}, {
+				Name:  "mail",
+				Count: 5,
+			}},
 		},
 		{
 			name: "count defaults to one",
 			spec: "mail",
-			want: []WorkerQueue{{Name: "mail", Count: 1}},
+			want: []WorkerQueue{{
+				Name:  "mail",
+				Count: 1,
+			}},
 		},
 		{
 			name: "mixed with and without count",
 			spec: "async:2,mail,scheduled_task:3",
 			want: []WorkerQueue{
-				{Name: "async", Count: 2},
-				{Name: "mail", Count: 1},
-				{Name: "scheduled_task", Count: 3},
+				{
+					Name:  "async",
+					Count: 2,
+				},
+				{
+					Name:  "mail",
+					Count: 1,
+				},
+				{
+					Name:  "scheduled_task",
+					Count: 3,
+				},
 			},
 		},
 		{
 			name: "whitespace is trimmed",
 			spec: " async : 2 , mail : 1 ",
-			want: []WorkerQueue{{Name: "async", Count: 2}, {Name: "mail", Count: 1}},
+			want: []WorkerQueue{{
+				Name:  "async",
+				Count: 2,
+			}, {
+				Name:  "mail",
+				Count: 1,
+			}},
 		},
-		{name: "empty spec", spec: "", wantErr: true},
-		{name: "empty entry", spec: "async,,mail", wantErr: true},
-		{name: "missing name", spec: ":5", wantErr: true},
-		{name: "missing count", spec: "async:", wantErr: true},
-		{name: "non numeric count", spec: "async:x", wantErr: true},
-		{name: "zero count", spec: "async:0", wantErr: true},
-		{name: "negative count", spec: "async:-1", wantErr: true},
-		{name: "too many separators", spec: "async:5:2", wantErr: true},
-		{name: "duplicate queue", spec: "async:1,async:2", wantErr: true},
+		{
+			name:    "empty spec",
+			spec:    "",
+			wantErr: true,
+		},
+		{
+			name:    "empty entry",
+			spec:    "async,,mail",
+			wantErr: true,
+		},
+		{
+			name:    "missing name",
+			spec:    ":5",
+			wantErr: true,
+		},
+		{
+			name:    "missing count",
+			spec:    "async:",
+			wantErr: true,
+		},
+		{
+			name:    "non numeric count",
+			spec:    "async:x",
+			wantErr: true,
+		},
+		{
+			name:    "zero count",
+			spec:    "async:0",
+			wantErr: true,
+		},
+		{
+			name:    "negative count",
+			spec:    "async:-1",
+			wantErr: true,
+		},
+		{
+			name:    "too many separators",
+			spec:    "async:5:2",
+			wantErr: true,
+		},
+		{
+			name:    "duplicate queue",
+			spec:    "async:1,async:2",
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -84,7 +147,11 @@ func TestDefaultWorkerQueues(t *testing.T) {
 
 func TestWorkerConfigConsumeArgs(t *testing.T) {
 	t.Run("minimal", func(t *testing.T) {
-		cfg := WorkerConfig{MemoryLimit: "512M", TimeLimit: "120", FailureLimit: 5}
+		cfg := WorkerConfig{
+			MemoryLimit:  "512M",
+			TimeLimit:    "120",
+			FailureLimit: 5,
+		}
 
 		assert.Equal(t, []string{
 			"messenger:consume",
@@ -96,7 +163,13 @@ func TestWorkerConfigConsumeArgs(t *testing.T) {
 	})
 
 	t.Run("with message limit and verbose", func(t *testing.T) {
-		cfg := WorkerConfig{MemoryLimit: "256M", TimeLimit: "60", FailureLimit: 3, MessagesLimit: 10, Verbose: true}
+		cfg := WorkerConfig{
+			MemoryLimit:   "256M",
+			TimeLimit:     "60",
+			FailureLimit:  3,
+			MessagesLimit: 10,
+			Verbose:       true,
+		}
 
 		assert.Equal(t, []string{
 			"messenger:consume",
@@ -177,8 +250,14 @@ func TestRunWorkers(t *testing.T) {
 		defer cancel()
 
 		jobs := []WorkerJob{
-			{Queues: []string{"async"}, ConsumerName: "async"},
-			{Queues: []string{"mail"}, ConsumerName: "mail"},
+			{
+				Queues:       []string{"async"},
+				ConsumerName: "async",
+			},
+			{
+				Queues:       []string{"mail"},
+				ConsumerName: "mail",
+			},
 		}
 
 		require.NoError(t, RunWorkers(ctx, jobs, start))
@@ -212,7 +291,10 @@ func TestRunWorkers(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 		defer cancel()
 
-		require.NoError(t, RunWorkers(ctx, []WorkerJob{{Queues: []string{"async"}, ConsumerName: "async"}}, start))
+		require.NoError(t, RunWorkers(ctx, []WorkerJob{{
+			Queues:       []string{"async"},
+			ConsumerName: "async",
+		}}, start))
 
 		mu.Lock()
 		defer mu.Unlock()

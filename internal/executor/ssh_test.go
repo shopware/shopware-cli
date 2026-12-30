@@ -19,7 +19,12 @@ import (
 )
 
 func testSSHExecutor() *SSHExecutor {
-	return &SSHExecutor{host: "shop.example.com", user: "deploy", directory: "/var/www/shop", projectRoot: "/project"}
+	return &SSHExecutor{
+		host:        "shop.example.com",
+		user:        "deploy",
+		directory:   "/var/www/shop",
+		projectRoot: "/project",
+	}
 }
 
 func TestSSHRemotePHPCommand(t *testing.T) {
@@ -83,7 +88,11 @@ func TestSSHRemotePHPCommandStreams(t *testing.T) {
 func TestNewSSHExecutor(t *testing.T) {
 	cfg := &shop.EnvironmentConfig{
 		Type: "ssh",
-		SSH:  &shop.EnvironmentSSHConfig{Host: "shop.example.com", User: "deploy", Directory: "/var/www/shop"},
+		SSH: &shop.EnvironmentSSHConfig{
+			Host:      "shop.example.com",
+			User:      "deploy",
+			Directory: "/var/www/shop",
+		},
 	}
 
 	e, err := New("/project", cfg, &shop.Config{})
@@ -98,18 +107,30 @@ func TestNewSSHExecutorValidation(t *testing.T) {
 		wantErr string
 	}{
 		{
-			name:    "missing ssh section",
-			cfg:     &shop.EnvironmentConfig{Type: "ssh"},
+			name: "missing ssh section",
+			cfg: &shop.EnvironmentConfig{
+				Type: "ssh",
+			},
 			wantErr: "requires an ssh section",
 		},
 		{
-			name:    "missing host",
-			cfg:     &shop.EnvironmentConfig{Type: "ssh", SSH: &shop.EnvironmentSSHConfig{Directory: "/var/www/shop"}},
+			name: "missing host",
+			cfg: &shop.EnvironmentConfig{
+				Type: "ssh",
+				SSH: &shop.EnvironmentSSHConfig{
+					Directory: "/var/www/shop",
+				},
+			},
 			wantErr: "requires ssh.host",
 		},
 		{
-			name:    "missing directory",
-			cfg:     &shop.EnvironmentConfig{Type: "ssh", SSH: &shop.EnvironmentSSHConfig{Host: "shop.example.com"}},
+			name: "missing directory",
+			cfg: &shop.EnvironmentConfig{
+				Type: "ssh",
+				SSH: &shop.EnvironmentSSHConfig{
+					Host: "shop.example.com",
+				},
+			},
 			wantErr: "requires ssh.directory",
 		},
 	}
@@ -177,13 +198,22 @@ func TestSSHExecutorControlPathStaysShort(t *testing.T) {
 }
 
 func TestSSHExecutorTargetVariants(t *testing.T) {
-	e := &SSHExecutor{host: "shop.example.com", directory: "/var/www/shop"}
+	e := &SSHExecutor{
+		host:      "shop.example.com",
+		directory: "/var/www/shop",
+	}
 
 	p := e.PHPCommand(t.Context(), "-v")
 	assert.Contains(t, p.Cmd.Args, "shop.example.com", "without user the bare host is the target")
 	assert.NotContains(t, p.Cmd.Args, "-p", "default port 22 must not be passed")
 
-	e = &SSHExecutor{host: "shop.example.com", user: "deploy", port: 2222, directory: "/var/www/shop", identityFile: "/keys/id_ed25519"}
+	e = &SSHExecutor{
+		host:         "shop.example.com",
+		user:         "deploy",
+		port:         2222,
+		directory:    "/var/www/shop",
+		identityFile: "/keys/id_ed25519",
+	}
 
 	p = e.PHPCommand(t.Context(), "-v")
 	assert.Contains(t, p.Cmd.Args, "deploy@shop.example.com")
@@ -262,7 +292,12 @@ func TestSSHExecutorWithRelDir(t *testing.T) {
 func TestSSHExecutorPHPBinary(t *testing.T) {
 	cfg := &shop.EnvironmentConfig{
 		Type: "ssh",
-		SSH:  &shop.EnvironmentSSHConfig{Host: "shop.example.com", User: "deploy", Directory: "/var/www/shop", PHPBinary: "/usr/bin/php8.3"},
+		SSH: &shop.EnvironmentSSHConfig{
+			Host:      "shop.example.com",
+			User:      "deploy",
+			Directory: "/var/www/shop",
+			PHPBinary: "/usr/bin/php8.3",
+		},
 	}
 
 	e, err := New("/project", cfg, &shop.Config{})
@@ -317,7 +352,11 @@ func TestSSHExecutorPHPArgs(t *testing.T) {
 }
 
 func TestSSHExecutorPHPArgsQuoting(t *testing.T) {
-	e := &SSHExecutor{host: "shop.example.com", directory: "/var/www/shop", phpArgs: []string{"-d", "memory_limit=512 M"}}
+	e := &SSHExecutor{
+		host:      "shop.example.com",
+		directory: "/var/www/shop",
+		phpArgs:   []string{"-d", "memory_limit=512 M"},
+	}
 
 	p := e.PHPCommand(t.Context(), "-v")
 	assert.Equal(t, "cd /var/www/shop && php -d 'memory_limit=512 M' -v", lastSSHShell(t, p))
@@ -341,7 +380,10 @@ func TestSSHExecutorNormalizePath(t *testing.T) {
 	assert.Equal(t, "/var/www/shop/custom/plugins/Foo", e.NormalizePath("/project/custom/plugins/Foo"))
 	assert.Equal(t, "/outside/project", e.NormalizePath("/outside/project"))
 
-	noRoot := &SSHExecutor{host: "shop.example.com", directory: "/var/www/shop"}
+	noRoot := &SSHExecutor{
+		host:      "shop.example.com",
+		directory: "/var/www/shop",
+	}
 	assert.Equal(t, "/project/custom/plugins/Foo", noRoot.NormalizePath("/project/custom/plugins/Foo"))
 }
 

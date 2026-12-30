@@ -22,7 +22,10 @@ func failingPluginList(context.Context) ([]byte, error) {
 
 func storeVersion(latest string) func(context.Context, string, string, []string) ([]account_api.StorePlugin, error) {
 	return func(context.Context, string, string, []string) ([]account_api.StorePlugin, error) {
-		return []account_api.StorePlugin{{Name: TechnicalName, Version: latest}}, nil
+		return []account_api.StorePlugin{{
+			Name:    TechnicalName,
+			Version: latest,
+		}}, nil
 	}
 }
 
@@ -30,8 +33,14 @@ func projectWithPlugin(t *testing.T, version string) string {
 	t.Helper()
 	dir := t.TempDir()
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.0.0"},
-		testhelper.LockPackage{Name: lockedPackage, Version: version},
+		testhelper.LockPackage{
+			Name:    "shopware/core",
+			Version: "v6.7.0.0",
+		},
+		testhelper.LockPackage{
+			Name:    lockedPackage,
+			Version: version,
+		},
 	))
 	return dir
 }
@@ -53,21 +62,78 @@ func TestCheck(t *testing.T) {
 		latest     string
 		want       Status
 	}{
-		{"missing everywhere", "", pluginList(otherList), "2.0.27", Status{State: StateMissing}},
-		{"absent from the files while the shop cannot be asked", "", failingPluginList, "2.0.27", Status{State: StateUnknown}},
-		{"required but unknown to the shop", "2.0.27", pluginList(otherList), "2.0.27", Status{State: StateInactive, Version: "2.0.27", Latest: "2.0.27", Unregistered: true}},
-		{"not installed in the shop", "2.0.27", pluginList(uninstalledList), "2.0.27", Status{State: StateInactive, Version: "2.0.27", Latest: "2.0.27"}},
-		{"deactivated", "2.0.27", pluginList(deactivatedList), "2.0.27", Status{State: StateInactive, Version: "2.0.27", Latest: "2.0.27"}},
-		{"outdated", "v2.0.20", pluginList(activeList), "2.0.27", Status{State: StateOutdated, Version: "2.0.20", Latest: "2.0.27"}},
-		{"downloaded but not applied by the shop", "2.0.27", pluginList(activeList), "2.0.27", Status{State: StateOutdated, Version: "2.0.20", Latest: "2.0.27", Downloaded: true}},
-		{"up to date", "2.0.20", pluginList(activeList), "2.0.20", Status{State: StateUpToDate, Version: "2.0.20", Latest: "2.0.20"}},
-		{"listed in the shop only", "", pluginList(activeList), "2.0.20", Status{State: StateUpToDate, Version: "2.0.20", Latest: "2.0.20"}},
-		{"notices before the JSON", "2.0.20", pluginList("Deprecated: something\n" + activeList), "2.0.20", Status{State: StateUpToDate, Version: "2.0.20", Latest: "2.0.20"}},
-		{"outdated is reported without the shop", "2.0.20", failingPluginList, "2.0.27", Status{State: StateOutdated, Version: "2.0.20", Latest: "2.0.27"}},
-		{"activation unknown is not positive", "2.0.27", failingPluginList, "2.0.27", Status{State: StateUnknown, Version: "2.0.27", Latest: "2.0.27"}},
-		{"unparsable plugin list is not positive", "2.0.27", pluginList("boom"), "2.0.27", Status{State: StateUnknown, Version: "2.0.27", Latest: "2.0.27"}},
-		{"latest unknown is not positive", "2.0.20", pluginList(activeList), "", Status{State: StateUnknown, Version: "2.0.20"}},
-		{"uncomparable version is not positive", "dev-trunk", failingPluginList, "2.0.27", Status{State: StateUnknown, Version: "dev-trunk", Latest: "2.0.27"}},
+		{"missing everywhere", "", pluginList(otherList), "2.0.27", Status{
+			State: StateMissing,
+		}},
+		{"absent from the files while the shop cannot be asked", "", failingPluginList, "2.0.27", Status{
+			State: StateUnknown,
+		}},
+		{"required but unknown to the shop", "2.0.27", pluginList(otherList), "2.0.27", Status{
+			State:        StateInactive,
+			Version:      "2.0.27",
+			Latest:       "2.0.27",
+			Unregistered: true,
+		}},
+		{"not installed in the shop", "2.0.27", pluginList(uninstalledList), "2.0.27", Status{
+			State:   StateInactive,
+			Version: "2.0.27",
+			Latest:  "2.0.27",
+		}},
+		{"deactivated", "2.0.27", pluginList(deactivatedList), "2.0.27", Status{
+			State:   StateInactive,
+			Version: "2.0.27",
+			Latest:  "2.0.27",
+		}},
+		{"outdated", "v2.0.20", pluginList(activeList), "2.0.27", Status{
+			State:   StateOutdated,
+			Version: "2.0.20",
+			Latest:  "2.0.27",
+		}},
+		{"downloaded but not applied by the shop", "2.0.27", pluginList(activeList), "2.0.27", Status{
+			State:      StateOutdated,
+			Version:    "2.0.20",
+			Latest:     "2.0.27",
+			Downloaded: true,
+		}},
+		{"up to date", "2.0.20", pluginList(activeList), "2.0.20", Status{
+			State:   StateUpToDate,
+			Version: "2.0.20",
+			Latest:  "2.0.20",
+		}},
+		{"listed in the shop only", "", pluginList(activeList), "2.0.20", Status{
+			State:   StateUpToDate,
+			Version: "2.0.20",
+			Latest:  "2.0.20",
+		}},
+		{"notices before the JSON", "2.0.20", pluginList("Deprecated: something\n" + activeList), "2.0.20", Status{
+			State:   StateUpToDate,
+			Version: "2.0.20",
+			Latest:  "2.0.20",
+		}},
+		{"outdated is reported without the shop", "2.0.20", failingPluginList, "2.0.27", Status{
+			State:   StateOutdated,
+			Version: "2.0.20",
+			Latest:  "2.0.27",
+		}},
+		{"activation unknown is not positive", "2.0.27", failingPluginList, "2.0.27", Status{
+			State:   StateUnknown,
+			Version: "2.0.27",
+			Latest:  "2.0.27",
+		}},
+		{"unparsable plugin list is not positive", "2.0.27", pluginList("boom"), "2.0.27", Status{
+			State:   StateUnknown,
+			Version: "2.0.27",
+			Latest:  "2.0.27",
+		}},
+		{"latest unknown is not positive", "2.0.20", pluginList(activeList), "", Status{
+			State:   StateUnknown,
+			Version: "2.0.20",
+		}},
+		{"uncomparable version is not positive", "dev-trunk", failingPluginList, "2.0.27", Status{
+			State:   StateUnknown,
+			Version: "dev-trunk",
+			Latest:  "2.0.27",
+		}},
 	}
 
 	for _, tc := range cases {
@@ -76,7 +142,12 @@ func TestCheck(t *testing.T) {
 			if tc.lockedAt != "" {
 				dir = projectWithPlugin(t, tc.lockedAt)
 			}
-			c := &Checker{ProjectRoot: dir, ShopwareVersion: "6.7.0.0", PluginList: tc.pluginList, StorePlugins: storeVersion(tc.latest)}
+			c := &Checker{
+				ProjectRoot:     dir,
+				ShopwareVersion: "6.7.0.0",
+				PluginList:      tc.pluginList,
+				StorePlugins:    storeVersion(tc.latest),
+			}
 
 			if tc.lockedAt != "" && tc.want.State != StateMissing {
 				tc.want.Package = lockedPackage
@@ -137,32 +208,56 @@ func TestCheckWithoutShopwareVersionSkipsStore(t *testing.T) {
 func TestCheckFindsPluginInCustomPlugins(t *testing.T) {
 	dir := t.TempDir()
 	testhelper.WriteFile(t, filepath.Join(dir, "custom", "plugins", TechnicalName, "composer.json"), `{"name":"swag/platform-security","version":"2.0.20"}`)
-	c := &Checker{ProjectRoot: dir, ShopwareVersion: "6.7.0.0", StorePlugins: storeVersion("2.0.27")}
+	c := &Checker{
+		ProjectRoot:     dir,
+		ShopwareVersion: "6.7.0.0",
+		StorePlugins:    storeVersion("2.0.27"),
+	}
 
-	assert.Equal(t, Status{State: StateOutdated, Version: "2.0.20", Latest: "2.0.27"}, c.Check(t.Context()))
+	assert.Equal(t, Status{
+		State:   StateOutdated,
+		Version: "2.0.20",
+		Latest:  "2.0.27",
+	}, c.Check(t.Context()))
 }
 
 func TestNextStepsOnlyWhenActionIsNeeded(t *testing.T) {
 	for _, state := range []State{StateMissing, StateInactive, StateOutdated} {
-		assert.NotEmpty(t, Status{State: state}.NextSteps())
+		assert.NotEmpty(t, Status{
+			State: state,
+		}.NextSteps())
 	}
 	for _, state := range []State{StateUnknown, StateUpToDate} {
-		assert.Empty(t, Status{State: state}.NextSteps())
+		assert.Empty(t, Status{
+			State: state,
+		}.NextSteps())
 	}
 }
 
 func TestNextStepsCoverTheShopLifecycle(t *testing.T) {
 	// An unregistered plugin needs the plugin list refreshed before activating.
-	registered := Status{State: StateInactive}.NextSteps()
-	unregistered := Status{State: StateInactive, Unregistered: true}.NextSteps()
+	registered := Status{
+		State: StateInactive,
+	}.NextSteps()
+	unregistered := Status{
+		State:        StateInactive,
+		Unregistered: true,
+	}.NextSteps()
 	assert.Len(t, unregistered, len(registered)+1)
 	assert.Contains(t, unregistered[0], "extension list")
 	assert.Equal(t, registered[0], unregistered[1])
 
 	// An outdated Composer package is downloaded first, then applied by the
 	// shop; a version that is already downloaded is only applied.
-	outdated := Status{State: StateOutdated, Package: lockedPackage}.NextSteps()
-	downloaded := Status{State: StateOutdated, Package: lockedPackage, Downloaded: true}.NextSteps()
+	outdated := Status{
+		State:   StateOutdated,
+		Package: lockedPackage,
+	}.NextSteps()
+	downloaded := Status{
+		State:      StateOutdated,
+		Package:    lockedPackage,
+		Downloaded: true,
+	}.NextSteps()
 	assert.Len(t, outdated, 2)
 	assert.Contains(t, outdated[0], lockedPackage)
 	assert.Equal(t, []string{outdated[1]}, downloaded)

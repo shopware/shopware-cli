@@ -21,7 +21,11 @@ func (s *SSH) PruneDeployments(ctx context.Context, options DeploymentPruneOptio
 		Root    string `json:"root"`
 		Current string `json:"current"`
 		DeploymentPruneOptions
-	}{Root: root, Current: s.activeLinkName(), DeploymentPruneOptions: options})
+	}{
+		Root:                   root,
+		Current:                s.activeLinkName(),
+		DeploymentPruneOptions: options,
+	})
 	// A failed remote cleanup can still report confirmed removals.
 	var decodeErr error
 	if len(output) > 0 {

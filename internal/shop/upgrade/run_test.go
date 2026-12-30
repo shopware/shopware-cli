@@ -30,7 +30,9 @@ type fakeExecutor struct {
 }
 
 func shellProcess(ctx context.Context, script string) *executor.Process {
-	return &executor.Process{Cmd: exec.CommandContext(ctx, "sh", "-c", script)}
+	return &executor.Process{
+		Cmd: exec.CommandContext(ctx, "sh", "-c", script),
+	}
 }
 
 func (f *fakeExecutor) ComposerCommand(ctx context.Context, args ...string) *executor.Process {

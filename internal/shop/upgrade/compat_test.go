@@ -26,7 +26,10 @@ func (f fakeProvider) Package(_ context.Context, name string) (*repository.Packa
 }
 
 func release(name, ver, coreConstraint string) repository.Version {
-	rel := repository.Version{Name: name, Version: ver}
+	rel := repository.Version{
+		Name:    name,
+		Version: ver,
+	}
 	if coreConstraint != "" {
 		rel.Require = map[string]string{"shopware/core": coreConstraint}
 	}
@@ -55,8 +58,12 @@ func compatUpgrader(t *testing.T, dir string, provider fakeProvider, store []acc
 
 func storeStatus(name, statusType, label string) account_api.UpdateCheckExtensionCompatibility {
 	return account_api.UpdateCheckExtensionCompatibility{
-		Name:   name,
-		Status: account_api.UpdateCheckExtensionCompatibilityStatus{Name: label, Label: label, Type: statusType},
+		Name: name,
+		Status: account_api.UpdateCheckExtensionCompatibilityStatus{
+			Name:  label,
+			Label: label,
+			Type:  statusType,
+		},
 	}
 }
 
@@ -70,17 +77,26 @@ func TestCheckExtensionsClassification(t *testing.T) {
 	current, target := compatVersions(t)
 
 	u := compatUpgrader(t, dir, fakeProvider{
-		"swag/ok": {Name: "swag/ok", Versions: []repository.Version{
-			release("swag/ok", "2.0.0", "~6.6.0 || ~6.7.0"),
-		}},
-		"swag/needs-update": {Name: "swag/needs-update", Versions: []repository.Version{
-			release("swag/needs-update", "9.1.0", "~6.7.0"),
-			release("swag/needs-update", "9.0.0", "~6.7.0"),
-			release("swag/needs-update", "8.3.1", "~6.6.0"),
-		}},
-		"swag/blocked": {Name: "swag/blocked", Versions: []repository.Version{
-			release("swag/blocked", "3.2.0", "~6.6.0"),
-		}},
+		"swag/ok": {
+			Name: "swag/ok",
+			Versions: []repository.Version{
+				release("swag/ok", "2.0.0", "~6.6.0 || ~6.7.0"),
+			},
+		},
+		"swag/needs-update": {
+			Name: "swag/needs-update",
+			Versions: []repository.Version{
+				release("swag/needs-update", "9.1.0", "~6.7.0"),
+				release("swag/needs-update", "9.0.0", "~6.7.0"),
+				release("swag/needs-update", "8.3.1", "~6.6.0"),
+			},
+		},
+		"swag/blocked": {
+			Name: "swag/blocked",
+			Versions: []repository.Version{
+				release("swag/blocked", "3.2.0", "~6.6.0"),
+			},
+		},
 	}, []account_api.UpdateCheckExtensionCompatibility{
 		storeStatus("SwagOk", "success", "Compatible"),
 		storeStatus("SwagNeedsUpdate", "warning", "Update required"),
@@ -88,10 +104,30 @@ func TestCheckExtensionsClassification(t *testing.T) {
 	}, nil)
 
 	extensions := []InstalledExtension{
-		{Name: "SwagOk", Package: "swag/ok", Version: "v2.0.0", ComposerManaged: true},
-		{Name: "SwagNeedsUpdate", Package: "swag/needs-update", Version: "8.3.1", ComposerManaged: true},
-		{Name: "SwagBlocked", Package: "swag/blocked", Version: "3.2.0", ComposerManaged: true},
-		{Name: "LocalPlugin", Package: "acme/local-plugin", Version: "1.0.0", ComposerManaged: false},
+		{
+			Name:            "SwagOk",
+			Package:         "swag/ok",
+			Version:         "v2.0.0",
+			ComposerManaged: true,
+		},
+		{
+			Name:            "SwagNeedsUpdate",
+			Package:         "swag/needs-update",
+			Version:         "8.3.1",
+			ComposerManaged: true,
+		},
+		{
+			Name:            "SwagBlocked",
+			Package:         "swag/blocked",
+			Version:         "3.2.0",
+			ComposerManaged: true,
+		},
+		{
+			Name:            "LocalPlugin",
+			Package:         "acme/local-plugin",
+			Version:         "1.0.0",
+			ComposerManaged: false,
+		},
 	}
 
 	results := u.CheckExtensions(t.Context(), current, target, extensions)
@@ -119,15 +155,23 @@ func TestCheckExtensionsStoreMismatch(t *testing.T) {
 
 	// The Store claims compatibility although no Composer release allows 6.7.
 	u := compatUpgrader(t, dir, fakeProvider{
-		"vendor/example": {Name: "vendor/example", Versions: []repository.Version{
-			release("vendor/example", "1.0.0", "~6.6.0"),
-		}},
+		"vendor/example": {
+			Name: "vendor/example",
+			Versions: []repository.Version{
+				release("vendor/example", "1.0.0", "~6.6.0"),
+			},
+		},
 	}, []account_api.UpdateCheckExtensionCompatibility{
 		storeStatus("ExampleExtension", "success", "Compatible"),
 	}, nil)
 
 	results := u.CheckExtensions(t.Context(), current, target, []InstalledExtension{
-		{Name: "ExampleExtension", Package: "vendor/example", Version: "1.0.0", ComposerManaged: true},
+		{
+			Name:            "ExampleExtension",
+			Package:         "vendor/example",
+			Version:         "1.0.0",
+			ComposerManaged: true,
+		},
 	})
 
 	require.Len(t, results, 1)
@@ -141,15 +185,23 @@ func TestCheckExtensionsDeprecated(t *testing.T) {
 	current, target := compatVersions(t)
 
 	u := compatUpgrader(t, dir, fakeProvider{
-		"vendor/old": {Name: "vendor/old", Versions: []repository.Version{
-			release("vendor/old", "2.4.1", "~6.6.0"),
-		}},
+		"vendor/old": {
+			Name: "vendor/old",
+			Versions: []repository.Version{
+				release("vendor/old", "2.4.1", "~6.6.0"),
+			},
+		},
 	}, []account_api.UpdateCheckExtensionCompatibility{
 		storeStatus("OldSearchAdapter", "error", "Deprecated"),
 	}, nil)
 
 	results := u.CheckExtensions(t.Context(), current, target, []InstalledExtension{
-		{Name: "OldSearchAdapter", Package: "vendor/old", Version: "2.4.1", ComposerManaged: true},
+		{
+			Name:            "OldSearchAdapter",
+			Package:         "vendor/old",
+			Version:         "2.4.1",
+			ComposerManaged: true,
+		},
 	})
 
 	require.Len(t, results, 1)
@@ -163,7 +215,12 @@ func TestCheckExtensionsPackageUnknownAndStoreDown(t *testing.T) {
 	u := compatUpgrader(t, dir, fakeProvider{}, nil, assert.AnError)
 
 	results := u.CheckExtensions(t.Context(), current, target, []InstalledExtension{
-		{Name: "GhostExtension", Package: "vendor/ghost", Version: "1.0.0", ComposerManaged: true},
+		{
+			Name:            "GhostExtension",
+			Package:         "vendor/ghost",
+			Version:         "1.0.0",
+			ComposerManaged: true,
+		},
 	})
 
 	require.Len(t, results, 1)
@@ -177,14 +234,22 @@ func TestCheckExtensionsPrereleaseOnlyDoesNotCount(t *testing.T) {
 	current, target := compatVersions(t)
 
 	u := compatUpgrader(t, dir, fakeProvider{
-		"vendor/rc-only": {Name: "vendor/rc-only", Versions: []repository.Version{
-			release("vendor/rc-only", "2.0.0-rc1", "~6.7.0"),
-			release("vendor/rc-only", "1.0.0", "~6.6.0"),
-		}},
+		"vendor/rc-only": {
+			Name: "vendor/rc-only",
+			Versions: []repository.Version{
+				release("vendor/rc-only", "2.0.0-rc1", "~6.7.0"),
+				release("vendor/rc-only", "1.0.0", "~6.6.0"),
+			},
+		},
 	}, nil, nil)
 
 	results := u.CheckExtensions(t.Context(), current, target, []InstalledExtension{
-		{Name: "RcOnly", Package: "vendor/rc-only", Version: "1.0.0", ComposerManaged: true},
+		{
+			Name:            "RcOnly",
+			Package:         "vendor/rc-only",
+			Version:         "1.0.0",
+			ComposerManaged: true,
+		},
 	})
 
 	require.Len(t, results, 1)
@@ -196,9 +261,16 @@ func TestTargetPHPRequirement(t *testing.T) {
 	_, target := compatVersions(t)
 
 	u := compatUpgrader(t, dir, fakeProvider{
-		"shopware/core": {Name: "shopware/core", Versions: []repository.Version{
-			{Name: "shopware/core", Version: "6.7.11.0", Require: map[string]string{"php": ">=8.2"}},
-		}},
+		"shopware/core": {
+			Name: "shopware/core",
+			Versions: []repository.Version{
+				{
+					Name:    "shopware/core",
+					Version: "6.7.11.0",
+					Require: map[string]string{"php": ">=8.2"},
+				},
+			},
+		},
 	}, nil, nil)
 
 	assert.Equal(t, ">=8.2", u.TargetPHPRequirement(t.Context(), target))
@@ -210,12 +282,18 @@ func TestCheckExtensionsPrefersStoreListingOverPackagist(t *testing.T) {
 	current, target := compatVersions(t)
 
 	u := compatUpgrader(t, dir, fakeProvider{
-		"swag/demo": {Name: "swag/demo", Versions: []repository.Version{
-			release("swag/demo", "2.0.0", "~6.6.0 || ~6.7.0"),
-		}},
-		"vendor/private": {Name: "vendor/private", Versions: []repository.Version{
-			release("vendor/private", "1.0.0", "~6.6.0 || ~6.7.0"),
-		}},
+		"swag/demo": {
+			Name: "swag/demo",
+			Versions: []repository.Version{
+				release("swag/demo", "2.0.0", "~6.6.0 || ~6.7.0"),
+			},
+		},
+		"vendor/private": {
+			Name: "vendor/private",
+			Versions: []repository.Version{
+				release("vendor/private", "1.0.0", "~6.6.0 || ~6.7.0"),
+			},
+		},
 	}, nil, nil)
 	u.storePlugins = func(_ context.Context, locale, shopwareVersion string, names []string) ([]account_api.StorePlugin, error) {
 		assert.Equal(t, "en_GB", locale)
@@ -228,8 +306,18 @@ func TestCheckExtensionsPrefersStoreListingOverPackagist(t *testing.T) {
 	}
 
 	results := u.CheckExtensions(t.Context(), current, target, []InstalledExtension{
-		{Name: "SwagDemo", Package: "swag/demo", Version: "2.0.0", ComposerManaged: true},
-		{Name: "PrivateExt", Package: "vendor/private", Version: "1.0.0", ComposerManaged: true},
+		{
+			Name:            "SwagDemo",
+			Package:         "swag/demo",
+			Version:         "2.0.0",
+			ComposerManaged: true,
+		},
+		{
+			Name:            "PrivateExt",
+			Package:         "vendor/private",
+			Version:         "1.0.0",
+			ComposerManaged: true,
+		},
 	})
 	require.Len(t, results, 2)
 
@@ -249,18 +337,34 @@ func TestClassifyExtensionWithoutConstraintMetadataIsReviewNotBlocked(t *testing
 	// Some repositories (e.g. the Store packagist) strip require metadata
 	// entirely — that must read as "unknown", not "incompatible".
 	u := compatUpgrader(t, dir, fakeProvider{
-		"frosh/tools": {Name: "frosh/tools", Versions: []repository.Version{
-			release("frosh/tools", "3.12.0", ""),
-			release("frosh/tools", "3.11.0", ""),
-		}},
-		"swag/blocked": {Name: "swag/blocked", Versions: []repository.Version{
-			release("swag/blocked", "3.2.0", "~6.6.0"),
-		}},
+		"frosh/tools": {
+			Name: "frosh/tools",
+			Versions: []repository.Version{
+				release("frosh/tools", "3.12.0", ""),
+				release("frosh/tools", "3.11.0", ""),
+			},
+		},
+		"swag/blocked": {
+			Name: "swag/blocked",
+			Versions: []repository.Version{
+				release("swag/blocked", "3.2.0", "~6.6.0"),
+			},
+		},
 	}, nil, nil)
 
 	results := u.CheckExtensions(t.Context(), current, target, []InstalledExtension{
-		{Name: "FroshTools", Package: "frosh/tools", Version: "3.12.0", ComposerManaged: true},
-		{Name: "SwagBlocked", Package: "swag/blocked", Version: "3.2.0", ComposerManaged: true},
+		{
+			Name:            "FroshTools",
+			Package:         "frosh/tools",
+			Version:         "3.12.0",
+			ComposerManaged: true,
+		},
+		{
+			Name:            "SwagBlocked",
+			Package:         "swag/blocked",
+			Version:         "3.2.0",
+			ComposerManaged: true,
+		},
 	})
 	require.Len(t, results, 2)
 
@@ -331,14 +435,22 @@ func TestClassifyExtensionIgnoresOlderCompatibleReleases(t *testing.T) {
 	// a looser 6.7.* constraint. An older release must never be reported as
 	// an available upgrade.
 	u := compatUpgrader(t, dir, fakeProvider{
-		"store.shopware.com/redmagnalistersw6": {Name: "store.shopware.com/redmagnalistersw6", Versions: []repository.Version{
-			release("store.shopware.com/redmagnalistersw6", "3.3.139", ">=6.7.0.0 <6.7.17.0"),
-			release("store.shopware.com/redmagnalistersw6", "3.3.100", "6.7.*"),
-		}},
+		"store.shopware.com/redmagnalistersw6": {
+			Name: "store.shopware.com/redmagnalistersw6",
+			Versions: []repository.Version{
+				release("store.shopware.com/redmagnalistersw6", "3.3.139", ">=6.7.0.0 <6.7.17.0"),
+				release("store.shopware.com/redmagnalistersw6", "3.3.100", "6.7.*"),
+			},
+		},
 	}, nil, nil)
 
 	results := u.CheckExtensions(t.Context(), current, target, []InstalledExtension{
-		{Name: "RedMagnalisterSW6", Package: "store.shopware.com/redmagnalistersw6", Version: "3.3.139", ComposerManaged: true},
+		{
+			Name:            "RedMagnalisterSW6",
+			Package:         "store.shopware.com/redmagnalistersw6",
+			Version:         "3.3.139",
+			ComposerManaged: true,
+		},
 	})
 	require.Len(t, results, 1)
 	assert.Equal(t, ExtBlocked, results[0].Status, "only older release matches — must not classify as needs update")
@@ -352,16 +464,24 @@ func TestClassifyExtensionPicksLowestUpgradeNotOlderCompatibleRelease(t *testing
 	current, target := compatVersions(t)
 
 	u := compatUpgrader(t, dir, fakeProvider{
-		"swag/ext": {Name: "swag/ext", Versions: []repository.Version{
-			release("swag/ext", "2.2.0", "~6.7.0"),
-			release("swag/ext", "2.1.0", "~6.7.0"),
-			release("swag/ext", "2.0.0", "~6.6.0"),
-			release("swag/ext", "1.0.0", "6.7.*"),
-		}},
+		"swag/ext": {
+			Name: "swag/ext",
+			Versions: []repository.Version{
+				release("swag/ext", "2.2.0", "~6.7.0"),
+				release("swag/ext", "2.1.0", "~6.7.0"),
+				release("swag/ext", "2.0.0", "~6.6.0"),
+				release("swag/ext", "1.0.0", "6.7.*"),
+			},
+		},
 	}, nil, nil)
 
 	results := u.CheckExtensions(t.Context(), current, target, []InstalledExtension{
-		{Name: "SwagExt", Package: "swag/ext", Version: "2.0.0", ComposerManaged: true},
+		{
+			Name:            "SwagExt",
+			Package:         "swag/ext",
+			Version:         "2.0.0",
+			ComposerManaged: true,
+		},
 	})
 	require.Len(t, results, 1)
 	assert.Equal(t, ExtNeedsUpdate, results[0].Status)

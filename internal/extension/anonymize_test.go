@@ -54,11 +54,29 @@ anonymize:
 		rules = append(rules, rule)
 	}
 	assert.Equal(t, []shop.SystemConfigRule{
-		{Key: "SwagExample.config.clientSecret", Omit: true},
-		{Key: "SwagExample.config.merchantEmail", Faker: "faker.Internet.SafeEmail()"},
-		{Key: "SwagExample.config.environment", HasValue: true, Value: "sandbox"},
-		{Key: "SwagExample.config.enabled", HasValue: true, Value: false},
-		{Key: "SwagExample.config.optional", HasValue: true, Value: nil},
+		{
+			Key:  "SwagExample.config.clientSecret",
+			Omit: true,
+		},
+		{
+			Key:   "SwagExample.config.merchantEmail",
+			Faker: "faker.Internet.SafeEmail()",
+		},
+		{
+			Key:      "SwagExample.config.environment",
+			HasValue: true,
+			Value:    "sandbox",
+		},
+		{
+			Key:      "SwagExample.config.enabled",
+			HasValue: true,
+			Value:    false,
+		},
+		{
+			Key:      "SwagExample.config.optional",
+			HasValue: true,
+			Value:    nil,
+		},
 	}, rules)
 }
 
@@ -209,7 +227,11 @@ anonymize:
     - VendorPlugin.config.apiKey
 `)
 	testhelper.WriteFile(t, filepath.Join(project, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "swag/vendor-plugin", Version: "1.2.0", Type: "shopware-platform-plugin"},
+		testhelper.LockPackage{
+			Name:    "swag/vendor-plugin",
+			Version: "1.2.0",
+			Type:    "shopware-platform-plugin",
+		},
 	))
 
 	core, logs := observer.New(zap.InfoLevel)
@@ -234,9 +256,18 @@ anonymize:
 		},
 	}, rules.Tables)
 	assert.Equal(t, []shop.SystemConfigRule{
-		{Key: "Aaa.config.secret", Omit: true},
-		{Key: "VendorPlugin.config.apiKey", Omit: true},
-		{Key: "Zzz.config.token", Omit: true},
+		{
+			Key:  "Aaa.config.secret",
+			Omit: true,
+		},
+		{
+			Key:  "VendorPlugin.config.apiKey",
+			Omit: true,
+		},
+		{
+			Key:  "Zzz.config.token",
+			Omit: true,
+		},
 	}, rules.SystemConfig)
 
 	var warnings []string
@@ -438,7 +469,11 @@ anonymize:
     - BrokenPlugin.config.apiKey
 `)
 	testhelper.WriteFile(t, filepath.Join(project, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "swag/broken-plugin", Version: "1.0.0", Type: "shopware-platform-plugin"},
+		testhelper.LockPackage{
+			Name:    "swag/broken-plugin",
+			Version: "1.0.0",
+			Type:    "shopware-platform-plugin",
+		},
 	))
 
 	_, err := CollectAnonymization(t.Context(), project)
@@ -458,7 +493,11 @@ anonymize:
       access_token: "''"
 `)
 	testhelper.WriteFile(t, filepath.Join(project, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "swag/not-installed", Version: "1.0.0", Type: "shopware-platform-plugin"},
+		testhelper.LockPackage{
+			Name:    "swag/not-installed",
+			Version: "1.0.0",
+			Type:    "shopware-platform-plugin",
+		},
 	))
 
 	rules, err := CollectAnonymization(t.Context(), project)

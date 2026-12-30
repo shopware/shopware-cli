@@ -19,15 +19,23 @@ import (
 )
 
 func key(code rune) tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: code, Text: string(code)})
+	return tea.KeyPressMsg(tea.Key{
+		Code: code,
+		Text: string(code),
+	})
 }
 
 func specialKey(code rune) tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: code})
+	return tea.KeyPressMsg(tea.Key{
+		Code: code,
+	})
 }
 
 func ctrlC() tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: 'c', Mod: tea.ModCtrl})
+	return tea.KeyPressMsg(tea.Key{
+		Code: 'c',
+		Mod:  tea.ModCtrl,
+	})
 }
 
 // wizard bundles the hosted app with the model for state assertions.
@@ -38,10 +46,21 @@ type wizard struct {
 
 func newTestWizard(t *testing.T) *wizard {
 	t.Helper()
-	shell, m := newAppWithModel(t.Context(), Options{ProjectRoot: "/projects/acme-shop", EnvName: "local"})
-	h := &app.Harness{App: shell}
-	h.Send(tea.WindowSizeMsg{Width: 110, Height: 34})
-	return &wizard{Harness: h, m: m}
+	shell, m := newAppWithModel(t.Context(), Options{
+		ProjectRoot: "/projects/acme-shop",
+		EnvName:     "local",
+	})
+	h := &app.Harness{
+		App: shell,
+	}
+	h.Send(tea.WindowSizeMsg{
+		Width:  110,
+		Height: 34,
+	})
+	return &wizard{
+		Harness: h,
+		m:       m,
+	}
 }
 
 func (w *wizard) view(t *testing.T) string {
@@ -57,11 +76,27 @@ func testReadiness(blocked bool) backend.Readiness {
 	return backend.Readiness{
 		CurrentVersion: version.Must(version.NewVersion("6.6.10.3")),
 		Checks: []backend.ReadinessCheck{
-			{ID: "repository", Label: "Repository", Value: "acme-shop", State: backend.StateOK},
-			{ID: "git-clean", Label: "Git working tree clean", Value: "yes", State: state, Blocking: true},
+			{
+				ID:    "repository",
+				Label: "Repository",
+				Value: "acme-shop",
+				State: backend.StateOK,
+			},
+			{
+				ID:       "git-clean",
+				Label:    "Git working tree clean",
+				Value:    "yes",
+				State:    state,
+				Blocking: true,
+			},
 		},
 		Extensions: []backend.InstalledExtension{
-			{Name: "SwagDemo", Package: "swag/demo", Version: "2.0.0", ComposerManaged: true},
+			{
+				Name:            "SwagDemo",
+				Package:         "swag/demo",
+				Version:         "2.0.0",
+				ComposerManaged: true,
+			},
 		},
 	}
 }
@@ -70,9 +105,20 @@ func testCatalog() *backend.Catalog {
 	return &backend.Catalog{
 		Current: version.Must(version.NewVersion("6.6.10.3")),
 		Options: []backend.VersionOption{
-			{Version: version.Must(version.NewVersion("6.7.11.0")), Tag: "recommended", SupportType: "active"},
-			{Version: version.Must(version.NewVersion("6.7.10.0")), SupportType: "active"},
-			{Version: version.Must(version.NewVersion("6.6.10.19")), Tag: "latest 6.6 patch", SupportType: "security"},
+			{
+				Version:     version.Must(version.NewVersion("6.7.11.0")),
+				Tag:         "recommended",
+				SupportType: "active",
+			},
+			{
+				Version:     version.Must(version.NewVersion("6.7.10.0")),
+				SupportType: "active",
+			},
+			{
+				Version:     version.Must(version.NewVersion("6.6.10.19")),
+				Tag:         "latest 6.6 patch",
+				SupportType: "security",
+			},
 		},
 		Recommended: 0,
 		LatestPatch: 2,
@@ -84,8 +130,12 @@ func wizardAtCheck(t *testing.T, blocked bool) *wizard {
 	t.Helper()
 	w := newTestWizard(t)
 	w.Send(specialKey(tea.KeyEnter)) // Begin upgrade
-	w.Send(checksDoneMsg{readiness: testReadiness(blocked)})
-	w.Send(catalogLoadedMsg{catalog: testCatalog()})
+	w.Send(checksDoneMsg{
+		readiness: testReadiness(blocked),
+	})
+	w.Send(catalogLoadedMsg{
+		catalog: testCatalog(),
+	})
 	return w
 }
 
@@ -118,13 +168,18 @@ func TestIntroCancelQuits(t *testing.T) {
 func TestIntroShiftTabMovesBackToBegin(t *testing.T) {
 	w := newTestWizard(t)
 	w.Send(specialKey(tea.KeyRight))
-	w.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab, Mod: tea.ModShift}))
+	w.Send(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyTab,
+		Mod:  tea.ModShift,
+	}))
 	assert.Equal(t, 0, w.m.intro.button)
 }
 
 func TestPrepareLoadingIncludesPHPInfo(t *testing.T) {
 	running, reachable := true, true
-	resolved := backend.ResolveResult{OK: true}
+	resolved := backend.ResolveResult{
+		OK: true,
+	}
 	state := prepareState{
 		envRunning: &running,
 		packagist:  &reachable,
@@ -258,11 +313,30 @@ func wizardAtPrepare(t *testing.T, results []backend.ExtensionResult, resolveOK 
 	require.Equal(t, panelPrepare, w.m.panel)
 
 	gen := w.m.prepareGen
-	w.Send(envStatusMsg{gen: gen, running: true})
-	w.Send(packagistMsg{gen: gen, reachable: true})
-	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{OK: resolveOK, Report: "report"}})
-	w.Send(compatDoneMsg{gen: gen, results: results})
-	w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
+	w.Send(envStatusMsg{
+		gen:     gen,
+		running: true,
+	})
+	w.Send(packagistMsg{
+		gen:       gen,
+		reachable: true,
+	})
+	w.Send(resolveDoneMsg{
+		gen: gen,
+		result: backend.ResolveResult{
+			OK:     resolveOK,
+			Report: "report",
+		},
+	})
+	w.Send(compatDoneMsg{
+		gen:     gen,
+		results: results,
+	})
+	w.Send(phpInfoMsg{
+		gen:         gen,
+		requirement: ">=8.2",
+		installed:   "8.3.1",
+	})
 	return w
 }
 
@@ -278,17 +352,30 @@ func TestPrepareIgnoresSupersededResults(t *testing.T) {
 	require.Equal(t, panelPrepare, w.m.panel)
 	require.NotEqual(t, staleGen, w.m.prepareGen)
 
-	w.Send(compatDoneMsg{gen: staleGen, results: []backend.ExtensionResult{blockedResult()}})
+	w.Send(compatDoneMsg{
+		gen:     staleGen,
+		results: []backend.ExtensionResult{blockedResult()},
+	})
 	assert.False(t, w.m.prepare.compatDone, "stale compat results are dropped")
 	assert.Empty(t, w.m.prepare.results)
 
-	w.Send(resolveDoneMsg{gen: staleGen, result: backend.ResolveResult{OK: true}})
+	w.Send(resolveDoneMsg{
+		gen: staleGen,
+		result: backend.ResolveResult{
+			OK: true,
+		},
+	})
 	assert.Nil(t, w.m.prepare.resolve, "stale resolve results are dropped")
 }
 
 func okResult() backend.ExtensionResult {
 	return backend.ExtensionResult{
-		Extension: backend.InstalledExtension{Name: "SwagDemo", Package: "swag/demo", Version: "2.0.0", ComposerManaged: true},
+		Extension: backend.InstalledExtension{
+			Name:            "SwagDemo",
+			Package:         "swag/demo",
+			Version:         "2.0.0",
+			ComposerManaged: true,
+		},
 		Status:    backend.ExtOK,
 		Available: "2.0.0",
 	}
@@ -296,9 +383,14 @@ func okResult() backend.ExtensionResult {
 
 func blockedResult() backend.ExtensionResult {
 	return backend.ExtensionResult{
-		Extension: backend.InstalledExtension{Name: "AcmeERPConnector", Package: "acme/erp", Version: "3.2.0", ComposerManaged: true},
-		Status:    backend.ExtBlocked,
-		Detail:    "No released version of this extension is compatible.",
+		Extension: backend.InstalledExtension{
+			Name:            "AcmeERPConnector",
+			Package:         "acme/erp",
+			Version:         "3.2.0",
+			ComposerManaged: true,
+		},
+		Status: backend.ExtBlocked,
+		Detail: "No released version of this extension is compatible.",
 	}
 }
 
@@ -324,7 +416,10 @@ func TestPreparePanelDeploymentHelperHintOnlyWhenMissing(t *testing.T) {
 		"no hint when the helper is already required")
 
 	w.m.check.readiness.Checks = append(w.m.check.readiness.Checks, backend.ReadinessCheck{
-		ID: "deployment-helper", Label: "Deployment Helper workflow ready", Value: "no", State: backend.StateWarn,
+		ID:    "deployment-helper",
+		Label: "Deployment Helper workflow ready",
+		Value: "no",
+		State: backend.StateWarn,
 	})
 	assert.Contains(t, w.view(t), "add shopware/deployment-helper")
 }
@@ -382,16 +477,32 @@ func TestPrepareResolveFailureShowsConflictInline(t *testing.T) {
 	require.Equal(t, panelPrepare, w.m.panel)
 
 	gen := w.m.prepareGen
-	w.Send(envStatusMsg{gen: gen, running: true})
-	w.Send(packagistMsg{gen: gen, reachable: true})
-	w.Send(compatDoneMsg{gen: gen, results: []backend.ExtensionResult{okResult()}})
-	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{
-		OK:     false,
-		Report: "Loading composer repositories\nProblem 1\n    - shopware/core 6.7.11.0 conflicts with swag/demo 2.0.0",
-	}})
+	w.Send(envStatusMsg{
+		gen:     gen,
+		running: true,
+	})
+	w.Send(packagistMsg{
+		gen:       gen,
+		reachable: true,
+	})
+	w.Send(compatDoneMsg{
+		gen:     gen,
+		results: []backend.ExtensionResult{okResult()},
+	})
+	w.Send(resolveDoneMsg{
+		gen: gen,
+		result: backend.ResolveResult{
+			OK:     false,
+			Report: "Loading composer repositories\nProblem 1\n    - shopware/core 6.7.11.0 conflicts with swag/demo 2.0.0",
+		},
+	})
 	assert.False(t, w.m.prepare.reportRequested, "the report waits for the remaining preparation results")
 
-	cmd := w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
+	cmd := w.Send(phpInfoMsg{
+		gen:         gen,
+		requirement: ">=8.2",
+		installed:   "8.3.1",
+	})
 	require.NotNil(t, cmd, "once every result arrived, the failure report is written")
 
 	// The solver's conflict summary replaces the extension queue.
@@ -402,7 +513,9 @@ func TestPrepareResolveFailureShowsConflictInline(t *testing.T) {
 
 	// Once the report is written, its location is surfaced too (the status
 	// strip may truncate the path to the frame width).
-	w.Send(reportWrittenMsg{path: "/projects/acme-shop/.shopware-cli/upgrade/report.md"})
+	w.Send(reportWrittenMsg{
+		path: "/projects/acme-shop/.shopware-cli/upgrade/report.md",
+	})
 	content = w.view(t)
 	assert.Contains(t, content, "Report: .shopware-cli")
 	assert.Contains(t, content, "Full output: .shopware-cli/upgrade/report.md")
@@ -414,12 +527,33 @@ func TestPrepareResolveFailureLongOutputKeepsReportLink(t *testing.T) {
 
 	gen := w.m.prepareGen
 	report := strings.TrimSuffix(strings.Repeat("conflict line\n", 100), "\n")
-	w.Send(envStatusMsg{gen: gen, running: true})
-	w.Send(packagistMsg{gen: gen, reachable: true})
-	w.Send(compatDoneMsg{gen: gen, results: nil})
-	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{OK: false, Report: report}})
-	w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
-	w.Send(reportWrittenMsg{path: "/projects/acme-shop/.shopware-cli/upgrade/report.md"})
+	w.Send(envStatusMsg{
+		gen:     gen,
+		running: true,
+	})
+	w.Send(packagistMsg{
+		gen:       gen,
+		reachable: true,
+	})
+	w.Send(compatDoneMsg{
+		gen:     gen,
+		results: nil,
+	})
+	w.Send(resolveDoneMsg{
+		gen: gen,
+		result: backend.ResolveResult{
+			OK:     false,
+			Report: report,
+		},
+	})
+	w.Send(phpInfoMsg{
+		gen:         gen,
+		requirement: ">=8.2",
+		installed:   "8.3.1",
+	})
+	w.Send(reportWrittenMsg{
+		path: "/projects/acme-shop/.shopware-cli/upgrade/report.md",
+	})
 
 	content := w.view(t)
 	assert.Contains(t, content, "earlier output lines omitted")
@@ -432,12 +566,33 @@ func TestPrepareResolveFailureSurfacesReportWriteError(t *testing.T) {
 	w.Send(specialKey(tea.KeyEnter))
 
 	gen := w.m.prepareGen
-	w.Send(envStatusMsg{gen: gen, running: true})
-	w.Send(packagistMsg{gen: gen, reachable: true})
-	w.Send(compatDoneMsg{gen: gen, results: nil})
-	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{OK: false, Report: "Problem 1"}})
-	w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
-	w.Send(reportWrittenMsg{err: errors.New("permission denied")})
+	w.Send(envStatusMsg{
+		gen:     gen,
+		running: true,
+	})
+	w.Send(packagistMsg{
+		gen:       gen,
+		reachable: true,
+	})
+	w.Send(compatDoneMsg{
+		gen:     gen,
+		results: nil,
+	})
+	w.Send(resolveDoneMsg{
+		gen: gen,
+		result: backend.ResolveResult{
+			OK:     false,
+			Report: "Problem 1",
+		},
+	})
+	w.Send(phpInfoMsg{
+		gen:         gen,
+		requirement: ">=8.2",
+		installed:   "8.3.1",
+	})
+	w.Send(reportWrittenMsg{
+		err: errors.New("permission denied"),
+	})
 
 	content := w.view(t)
 	assert.Contains(t, content, "Could not write the report: permission denied")
@@ -450,10 +605,13 @@ func TestPrepareSecurityBlockedOpensConfirmPrompt(t *testing.T) {
 	require.Equal(t, panelPrepare, w.m.panel)
 
 	gen := w.m.prepareGen
-	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{
-		OK:     false,
-		Report: `found dompdf/dompdf[v3.1.4] but these were not loaded, because they are affected by security advisories ("PKSA-cv56-2228-pzqx")`,
-	}})
+	w.Send(resolveDoneMsg{
+		gen: gen,
+		result: backend.ResolveResult{
+			OK:     false,
+			Report: `found dompdf/dompdf[v3.1.4] but these were not loaded, because they are affected by security advisories ("PKSA-cv56-2228-pzqx")`,
+		},
+	})
 
 	// The confirmation modal opens automatically.
 	require.True(t, w.App.OverlayOpen())
@@ -479,10 +637,13 @@ func TestPrepareSecurityBlockedCancelStaysBlocked(t *testing.T) {
 	w.Send(specialKey(tea.KeyEnter))
 
 	gen := w.m.prepareGen
-	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{
-		OK:     false,
-		Report: "not loaded, because they are affected by security advisories",
-	}})
+	w.Send(resolveDoneMsg{
+		gen: gen,
+		result: backend.ResolveResult{
+			OK:     false,
+			Report: "not loaded, because they are affected by security advisories",
+		},
+	})
 	require.True(t, w.App.OverlayOpen())
 
 	// Enter on the default (Cancel) dismisses without disabling the audit.
@@ -496,10 +657,23 @@ func TestPrepareSecurityBlockedCancelStaysBlocked(t *testing.T) {
 
 	// Finish the remaining checks: the panel stays blocked with a tailored
 	// status; rechecking (r) would reopen the prompt.
-	w.Send(envStatusMsg{gen: gen, running: true})
-	w.Send(packagistMsg{gen: gen, reachable: true})
-	w.Send(compatDoneMsg{gen: gen, results: nil})
-	w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
+	w.Send(envStatusMsg{
+		gen:     gen,
+		running: true,
+	})
+	w.Send(packagistMsg{
+		gen:       gen,
+		reachable: true,
+	})
+	w.Send(compatDoneMsg{
+		gen:     gen,
+		results: nil,
+	})
+	w.Send(phpInfoMsg{
+		gen:         gen,
+		requirement: ">=8.2",
+		installed:   "8.3.1",
+	})
 	assert.Contains(t, w.view(t), "Dependencies are blocked by security advisories")
 }
 
@@ -537,16 +711,37 @@ func TestPreparePanelShowsResolvedVersions(t *testing.T) {
 	require.Equal(t, panelPrepare, w.m.panel)
 
 	gen := w.m.prepareGen
-	w.Send(envStatusMsg{gen: gen, running: true})
-	w.Send(packagistMsg{gen: gen, reachable: true})
-	w.Send(compatDoneMsg{gen: gen, results: []backend.ExtensionResult{okResult()}})
-	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{
-		OK: true,
-		Changes: []backend.PackageChange{
-			{Name: "swag/demo", From: "2.0.0", To: "2.1.3", Op: "upgrade"},
+	w.Send(envStatusMsg{
+		gen:     gen,
+		running: true,
+	})
+	w.Send(packagistMsg{
+		gen:       gen,
+		reachable: true,
+	})
+	w.Send(compatDoneMsg{
+		gen:     gen,
+		results: []backend.ExtensionResult{okResult()},
+	})
+	w.Send(resolveDoneMsg{
+		gen: gen,
+		result: backend.ResolveResult{
+			OK: true,
+			Changes: []backend.PackageChange{
+				{
+					Name: "swag/demo",
+					From: "2.0.0",
+					To:   "2.1.3",
+					Op:   "upgrade",
+				},
+			},
 		},
-	}})
-	w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
+	})
+	w.Send(phpInfoMsg{
+		gen:         gen,
+		requirement: ">=8.2",
+		installed:   "8.3.1",
+	})
 
 	content := w.view(t)
 	assert.Contains(t, content, "2.0.0 -> 2.1.3", "queue shows the version composer resolved to")
@@ -555,38 +750,74 @@ func TestPreparePanelShowsResolvedVersions(t *testing.T) {
 
 func TestPreparePanelBlocksExtensionDowngradeAndScopesReportExport(t *testing.T) {
 	dir := t.TempDir()
-	shell, m := newAppWithModel(t.Context(), Options{ProjectRoot: dir, EnvName: "local"})
-	h := &app.Harness{App: shell}
-	h.Send(tea.WindowSizeMsg{Width: 110, Height: 34})
-	w := &wizard{Harness: h, m: m}
+	shell, m := newAppWithModel(t.Context(), Options{
+		ProjectRoot: dir,
+		EnvName:     "local",
+	})
+	h := &app.Harness{
+		App: shell,
+	}
+	h.Send(tea.WindowSizeMsg{
+		Width:  110,
+		Height: 34,
+	})
+	w := &wizard{
+		Harness: h,
+		m:       m,
+	}
 	w.Send(specialKey(tea.KeyEnter))
-	w.Send(checksDoneMsg{readiness: testReadiness(false)})
-	w.Send(catalogLoadedMsg{catalog: testCatalog()})
+	w.Send(checksDoneMsg{
+		readiness: testReadiness(false),
+	})
+	w.Send(catalogLoadedMsg{
+		catalog: testCatalog(),
+	})
 	w.Send(specialKey(tea.KeyEnter))
 	require.Equal(t, panelPrepare, w.m.panel)
 
 	gen := w.m.prepareGen
-	w.Send(envStatusMsg{gen: gen, running: true})
-	w.Send(packagistMsg{gen: gen, reachable: true})
-	w.Send(compatDoneMsg{gen: gen, results: []backend.ExtensionResult{
-		{
-			Extension: backend.InstalledExtension{
-				Name:            "RedMagnalisterSW6",
-				Package:         "store.shopware.com/redmagnalistersw6",
-				Version:         "3.3.139",
-				ComposerManaged: true,
+	w.Send(envStatusMsg{
+		gen:     gen,
+		running: true,
+	})
+	w.Send(packagistMsg{
+		gen:       gen,
+		reachable: true,
+	})
+	w.Send(compatDoneMsg{
+		gen: gen,
+		results: []backend.ExtensionResult{
+			{
+				Extension: backend.InstalledExtension{
+					Name:            "RedMagnalisterSW6",
+					Package:         "store.shopware.com/redmagnalistersw6",
+					Version:         "3.3.139",
+					ComposerManaged: true,
+				},
+				Status:    backend.ExtOK,
+				Available: "3.3.139",
 			},
-			Status:    backend.ExtOK,
-			Available: "3.3.139",
 		},
-	}})
-	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{
-		OK: true,
-		Changes: []backend.PackageChange{
-			{Name: "store.shopware.com/redmagnalistersw6", From: "3.3.139", To: "3.3.100", Op: "downgrade"},
+	})
+	w.Send(resolveDoneMsg{
+		gen: gen,
+		result: backend.ResolveResult{
+			OK: true,
+			Changes: []backend.PackageChange{
+				{
+					Name: "store.shopware.com/redmagnalistersw6",
+					From: "3.3.139",
+					To:   "3.3.100",
+					Op:   "downgrade",
+				},
+			},
 		},
-	}})
-	staleExportCmd := w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
+	})
+	staleExportCmd := w.Send(phpInfoMsg{
+		gen:         gen,
+		requirement: ">=8.2",
+		installed:   "8.3.1",
+	})
 	require.NotNil(t, staleExportCmd, "blocking downgrade schedules automatic report export")
 
 	assert.False(t, w.m.prepare.ready(), "an extension downgrade must block continuing")
@@ -605,7 +836,10 @@ func TestPreparePanelBlocksExtensionDowngradeAndScopesReportExport(t *testing.T)
 	assert.Nil(t, staleExportCmd(), "superseded preparation report export must be dropped")
 	_, statErr := os.Stat(w.m.upgrader.ReportPath())
 	assert.ErrorIs(t, statErr, os.ErrNotExist, "superseded export must not write report.md")
-	w.Send(reportWrittenMsg{gen: gen, path: "/stale/report.md"})
+	w.Send(reportWrittenMsg{
+		gen:  gen,
+		path: "/stale/report.md",
+	})
 	assert.Empty(t, w.m.prepare.reportPath, "stale report completion message must be ignored")
 }
 
@@ -753,14 +987,34 @@ func TestPreparePanelBlocksRemovedExtension(t *testing.T) {
 	require.Equal(t, panelPrepare, w.m.panel)
 
 	gen := w.m.prepareGen
-	w.Send(envStatusMsg{gen: gen, running: true})
-	w.Send(packagistMsg{gen: gen, reachable: true})
-	w.Send(compatDoneMsg{gen: gen, results: []backend.ExtensionResult{okResult()}})
-	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{
-		OK:      true,
-		Changes: []backend.PackageChange{{Name: "swag/demo", From: "2.0.0", Op: "remove"}},
-	}})
-	w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
+	w.Send(envStatusMsg{
+		gen:     gen,
+		running: true,
+	})
+	w.Send(packagistMsg{
+		gen:       gen,
+		reachable: true,
+	})
+	w.Send(compatDoneMsg{
+		gen:     gen,
+		results: []backend.ExtensionResult{okResult()},
+	})
+	w.Send(resolveDoneMsg{
+		gen: gen,
+		result: backend.ResolveResult{
+			OK: true,
+			Changes: []backend.PackageChange{{
+				Name: "swag/demo",
+				From: "2.0.0",
+				Op:   "remove",
+			}},
+		},
+	})
+	w.Send(phpInfoMsg{
+		gen:         gen,
+		requirement: ">=8.2",
+		installed:   "8.3.1",
+	})
 
 	assert.False(t, w.m.prepare.ready())
 	content := w.view(t)
@@ -773,14 +1027,35 @@ func TestReviewPanelShowsAutomaticUpdatesAndPreservesExecutionPlan(t *testing.T)
 	w.Send(specialKey(tea.KeyEnter))
 
 	gen := w.m.prepareGen
-	w.Send(envStatusMsg{gen: gen, running: true})
-	w.Send(packagistMsg{gen: gen, reachable: true})
-	w.Send(compatDoneMsg{gen: gen, results: []backend.ExtensionResult{okResult()}})
-	w.Send(resolveDoneMsg{gen: gen, result: backend.ResolveResult{
-		OK:      true,
-		Changes: []backend.PackageChange{{Name: "swag/demo", From: "2.0.0", To: "2.1.3", Op: "upgrade"}},
-	}})
-	w.Send(phpInfoMsg{gen: gen, requirement: ">=8.2", installed: "8.3.1"})
+	w.Send(envStatusMsg{
+		gen:     gen,
+		running: true,
+	})
+	w.Send(packagistMsg{
+		gen:       gen,
+		reachable: true,
+	})
+	w.Send(compatDoneMsg{
+		gen:     gen,
+		results: []backend.ExtensionResult{okResult()},
+	})
+	w.Send(resolveDoneMsg{
+		gen: gen,
+		result: backend.ResolveResult{
+			OK: true,
+			Changes: []backend.PackageChange{{
+				Name: "swag/demo",
+				From: "2.0.0",
+				To:   "2.1.3",
+				Op:   "upgrade",
+			}},
+		},
+	})
+	w.Send(phpInfoMsg{
+		gen:         gen,
+		requirement: ">=8.2",
+		installed:   "8.3.1",
+	})
 
 	w.Send(key('c'))
 	require.Equal(t, panelReview, w.m.panel)
@@ -823,11 +1098,20 @@ func TestPrepareLoadsChangelogsIntoReport(t *testing.T) {
 		"changelog fetch starts once compatibility and resolution finished")
 
 	changelogs := []backend.ExtensionChangelog{{
-		Extension: "SwagDemo", From: "2.0.0", To: "2.1.0",
+		Extension: "SwagDemo",
+		From:      "2.0.0",
+		To:        "2.1.0",
 		StoreLink: "https://store.shopware.com/swag-demo.html",
-		Entries:   []backend.ChangelogEntry{{Version: "2.1.0", Date: "2026-03-01", Text: "Fixes"}},
+		Entries: []backend.ChangelogEntry{{
+			Version: "2.1.0",
+			Date:    "2026-03-01",
+			Text:    "Fixes",
+		}},
 	}}
-	w.Send(changelogsMsg{gen: w.m.prepareGen, changelogs: changelogs})
+	w.Send(changelogsMsg{
+		gen:        w.m.prepareGen,
+		changelogs: changelogs,
+	})
 
 	assert.Equal(t, changelogs, w.m.reportData().Changelogs)
 	assert.Equal(t, "https://store.shopware.com/swag-demo.html", w.m.prepare.results[0].ChangelogURL)
@@ -835,7 +1119,12 @@ func TestPrepareLoadsChangelogsIntoReport(t *testing.T) {
 
 func TestPrepareDropsStaleChangelogs(t *testing.T) {
 	w := wizardAtPrepare(t, []backend.ExtensionResult{okResult()}, true)
-	w.Send(changelogsMsg{gen: w.m.prepareGen - 1, changelogs: []backend.ExtensionChangelog{{Extension: "Old"}}})
+	w.Send(changelogsMsg{
+		gen: w.m.prepareGen - 1,
+		changelogs: []backend.ExtensionChangelog{{
+			Extension: "Old",
+		}},
+	})
 	assert.Empty(t, w.m.reportData().Changelogs)
 }
 
@@ -858,8 +1147,15 @@ func TestRunPanelProgress(t *testing.T) {
 		stepErrs:   make(map[backend.StepID]error),
 	}
 
-	w.Send(runEventMsg(backend.StepEvent{Step: backend.StepComposerUpdate, State: backend.StateRunning}))
-	w.Send(runEventMsg(backend.StepEvent{Step: backend.StepComposerUpdate, State: backend.StateRunning, Line: "Updating dependencies"}))
+	w.Send(runEventMsg(backend.StepEvent{
+		Step:  backend.StepComposerUpdate,
+		State: backend.StateRunning,
+	}))
+	w.Send(runEventMsg(backend.StepEvent{
+		Step:  backend.StepComposerUpdate,
+		State: backend.StateRunning,
+		Line:  "Updating dependencies",
+	}))
 
 	content := w.view(t)
 	assert.Contains(t, content, "Upgrade in progress")
@@ -877,7 +1173,10 @@ func TestRunPanelProgress(t *testing.T) {
 	assert.Nil(t, cmd, "quit is swallowed while the upgrade runs")
 
 	// Successful finish moves to the done panel once the stream closes.
-	w.Send(runEventMsg(backend.StepEvent{Step: backend.StepFinished, State: backend.StateOK}))
+	w.Send(runEventMsg(backend.StepEvent{
+		Step:  backend.StepFinished,
+		State: backend.StateOK,
+	}))
 	w.Send(runClosedMsg{})
 	assert.Equal(t, panelDone, w.m.panel)
 	assert.True(t, w.m.done.succeeded)
@@ -886,7 +1185,9 @@ func TestRunPanelProgress(t *testing.T) {
 func TestDonePanelSuccess(t *testing.T) {
 	w := wizardAtPrepare(t, []backend.ExtensionResult{okResult()}, true)
 	w.m.panel = panelDone
-	w.m.done = doneState{succeeded: true}
+	w.m.done = doneState{
+		succeeded: true,
+	}
 
 	content := w.view(t)
 	assert.Contains(t, content, "Upgrade report")
@@ -904,7 +1205,10 @@ func TestDonePanelSuccess(t *testing.T) {
 func TestDonePanelFailure(t *testing.T) {
 	w := wizardAtPrepare(t, []backend.ExtensionResult{okResult()}, true)
 	w.m.panel = panelDone
-	w.m.done = doneState{succeeded: false, err: assert.AnError}
+	w.m.done = doneState{
+		succeeded: false,
+		err:       assert.AnError,
+	}
 
 	content := w.view(t)
 	assert.Contains(t, content, "Upgrade failed")
@@ -951,7 +1255,10 @@ func wizardAtRun(t *testing.T) *wizard {
 		stepStates: make(map[backend.StepID]backend.CheckState),
 		stepErrs:   make(map[backend.StepID]error),
 	}
-	w.Send(runEventMsg(backend.StepEvent{Step: backend.StepRewriteComposer, State: backend.StateOK}))
+	w.Send(runEventMsg(backend.StepEvent{
+		Step:  backend.StepRewriteComposer,
+		State: backend.StateOK,
+	}))
 	return w
 }
 
@@ -959,8 +1266,16 @@ func TestRunPanelFailureReportsTheFailingStep(t *testing.T) {
 	events := captureUpgradeEvents(t)
 	w := wizardAtRun(t)
 
-	w.Send(runEventMsg(backend.StepEvent{Step: backend.StepComposerUpdate, State: backend.StateFail, Err: errors.New("boom")}))
-	w.Send(runEventMsg(backend.StepEvent{Step: backend.StepFinished, State: backend.StateFail, Err: errors.New("boom")}))
+	w.Send(runEventMsg(backend.StepEvent{
+		Step:  backend.StepComposerUpdate,
+		State: backend.StateFail,
+		Err:   errors.New("boom"),
+	}))
+	w.Send(runEventMsg(backend.StepEvent{
+		Step:  backend.StepFinished,
+		State: backend.StateFail,
+		Err:   errors.New("boom"),
+	}))
 	cmd := w.Send(runClosedMsg{})
 
 	assert.Equal(t, panelDone, w.m.panel)
@@ -978,14 +1293,25 @@ func TestRunPanelFailureReportsTheFailingStep(t *testing.T) {
 func TestRunPanelCtrlCReportsCancelled(t *testing.T) {
 	events := captureUpgradeEvents(t)
 	w := wizardAtRun(t)
-	w.Send(runEventMsg(backend.StepEvent{Step: backend.StepComposerUpdate, State: backend.StateRunning}))
+	w.Send(runEventMsg(backend.StepEvent{
+		Step:  backend.StepComposerUpdate,
+		State: backend.StateRunning,
+	}))
 
 	// ctrl+c during the run cancels the runner instead of quitting.
 	w.Send(ctrlC())
 	assert.Equal(t, panelRun, w.m.panel)
 
-	w.Send(runEventMsg(backend.StepEvent{Step: backend.StepComposerUpdate, State: backend.StateFail, Err: context.Canceled}))
-	w.Send(runEventMsg(backend.StepEvent{Step: backend.StepFinished, State: backend.StateFail, Err: context.Canceled}))
+	w.Send(runEventMsg(backend.StepEvent{
+		Step:  backend.StepComposerUpdate,
+		State: backend.StateFail,
+		Err:   context.Canceled,
+	}))
+	w.Send(runEventMsg(backend.StepEvent{
+		Step:  backend.StepFinished,
+		State: backend.StateFail,
+		Err:   context.Canceled,
+	}))
 	cmd := w.Send(runClosedMsg{})
 
 	assert.Equal(t, panelDone, w.m.panel)

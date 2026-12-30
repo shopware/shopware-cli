@@ -63,7 +63,11 @@ func (s sshInitializationStore) Inspect(ctx context.Context) (sshDeploymentInitS
 	if err != nil {
 		return state, err
 	}
-	output, err := s.run(ctx, sshDeploymentInitInput{Action: sshDeploymentInitInspect, Root: root, Current: s.ssh.activeLinkName()})
+	output, err := s.run(ctx, sshDeploymentInitInput{
+		Action:  sshDeploymentInitInspect,
+		Root:    root,
+		Current: s.ssh.activeLinkName(),
+	})
 	if err != nil {
 		return state, err
 	}
@@ -85,7 +89,11 @@ func (s sshInitializationStore) Apply(ctx context.Context, config sshDeploymentI
 		return errors.New("deployment initialization has no values to write")
 	}
 	_, err = s.run(ctx, sshDeploymentInitInput{
-		Action: sshDeploymentInitApply, Root: root, Current: s.ssh.activeLinkName(), RuntimeValues: config.RuntimeValues, InstallValues: config.InstallValues,
+		Action:        sshDeploymentInitApply,
+		Root:          root,
+		Current:       s.ssh.activeLinkName(),
+		RuntimeValues: config.RuntimeValues,
+		InstallValues: config.InstallValues,
 	})
 	return err
 }

@@ -283,13 +283,28 @@ func (c CredentialStep) Render(b *strings.Builder) {
 func (c CredentialStep) FooterHint(submitLabel string) string {
 	if c.focus == CredFocusShowPassword {
 		return ShortcutBar(
-			Shortcut{Key: "↑/↓/tab", Label: "Navigate"},
-			Shortcut{Key: "←/→", Label: "Select"},
-			Shortcut{Key: "enter", Label: submitLabel},
+			Shortcut{
+				Key:   "↑/↓/tab",
+				Label: "Navigate",
+			},
+			Shortcut{
+				Key:   "←/→",
+				Label: "Select",
+			},
+			Shortcut{
+				Key:   "enter",
+				Label: submitLabel,
+			},
 		)
 	}
 	return ShortcutBar(
-		Shortcut{Key: "↑/↓/tab", Label: "Navigate"},
-		Shortcut{Key: "enter", Label: submitLabel},
+		Shortcut{
+			Key:   "↑/↓/tab",
+			Label: "Navigate",
+		},
+		Shortcut{
+			Key:   "enter",
+			Label: submitLabel,
+		},
 	)
 }

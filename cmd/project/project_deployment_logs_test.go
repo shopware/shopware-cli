@@ -37,8 +37,12 @@ func TestProjectDeploymentLogs(t *testing.T) {
 	cmd.SetContext(t.Context())
 	var output bytes.Buffer
 	cmd.SetOut(&output)
-	artifact := deployment.Deployment{Reference: "happy-euclid"}
-	target := &deploymentLogsFakeBackend{logs: "helper stdout\nhelper stderr\n"}
+	artifact := deployment.Deployment{
+		Reference: "happy-euclid",
+	}
+	target := &deploymentLogsFakeBackend{
+		logs: "helper stdout\nhelper stderr\n",
+	}
 	require.NoError(t, runProjectDeploymentLogs(cmd, target, artifact))
 	assert.Equal(t, artifact, target.received)
 	assert.Equal(t, target.logs, output.String())
@@ -51,6 +55,8 @@ func TestProjectDeploymentLogs(t *testing.T) {
 
 	target.err = nil
 	writeErr := errors.New("output closed")
-	cmd.SetOut(deploymentErrorWriter{err: writeErr})
+	cmd.SetOut(deploymentErrorWriter{
+		err: writeErr,
+	})
 	require.ErrorIs(t, runProjectDeploymentLogs(cmd, target, artifact), writeErr)
 }

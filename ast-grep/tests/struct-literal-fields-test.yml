@@ -1,0 +1,93 @@
+id: struct-literal-fields
+valid:
+  - 'var value = Config{}'
+  - 'var value = Config{1, 2}'
+  - 'var value = []int{1, 2}'
+  - 'var value = map[string]int{"one": 1, "two": 2}'
+  - |
+    var value = Config{
+      Name: "example",
+    }
+  - |
+    var value = Config{
+      Name: "example",
+      Enabled: true,
+    }
+  - |
+    var value = Config{
+      Name: "comma, Other: value",
+      Quote: "escaped \"quote, Other: value\"",
+      Values: []int{1, 2},
+      Labels: map[string]int{"one": 1, "two": 2},
+      Nested: Other{
+        Enabled: true,
+      },
+    }
+  - |
+    var value = Config{
+      Text: `raw, Other: value
+    {Inside: a string}`,
+    }
+  - |
+    var value = Config{
+      // Comment, Other: value
+      Name: "example", /* Comment, Other: value */
+      Enabled: true,
+    }
+  - |
+    var value = Config{ // Keep this comment
+      Name: "example",
+    }
+  - |
+    var value = Config{
+      Callback: func() { start: for { break start } },
+    }
+  - |
+    var value = Config{
+      RunE: func() error {
+        v, err := load()
+        switch v {
+        case first, second:
+          return err
+        }
+        return err
+      },
+    }
+  - |
+    var value = Config{
+      Rune: ',',
+      Slash: '/',
+      Escaped: '\'',
+      Ratio: numerator / denominator,
+    }
+invalid:
+  - 'var value = Config{Name: "example"}'
+  - 'var value = &Config{Name: "example", Enabled: true}'
+  - 'var value = pkg.Config{Name: "example", Enabled: true}'
+  - 'var value = Config[string]{Name: "example", Enabled: true}'
+  - 'var value = struct { Name string; Enabled bool }{Name: "example", Enabled: true}'
+  - 'var value = []Config{{Name: "example", Enabled: true}}'
+  - 'var value = map[string]Config{"one": {Name: "example", Enabled: true}}'
+  - 'var value = Config{Values: []int{1, 2}, Result: call(1, 2), Name: "one, two"}'
+  - 'var value = Config{Name: "example", Nested: Other{Enabled: true}}'
+  - 'var value = Config{/* Keep this */ Name: "example", Enabled: true}'
+  - 'var value = Config{Name /* Keep this */: /* Keep this too */ "example", Enabled: true}'
+  - |
+    var value = Config{
+      Name: "example", Enabled: true,
+    }
+  - |
+    var value = Config{Name: "example",
+      Enabled: true,
+    }
+  - |
+    var value = Config{
+      Name: "example", Enabled: true}
+  - |
+    var value = Config{
+      Name: "example",}
+  - |
+    var value = Config{
+      Name: "example",
+      Nested: Other{Enabled: true},
+    }

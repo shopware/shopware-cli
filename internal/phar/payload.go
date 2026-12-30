@@ -55,7 +55,9 @@ func Build(source fs.FS, entrypoint string) (*Payload, error) {
 	if err := Write(&archive, stub, files); err != nil {
 		return nil, err
 	}
-	return &Payload{archive: archive.Bytes()}, nil
+	return &Payload{
+		archive: archive.Bytes(),
+	}, nil
 }
 
 // PHPArgs returns arguments for Executor.PHPCommand or SSHExecutor.RemotePHPCommand.

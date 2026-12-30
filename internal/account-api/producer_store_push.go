@@ -128,7 +128,9 @@ func updateStoreInfo(ext *Extension, zipExt extension.Extension, cfg *extension.
 
 	if cfg.Store.Localizations != nil {
 		ext.Localizations = mapSlice(*cfg.Store.Localizations, func(locale string) Locale {
-			return Locale{Name: locale}
+			return Locale{
+				Name: locale,
+			}
 		})
 	}
 
@@ -171,11 +173,19 @@ func updateStoreInfo(ext *Extension, zipExt extension.Extension, cfg *extension.
 		language := languageFromLocale(info.Locale.Name)
 
 		applyTranslated(language, cfg.Store.Tags, func(tags []string) {
-			info.Tags = mapSlice(tags, func(tag string) StoreTag { return StoreTag{Name: tag} })
+			info.Tags = mapSlice(tags, func(tag string) StoreTag {
+				return StoreTag{
+					Name: tag,
+				}
+			})
 		})
 
 		applyTranslated(language, cfg.Store.Videos, func(videos []string) {
-			info.Videos = mapSlice(videos, func(video string) StoreVideo { return StoreVideo{URL: video} })
+			info.Videos = mapSlice(videos, func(video string) StoreVideo {
+				return StoreVideo{
+					URL: video,
+				}
+			})
 		})
 
 		applyTranslated(language, cfg.Store.Highlights, func(highlights []string) {
@@ -188,7 +198,11 @@ func updateStoreInfo(ext *Extension, zipExt extension.Extension, cfg *extension.
 
 		applyTranslated(language, cfg.Store.Faq, func(faqs []extension.ConfigStoreFaq) {
 			info.Faqs = mapSlice(faqs, func(faq extension.ConfigStoreFaq) StoreFaq {
-				return StoreFaq{Question: faq.Question, Answer: faq.Answer, Position: faq.Position}
+				return StoreFaq{
+					Question: faq.Question,
+					Answer:   faq.Answer,
+					Position: faq.Position,
+				}
 			})
 		})
 

@@ -62,12 +62,16 @@ type tableRow struct {
 
 // NewTable creates a table with the given columns.
 func NewTable(columns ...TableColumn) *Table {
-	return &Table{columns: slices.Clone(columns)}
+	return &Table{
+		columns: slices.Clone(columns),
+	}
 }
 
 // AddRow appends a row. Row width is validated when the table is rendered.
 func (t *Table) AddRow(values ...any) {
-	t.rows = append(t.rows, tableRow{cells: slices.Clone(values)})
+	t.rows = append(t.rows, tableRow{
+		cells: slices.Clone(values),
+	})
 }
 
 // AddRowWithJSON appends a row with a custom JSON representation. Prefer
@@ -234,7 +238,10 @@ func jsonCellValue(value any) any {
 func RenderTable(headers []string, rows [][]string) string {
 	columns := make([]TableColumn, len(headers))
 	for i, header := range headers {
-		columns[i] = TableColumn{Title: header, JSONKey: fmt.Sprintf("column%d", i+1)}
+		columns[i] = TableColumn{
+			Title:   header,
+			JSONKey: fmt.Sprintf("column%d", i+1),
+		}
 	}
 
 	t := NewTable(columns...)

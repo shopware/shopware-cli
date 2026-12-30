@@ -50,7 +50,11 @@ func TestMemoryLimitCheck(t *testing.T) {
 func writeComposerLock(t *testing.T, dir, phpConstraint string) {
 	t.Helper()
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.0.0", Require: map[string]string{"php": phpConstraint}},
+		testhelper.LockPackage{
+			Name:    "shopware/core",
+			Version: "v6.7.0.0",
+			Require: map[string]string{"php": phpConstraint},
+		},
 	))
 }
 
@@ -126,8 +130,20 @@ func TestOverviewViewShowsSetupHealth(t *testing.T) {
 	m.loading = false
 	m.healthLoading = false
 	m.health = []healthCheck{
-		{Group: healthGroupRuntime, Name: "PHP version", Current: "8.3.12", Recommended: ">= 8.2", Level: healthOK},
-		{Group: healthGroupDebug, Name: "Flow Builder log level", Current: "DEBUG", Recommended: "min WARNING", Level: healthWarn},
+		{
+			Group:       healthGroupRuntime,
+			Name:        "PHP version",
+			Current:     "8.3.12",
+			Recommended: ">= 8.2",
+			Level:       healthOK,
+		},
+		{
+			Group:       healthGroupDebug,
+			Name:        "Flow Builder log level",
+			Current:     "DEBUG",
+			Recommended: "min WARNING",
+			Level:       healthWarn,
+		},
 	}
 
 	for _, width := range []int{120, 80} { // two-column and stacked layouts
@@ -152,8 +168,21 @@ func TestSetupHealthLinksAreZeroWidth(t *testing.T) {
 	m.loading = false
 	m.healthLoading = false
 	m.health = []healthCheck{
-		{Group: healthGroupRuntime, Name: "PHP version", Current: "8.3.12", Recommended: ">= 8.2", Level: healthOK, DocsURL: hostingDocsURL},
-		{Group: healthGroupRuntime, Name: "Memory limit", Current: "512M", Recommended: ">= 512M", Level: healthOK},
+		{
+			Group:       healthGroupRuntime,
+			Name:        "PHP version",
+			Current:     "8.3.12",
+			Recommended: ">= 8.2",
+			Level:       healthOK,
+			DocsURL:     hostingDocsURL,
+		},
+		{
+			Group:       healthGroupRuntime,
+			Name:        "Memory limit",
+			Current:     "512M",
+			Recommended: ">= 512M",
+			Level:       healthOK,
+		},
 	}
 
 	report := m.renderSetupHealth()

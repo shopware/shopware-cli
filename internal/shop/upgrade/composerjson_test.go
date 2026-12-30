@@ -66,10 +66,19 @@ func TestRewriteComposerJSONKeepsPathRepositoryConstraints(t *testing.T) {
 		},
 	}.String())
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.3.0"},
-		testhelper.LockPackage{Name: "swag/demo", Version: "2.0.0", Type: "shopware-platform-plugin"},
 		testhelper.LockPackage{
-			Name: "acme/custom-plugin", Version: "1.0.0", Type: "shopware-platform-plugin",
+			Name:    "shopware/core",
+			Version: "v6.7.3.0",
+		},
+		testhelper.LockPackage{
+			Name:    "swag/demo",
+			Version: "2.0.0",
+			Type:    "shopware-platform-plugin",
+		},
+		testhelper.LockPackage{
+			Name:    "acme/custom-plugin",
+			Version: "1.0.0",
+			Type:    "shopware-platform-plugin",
 			Require: map[string]string{"shopware/core": "~6.7.0"},
 			Dist:    map[string]string{"type": "path", "url": "custom/static-plugins/MyCustomPlugin"},
 		},
@@ -142,10 +151,25 @@ func TestRenderUpgradeManifestPreventsExtensionDowngrades(t *testing.T) {
 		},
 	}.String())
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.16.0"},
-		testhelper.LockPackage{Name: "store.shopware.com/redmagnalistersw6", Version: "3.3.139", Type: "shopware-platform-plugin"},
-		testhelper.LockPackage{Name: "store.shopware.com/tcinnadvancedcheckout", Version: "v2.5.1", Type: "shopware-platform-plugin"},
-		testhelper.LockPackage{Name: "acme/dev-plugin", Version: "dev-main", Type: "shopware-platform-plugin"},
+		testhelper.LockPackage{
+			Name:    "shopware/core",
+			Version: "v6.7.16.0",
+		},
+		testhelper.LockPackage{
+			Name:    "store.shopware.com/redmagnalistersw6",
+			Version: "3.3.139",
+			Type:    "shopware-platform-plugin",
+		},
+		testhelper.LockPackage{
+			Name:    "store.shopware.com/tcinnadvancedcheckout",
+			Version: "v2.5.1",
+			Type:    "shopware-platform-plugin",
+		},
+		testhelper.LockPackage{
+			Name:    "acme/dev-plugin",
+			Version: "dev-main",
+			Type:    "shopware-platform-plugin",
+		},
 	))
 
 	manifest, err := newTestUpgrader(t, dir).renderUpgradeManifest("6.7.17.0")
@@ -173,9 +197,20 @@ func TestRewriteComposerJSONPreservesUnchangedExtensionConstraints(t *testing.T)
 		},
 	}.String())
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.16.0"},
-		testhelper.LockPackage{Name: "store.shopware.com/pinned-unchanged", Version: "1.2.3", Type: "shopware-platform-plugin"},
-		testhelper.LockPackage{Name: "store.shopware.com/tcinnadvancedcheckout", Version: "2.5.1", Type: "shopware-platform-plugin"},
+		testhelper.LockPackage{
+			Name:    "shopware/core",
+			Version: "v6.7.16.0",
+		},
+		testhelper.LockPackage{
+			Name:    "store.shopware.com/pinned-unchanged",
+			Version: "1.2.3",
+			Type:    "shopware-platform-plugin",
+		},
+		testhelper.LockPackage{
+			Name:    "store.shopware.com/tcinnadvancedcheckout",
+			Version: "2.5.1",
+			Type:    "shopware-platform-plugin",
+		},
 	))
 
 	resolved := map[string]string{
@@ -213,8 +248,15 @@ func TestRewriteComposerJSONPinsOutOfSyncUnchangedConstraint(t *testing.T) {
 		},
 	}.String())
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.16.0"},
-		testhelper.LockPackage{Name: "acme/plugin", Version: "2.0.0", Type: "shopware-platform-plugin"},
+		testhelper.LockPackage{
+			Name:    "shopware/core",
+			Version: "v6.7.16.0",
+		},
+		testhelper.LockPackage{
+			Name:    "acme/plugin",
+			Version: "2.0.0",
+			Type:    "shopware-platform-plugin",
+		},
 	))
 
 	changes, err := newTestUpgrader(t, dir).RewriteComposerJSON("6.7.17.0", map[string]string{"shopware/core": "6.7.17.0"})
@@ -339,13 +381,34 @@ func TestSuggestComposerName(t *testing.T) {
 		root string
 		want string
 	}{
-		{root: "/srv/shops/acme-shop", want: "acme-shop"},
-		{root: "/srv/shops/Acme Shop", want: "acme-shop"},
-		{root: "/srv/shops/My_Shop 2", want: "my-shop-2"},
-		{root: "/srv/shops/--weird--", want: "weird"},
-		{root: "/srv/shops/1337", want: "1337"},
-		{root: ".", want: "production"},
-		{root: "/", want: "production"},
+		{
+			root: "/srv/shops/acme-shop",
+			want: "acme-shop",
+		},
+		{
+			root: "/srv/shops/Acme Shop",
+			want: "acme-shop",
+		},
+		{
+			root: "/srv/shops/My_Shop 2",
+			want: "my-shop-2",
+		},
+		{
+			root: "/srv/shops/--weird--",
+			want: "weird",
+		},
+		{
+			root: "/srv/shops/1337",
+			want: "1337",
+		},
+		{
+			root: ".",
+			want: "production",
+		},
+		{
+			root: "/",
+			want: "production",
+		},
 	}
 	for _, test := range tests {
 		got := SuggestComposerName(test.root)
@@ -359,12 +422,30 @@ func TestSanitizeComposerPart(t *testing.T) {
 		in   string
 		want string
 	}{
-		{in: "shyim", want: "shyim"},
-		{in: "Shyim Doe", want: "shyim-doe"},
-		{in: "My_Shop 2", want: "my-shop-2"},
-		{in: "--weird--", want: "weird"},
-		{in: "", want: ""},
-		{in: "---", want: ""},
+		{
+			in:   "shyim",
+			want: "shyim",
+		},
+		{
+			in:   "Shyim Doe",
+			want: "shyim-doe",
+		},
+		{
+			in:   "My_Shop 2",
+			want: "my-shop-2",
+		},
+		{
+			in:   "--weird--",
+			want: "weird",
+		},
+		{
+			in:   "",
+			want: "",
+		},
+		{
+			in:   "---",
+			want: "",
+		},
 	}
 	for _, test := range tests {
 		assert.Equal(t, test.want, sanitizeComposerPart(test.in), "%q", test.in)

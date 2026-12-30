@@ -22,9 +22,16 @@ import (
 func TestDeploymentPayloadCommands(t *testing.T) {
 	root := t.TempDir()
 	secret := "secret with 'quotes' and $dollars"
-	runLocalDeploymentInit(t, sshDeploymentInitInput{Action: sshDeploymentInitApply, Root: root, RuntimeValues: map[string]string{"APP_SECRET": secret}})
+	runLocalDeploymentInit(t, sshDeploymentInitInput{
+		Action:        sshDeploymentInitApply,
+		Root:          root,
+		RuntimeValues: map[string]string{"APP_SECRET": secret},
+	})
 	var state sshDeploymentInitState
-	output := runLocalDeploymentInit(t, sshDeploymentInitInput{Action: sshDeploymentInitInspect, Root: root})
+	output := runLocalDeploymentInit(t, sshDeploymentInitInput{
+		Action: sshDeploymentInitInspect,
+		Root:   root,
+	})
 	require.NoError(t, json.Unmarshal(output, &state))
 	assert.True(t, state.Initialized)
 	assert.True(t, state.HasValidRuntimeConfig())
@@ -46,12 +53,16 @@ func TestDeploymentPathJoin(t *testing.T) {
 	helper, err := deploymentPHP.ReadFile("php/lib/filesystem.php")
 	require.NoError(t, err)
 	program, err := phar.Build(fstest.MapFS{
-		"filesystem.php": {Data: helper},
-		"main.php": {Data: []byte(`<?php
+		"filesystem.php": {
+			Data: helper,
+		},
+		"main.php": {
+			Data: []byte(`<?php
 require __DIR__ . '/filesystem.php';
 $cases = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
 echo json_encode(array_map(static fn (array $parts): string => path_join(...$parts), $cases), JSON_THROW_ON_ERROR);
-`)},
+`),
+		},
 	}, "main.php")
 	require.NoError(t, err)
 	cases := []struct {
@@ -105,7 +116,11 @@ func TestDeploymentInitMerge(t *testing.T) {
 			runtime := filepath.Join(root, "shared", ".env.local")
 			require.NoError(t, os.MkdirAll(filepath.Dir(runtime), 0700))
 			require.NoError(t, os.WriteFile(runtime, []byte(tc.content), 0600))
-			input, err := json.Marshal(sshDeploymentInitInput{Action: sshDeploymentInitApply, Root: root, RuntimeValues: map[string]string{"TOKEN": "new"}})
+			input, err := json.Marshal(sshDeploymentInitInput{
+				Action:        sshDeploymentInitApply,
+				Root:          root,
+				RuntimeValues: map[string]string{"TOKEN": "new"},
+			})
 			require.NoError(t, err)
 			cmd, archive := localDeploymentCommand(t, "init", nil)
 			cmd.Stdin = io.MultiReader(archive, bytes.NewReader(input))
@@ -134,7 +149,10 @@ func TestDeploymentInspectRejectsFIFO(t *testing.T) {
 	runtime := filepath.Join(root, "shared", ".env.local")
 	require.NoError(t, os.MkdirAll(filepath.Dir(runtime), 0700))
 	require.NoError(t, exec.CommandContext(t.Context(), mkfifo, runtime).Run())
-	input, err := json.Marshal(sshDeploymentInitInput{Action: sshDeploymentInitInspect, Root: root})
+	input, err := json.Marshal(sshDeploymentInitInput{
+		Action: sshDeploymentInitInspect,
+		Root:   root,
+	})
 	require.NoError(t, err)
 	cmd, archive := localDeploymentCommand(t, "init", nil)
 	// A regression must fail promptly rather than hang waiting for a FIFO writer.

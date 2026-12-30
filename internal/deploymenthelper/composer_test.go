@@ -15,11 +15,29 @@ func TestCheckRequired(t *testing.T) {
 		contents string
 		wantErr  bool
 	}{
-		{name: "required", contents: `{"require":{"shopware/deployment-helper":"^0.5"}}`},
-		{name: "missing dependency", contents: `{"require":{"shopware/core":"^6.7"}}`, wantErr: true},
-		{name: "development only", contents: `{"require-dev":{"shopware/deployment-helper":"*"}}`, wantErr: true},
-		{name: "invalid composer json", contents: `{`, wantErr: true},
-		{name: "missing composer json", wantErr: true},
+		{
+			name:     "required",
+			contents: `{"require":{"shopware/deployment-helper":"^0.5"}}`,
+		},
+		{
+			name:     "missing dependency",
+			contents: `{"require":{"shopware/core":"^6.7"}}`,
+			wantErr:  true,
+		},
+		{
+			name:     "development only",
+			contents: `{"require-dev":{"shopware/deployment-helper":"*"}}`,
+			wantErr:  true,
+		},
+		{
+			name:     "invalid composer json",
+			contents: `{`,
+			wantErr:  true,
+		},
+		{
+			name:    "missing composer json",
+			wantErr: true,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()

@@ -13,9 +13,21 @@ type testKey struct{}
 
 func sampleItems() []Item {
 	return []Item{
-		{Label: "Alpha", Detail: "first", Value: "a"},
-		{Label: "Beta", Detail: "second", Value: "b"},
-		{Label: "Gamma", Detail: "third", Value: "g"},
+		{
+			Label:  "Alpha",
+			Detail: "first",
+			Value:  "a",
+		},
+		{
+			Label:  "Beta",
+			Detail: "second",
+			Value:  "b",
+		},
+		{
+			Label:  "Gamma",
+			Detail: "third",
+			Value:  "g",
+		},
 	}
 }
 
@@ -24,9 +36,16 @@ func sampleItems() []Item {
 // pinned.
 
 func TestPicker_EnterEmitsResultWithIndexAndKey(t *testing.T) {
-	o := New(Options{Key: testKey{}, Title: "T", Items: sampleItems(), InitialIndex: 1})
+	o := New(Options{
+		Key:          testKey{},
+		Title:        "T",
+		Items:        sampleItems(),
+		InitialIndex: 1,
+	})
 
-	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Nil(t, next, "enter should dismiss the picker")
 	require.NotNil(t, cmd)
 
@@ -40,22 +59,37 @@ func TestPicker_EnterEmitsResultWithIndexAndKey(t *testing.T) {
 }
 
 func TestPicker_EnterOnEmptyFilteredCancels(t *testing.T) {
-	o := New(Options{Key: testKey{}, Title: "T", Items: sampleItems()})
+	o := New(Options{
+		Key:   testKey{},
+		Title: "T",
+		Items: sampleItems(),
+	})
 	for _, r := range "zzzz" {
-		next, _ := o.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
+		next, _ := o.Update(tea.KeyPressMsg(tea.Key{
+			Code: r,
+			Text: string(r),
+		}))
 		o = next.(*Overlay)
 	}
 	assert.Equal(t, 0, o.Len())
 
-	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Nil(t, next)
 	res := cmd().(ResultMsg)
 	assert.True(t, res.Cancelled)
 }
 
 func TestPicker_EscEmitsCancelled(t *testing.T) {
-	o := New(Options{Key: testKey{}, Title: "T", Items: sampleItems()})
-	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}))
+	o := New(Options{
+		Key:   testKey{},
+		Title: "T",
+		Items: sampleItems(),
+	})
+	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEscape,
+	}))
 	assert.Nil(t, next, "esc should dismiss the picker")
 	require.NotNil(t, cmd)
 
@@ -67,14 +101,24 @@ func TestPicker_EscEmitsCancelled(t *testing.T) {
 }
 
 func TestPicker_TypingFiltersAndSelectsMatch(t *testing.T) {
-	o := New(Options{Key: testKey{}, Title: "T", Items: sampleItems(), InitialIndex: 2})
+	o := New(Options{
+		Key:          testKey{},
+		Title:        "T",
+		Items:        sampleItems(),
+		InitialIndex: 2,
+	})
 	for _, r := range "be" {
-		next, _ := o.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
+		next, _ := o.Update(tea.KeyPressMsg(tea.Key{
+			Code: r,
+			Text: string(r),
+		}))
 		o = next.(*Overlay)
 	}
 
 	// "be" matches "Beta"; enter reports its original index and value.
-	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	next, cmd := o.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Nil(t, next)
 	res := cmd().(ResultMsg)
 	assert.False(t, res.Cancelled)
@@ -83,7 +127,12 @@ func TestPicker_TypingFiltersAndSelectsMatch(t *testing.T) {
 }
 
 func TestPicker_ViewRendersTitleHelpAndRows(t *testing.T) {
-	o := New(Options{Title: "Pick one", Help: "Choose carefully", Items: sampleItems(), Header: "Name"})
+	o := New(Options{
+		Title:  "Pick one",
+		Help:   "Choose carefully",
+		Items:  sampleItems(),
+		Header: "Name",
+	})
 
 	view := ansi.Strip(o.View(120, 40))
 	assert.Contains(t, view, "Pick one")

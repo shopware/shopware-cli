@@ -61,7 +61,10 @@ func TestSuggestSkipsWhenInstalled(t *testing.T) {
 	// skills.sh reports the skill installed for Claude Code (global).
 	listSkills = func(_ context.Context, _ string, global bool) ([]skills.Installed, error) {
 		if global {
-			return []skills.Installed{{Name: "shopware-cli", Agents: []string{"Claude Code"}}}, nil
+			return []skills.Installed{{
+				Name:   "shopware-cli",
+				Agents: []string{"Claude Code"},
+			}}, nil
 		}
 		return nil, nil
 	}
@@ -77,7 +80,10 @@ func TestSuggestSkipsWhenInstalledForAnotherAgent(t *testing.T) {
 	// agent-agnostic, so it is still treated as installed.
 	listSkills = func(_ context.Context, _ string, global bool) ([]skills.Installed, error) {
 		if global {
-			return []skills.Installed{{Name: "shopware-cli", Agents: []string{"Cursor"}}}, nil
+			return []skills.Installed{{
+				Name:   "shopware-cli",
+				Agents: []string{"Cursor"},
+			}}, nil
 		}
 		return nil, nil
 	}
@@ -119,7 +125,9 @@ func TestShouldShowAndMarkShown(t *testing.T) {
 func TestShowsAgainAfterInterval(t *testing.T) {
 	t.Setenv("SHOPWARE_CLI_CACHE_DIR", t.TempDir())
 
-	b, err := json.Marshal(store{LastShownAt: time.Now().Add(-25 * time.Hour)})
+	b, err := json.Marshal(store{
+		LastShownAt: time.Now().Add(-25 * time.Hour),
+	})
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(file(), b, 0o644))
 

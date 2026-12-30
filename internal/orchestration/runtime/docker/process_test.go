@@ -15,7 +15,11 @@ import (
 func TestContainerIsRemovedAfterCompletion(t *testing.T) {
 	host := &fakeHost{}
 
-	_, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := run(t, host, docker.Options{
+		Image: "tools:1",
+	}, runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.NoError(t, err)
 	removed := host.called("rm")
@@ -26,16 +30,28 @@ func TestContainerIsRemovedAfterCompletion(t *testing.T) {
 func TestContainerIsRemovedWhenNobodyWaits(t *testing.T) {
 	host := &fakeHost{}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.NoError(t, err)
 	assert.Eventually(t, func() bool { return len(host.called("rm")) == 1 }, 5*time.Second, 5*time.Millisecond)
 }
 
 func TestRepeatedAndConcurrentWaitObserveTheSameOutcome(t *testing.T) {
-	host := &fakeHost{replies: map[string]reply{"inspect": {stdout: "exited|3|\n"}}}
+	host := &fakeHost{
+		replies: map[string]reply{"inspect": {
+			stdout: "exited|3|\n",
+		}},
+	}
 
-	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "false"}, runtime.Options{})
+	process, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "false",
+	}, runtime.Options{})
 	require.NoError(t, err)
 
 	outcomes := make(chan runtime.Result, 8)
@@ -59,10 +75,18 @@ func TestRepeatedAndConcurrentWaitObserveTheSameOutcome(t *testing.T) {
 }
 
 func TestCancellationRemovesContainer(t *testing.T) {
-	host := &fakeHost{replies: map[string]reply{"start": {block: true}}}
+	host := &fakeHost{
+		replies: map[string]reply{"start": {
+			block: true,
+		}},
+	}
 	ctx, cancel := context.WithCancel(t.Context())
 
-	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "sleep"}, runtime.Options{})
+	process, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(ctx, runtime.Command{
+		Name: "sleep",
+	}, runtime.Options{})
 	require.NoError(t, err)
 	cancel()
 	result, err := process.Wait()
@@ -78,11 +102,17 @@ func TestCancellationRemovesContainer(t *testing.T) {
 func TestExitCodeIsKeptWhenContextEndsAfterTheCommand(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	host := &fakeHost{
-		replies: map[string]reply{"inspect": {stdout: "exited|3|\n"}},
-		onCall:  map[string]func(){"start": cancel},
+		replies: map[string]reply{"inspect": {
+			stdout: "exited|3|\n",
+		}},
+		onCall: map[string]func(){"start": cancel},
 	}
 
-	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "true"}, runtime.Options{})
+	process, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(ctx, runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 	require.NoError(t, err)
 	result, err := process.Wait()
 
@@ -91,21 +121,40 @@ func TestExitCodeIsKeptWhenContextEndsAfterTheCommand(t *testing.T) {
 }
 
 func TestRemovalFailureIsReported(t *testing.T) {
-	host := &fakeHost{replies: map[string]reply{
-		"inspect": {stdout: "exited|3|\n"},
-		"rm":      {exitCode: 1, stderr: "engine is gone"},
-	}}
+	host := &fakeHost{
+		replies: map[string]reply{
+			"inspect": {
+				stdout: "exited|3|\n",
+			},
+			"rm": {
+				exitCode: 1,
+				stderr:   "engine is gone",
+			},
+		},
+	}
 
-	result, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "true"}, runtime.Options{})
+	result, err := run(t, host, docker.Options{
+		Image: "tools:1",
+	}, runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.ErrorContains(t, err, "engine is gone")
 	assert.Equal(t, 3, result.ExitCode, "the result keeps the available data")
 }
 
 func TestStopAndKillSignalRunningContainer(t *testing.T) {
-	host := &fakeHost{replies: map[string]reply{"start": {block: true}}}
+	host := &fakeHost{
+		replies: map[string]reply{"start": {
+			block: true,
+		}},
+	}
 	ctx, cancel := context.WithCancel(t.Context())
-	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "sleep"}, runtime.Options{})
+	process, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(ctx, runtime.Command{
+		Name: "sleep",
+	}, runtime.Options{})
 	require.NoError(t, err)
 
 	require.NoError(t, process.Stop(t.Context()))
@@ -124,8 +173,16 @@ func TestStopAndKillSignalRunningContainer(t *testing.T) {
 }
 
 func TestSignalWithDoneContextSendsNothing(t *testing.T) {
-	host := &fakeHost{replies: map[string]reply{"start": {block: true}}}
-	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "sleep"}, runtime.Options{})
+	host := &fakeHost{
+		replies: map[string]reply{"start": {
+			block: true,
+		}},
+	}
+	process, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "sleep",
+	}, runtime.Options{})
 	require.NoError(t, err)
 	reapAtEnd(t, func() {}, process)
 	done, cancel := context.WithCancel(t.Context())
@@ -138,7 +195,10 @@ func TestSignalWithDoneContextSendsNothing(t *testing.T) {
 }
 
 func TestSignalOutsideTheRunningWindow(t *testing.T) {
-	refused := reply{exitCode: 1, stderr: "container is not running"}
+	refused := reply{
+		exitCode: 1,
+		stderr:   "container is not running",
+	}
 
 	for name, tc := range map[string]struct {
 		kills   []reply
@@ -146,20 +206,66 @@ func TestSignalOutsideTheRunningWindow(t *testing.T) {
 		signals int
 		failure bool
 	}{
-		"exited container counts as signalled":                {kills: []reply{refused}, state: reply{stdout: "exited\n"}, signals: 1},
-		"created container is signalled later":                {kills: []reply{refused, refused, {}}, state: reply{stdout: "created\n"}, signals: 3},
-		"container that started meanwhile is signalled again": {kills: []reply{refused, {}}, state: reply{stdout: "running\n"}, signals: 2},
-		"running container that refuses twice reports it":     {kills: []reply{refused}, state: reply{stdout: "running\n"}, signals: 2, failure: true},
-		"another state reports the refusal":                   {kills: []reply{refused}, state: reply{stdout: "paused\n"}, signals: 1, failure: true},
-		"unreadable state reports the refusal":                {kills: []reply{refused}, state: reply{exitCode: 1, stderr: "engine is gone"}, signals: 1, failure: true},
+		"exited container counts as signalled": {
+			kills: []reply{refused},
+			state: reply{
+				stdout: "exited\n",
+			},
+			signals: 1,
+		},
+		"created container is signalled later": {
+			kills: []reply{refused, refused, {}},
+			state: reply{
+				stdout: "created\n",
+			},
+			signals: 3,
+		},
+		"container that started meanwhile is signalled again": {
+			kills: []reply{refused, {}},
+			state: reply{
+				stdout: "running\n",
+			},
+			signals: 2,
+		},
+		"running container that refuses twice reports it": {
+			kills: []reply{refused},
+			state: reply{
+				stdout: "running\n",
+			},
+			signals: 2,
+			failure: true,
+		},
+		"another state reports the refusal": {
+			kills: []reply{refused},
+			state: reply{
+				stdout: "paused\n",
+			},
+			signals: 1,
+			failure: true,
+		},
+		"unreadable state reports the refusal": {
+			kills: []reply{refused},
+			state: reply{
+				exitCode: 1,
+				stderr:   "engine is gone",
+			},
+			signals: 1,
+			failure: true,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			host := &fakeHost{
-				replies:   map[string]reply{"start": {block: true}, "inspect": tc.state},
+				replies: map[string]reply{"start": {
+					block: true,
+				}, "inspect": tc.state},
 				sequences: map[string][]reply{"kill": tc.kills},
 			}
 			ctx, cancel := context.WithCancel(t.Context())
-			process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "sleep"}, runtime.Options{})
+			process, err := docker.New(host, docker.Options{
+				Image: "tools:1",
+			}).Start(ctx, runtime.Command{
+				Name: "sleep",
+			}, runtime.Options{})
 			require.NoError(t, err)
 			reapAtEnd(t, cancel, process)
 
@@ -182,9 +288,17 @@ func TestSignalForCommandThatEndedMeanwhileIsNoFailure(t *testing.T) {
 	removed := make(chan struct{})
 	host := &fakeHost{
 		replies: map[string]reply{
-			"start":   {block: true},
-			"kill":    {exitCode: 1, stderr: "container is not running"},
-			"inspect": {exitCode: 1, stderr: "no such container"},
+			"start": {
+				block: true,
+			},
+			"kill": {
+				exitCode: 1,
+				stderr:   "container is not running",
+			},
+			"inspect": {
+				exitCode: 1,
+				stderr:   "no such container",
+			},
 		},
 		onCall: map[string]func(){
 			"kill":    cancel,
@@ -192,7 +306,11 @@ func TestSignalForCommandThatEndedMeanwhileIsNoFailure(t *testing.T) {
 			"inspect": func() { <-removed },
 		},
 	}
-	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "sleep"}, runtime.Options{})
+	process, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(ctx, runtime.Command{
+		Name: "sleep",
+	}, runtime.Options{})
 	require.NoError(t, err)
 	reapAtEnd(t, cancel, process)
 
@@ -203,13 +321,26 @@ func TestSignalForCommandThatEndedMeanwhileIsNoFailure(t *testing.T) {
 
 func TestSignalGivesUpOnAContainerThatNeverRuns(t *testing.T) {
 	docker.SetSignalAttempts(t, 3)
-	host := &fakeHost{replies: map[string]reply{
-		"start":   {block: true},
-		"kill":    {exitCode: 1, stderr: "container is not running"},
-		"inspect": {stdout: "created\n"},
-	}}
+	host := &fakeHost{
+		replies: map[string]reply{
+			"start": {
+				block: true,
+			},
+			"kill": {
+				exitCode: 1,
+				stderr:   "container is not running",
+			},
+			"inspect": {
+				stdout: "created\n",
+			},
+		},
+	}
 	ctx, cancel := context.WithCancel(t.Context())
-	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "sleep"}, runtime.Options{})
+	process, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(ctx, runtime.Command{
+		Name: "sleep",
+	}, runtime.Options{})
 	require.NoError(t, err)
 	reapAtEnd(t, cancel, process)
 
@@ -220,13 +351,26 @@ func TestSignalGivesUpOnAContainerThatNeverRuns(t *testing.T) {
 }
 
 func TestSignalStopsWaitingForStartWithItsContext(t *testing.T) {
-	host := &fakeHost{replies: map[string]reply{
-		"start":   {block: true},
-		"kill":    {exitCode: 1, stderr: "container is not running"},
-		"inspect": {stdout: "created\n"},
-	}}
+	host := &fakeHost{
+		replies: map[string]reply{
+			"start": {
+				block: true,
+			},
+			"kill": {
+				exitCode: 1,
+				stderr:   "container is not running",
+			},
+			"inspect": {
+				stdout: "created\n",
+			},
+		},
+	}
 	ctx, cancel := context.WithCancel(t.Context())
-	process, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(ctx, runtime.Command{Name: "sleep"}, runtime.Options{})
+	process, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(ctx, runtime.Command{
+		Name: "sleep",
+	}, runtime.Options{})
 	require.NoError(t, err)
 	reapAtEnd(t, cancel, process)
 	signalCtx, stop := context.WithTimeout(t.Context(), 200*time.Millisecond)

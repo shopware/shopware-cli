@@ -18,7 +18,9 @@ type CheckHandle struct {
 }
 
 func NewCheckHandle() *CheckHandle {
-	return &CheckHandle{done: make(chan struct{})}
+	return &CheckHandle{
+		done: make(chan struct{}),
+	}
 }
 
 func (h *CheckHandle) Complete(result CheckResult) {
@@ -33,6 +35,8 @@ func (h *CheckHandle) Wait(ctx context.Context) CheckResult {
 	case <-h.done:
 		return h.result
 	case <-ctx.Done():
-		return CheckResult{Err: ctx.Err()}
+		return CheckResult{
+			Err: ctx.Err(),
+		}
 	}
 }

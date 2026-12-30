@@ -34,7 +34,9 @@ func (s SymfonyXMLConverter) Fix(ctx context.Context, config ToolConfig, executi
 
 		services, routes, err := symfony.FindXMLConfigFiles(ctx, configDir)
 		if err != nil {
-			execution.Fail(&ToolError{Err: fmt.Errorf("cannot read XML configuration: %w", err)})
+			execution.Fail(&ToolError{
+				Err: fmt.Errorf("cannot read XML configuration: %w", err),
+			})
 			continue
 		}
 
@@ -58,7 +60,9 @@ func (s SymfonyXMLConverter) Fix(ctx context.Context, config ToolConfig, executi
 			if _, err := os.Stat(xmlPath); err == nil {
 				files = append([]string{xmlPath}, files...)
 			} else if !errors.Is(err, os.ErrNotExist) {
-				execution.Fail(&ToolError{Err: fmt.Errorf("cannot read XML configuration: %w", err)})
+				execution.Fail(&ToolError{
+					Err: fmt.Errorf("cannot read XML configuration: %w", err),
+				})
 				continue
 			}
 			if len(files) == 0 {
@@ -76,7 +80,9 @@ func (s SymfonyXMLConverter) Fix(ctx context.Context, config ToolConfig, executi
 				if finding, ok := symfonyXMLFinding(err, config.RootDir); ok {
 					execution.AddFindings(finding)
 				} else {
-					execution.Fail(&ToolError{Err: fmt.Errorf("cannot convert XML configuration: %w", err)})
+					execution.Fail(&ToolError{
+						Err: fmt.Errorf("cannot convert XML configuration: %w", err),
+					})
 				}
 				continue
 			}
@@ -105,13 +111,17 @@ func (s SymfonyXMLConverter) Fix(ctx context.Context, config ToolConfig, executi
 	}
 
 	if !found {
-		return ToolSummary{SkipReason: "no XML configuration files"}
+		return ToolSummary{
+			SkipReason: "no XML configuration files",
+		}
 	}
 	if dryRun {
 		return ToolSummary{}
 	}
 
-	return ToolSummary{ChangeAction: ChangeActionConverted}
+	return ToolSummary{
+		ChangeAction: ChangeActionConverted,
+	}
 }
 
 // symfonyXMLFinding maps source blockers to findings. Filesystem failures remain

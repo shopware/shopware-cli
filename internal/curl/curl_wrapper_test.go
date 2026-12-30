@@ -91,8 +91,14 @@ func TestCommand_getCmdOptions(t *testing.T) {
 		t.Parallel()
 		cmd := &Command{
 			options: []curlOption{
-				{flag: "-X", value: "POST"},
-				{flag: "--header", value: "Content-Type: application/json"},
+				{
+					flag:  "-X",
+					value: "POST",
+				},
+				{
+					flag:  "--header",
+					value: "Content-Type: application/json",
+				},
 			},
 			args: []string{"https://example.com"},
 		}
@@ -108,14 +114,18 @@ func TestCommand_getCmdOptions(t *testing.T) {
 
 func TestArgs_WithExistingArgs(t *testing.T) {
 	t.Parallel()
-	cmd := &Command{args: []string{"existing"}}
+	cmd := &Command{
+		args: []string{"existing"},
+	}
 	Args([]string{"new"})(cmd)
 	assert.Equal(t, []string{"existing", "new"}, cmd.args)
 }
 
 func TestUrl_WithExistingArgs(t *testing.T) {
 	t.Parallel()
-	cmd := &Command{args: []string{"existing"}}
+	cmd := &Command{
+		args: []string{"existing"},
+	}
 	u, _ := url.Parse("https://example.com")
 	Url(u)(cmd)
 	assert.Equal(t, []string{"https://example.com", "existing"}, cmd.args)

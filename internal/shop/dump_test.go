@@ -57,7 +57,10 @@ func TestPrepareDumpConfigSkipCustomerData(t *testing.T) {
 }
 
 func TestPrepareDumpConfigSkipCustomerDataWithClean(t *testing.T) {
-	prepared, err := prepareDumpConfig(nil, DumpDatabaseOptions{SkipCustomerData: true, Clean: true})
+	prepared, err := prepareDumpConfig(nil, DumpDatabaseOptions{
+		SkipCustomerData: true,
+		Clean:            true,
+	})
 	require.NoError(t, err)
 	assert.Contains(t, prepared.NoData, "customer")
 	assert.Contains(t, prepared.NoData, "order")
@@ -81,7 +84,9 @@ func TestPrepareDumpConfigClearsPromotionRedemptions(t *testing.T) {
 		},
 	}
 
-	prepared, err := prepareDumpConfig(cfg, DumpDatabaseOptions{SkipCustomerData: true})
+	prepared, err := prepareDumpConfig(cfg, DumpDatabaseOptions{
+		SkipCustomerData: true,
+	})
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{
 		"orders_per_customer_count": "NULL",
@@ -101,11 +106,33 @@ func TestPrepareDumpConfigConditionalTables(t *testing.T) {
 		opts       DumpDatabaseOptions
 		excluded   bool
 	}{
-		{name: "plain dump"},
-		{name: "clean dump", opts: DumpDatabaseOptions{Clean: true}},
-		{name: "anonymized dump", opts: DumpDatabaseOptions{Anonymize: true}},
-		{name: "flag", opts: DumpDatabaseOptions{SkipCustomerData: true}, excluded: true},
-		{name: "config", configured: true, excluded: true},
+		{
+			name: "plain dump",
+		},
+		{
+			name: "clean dump",
+			opts: DumpDatabaseOptions{
+				Clean: true,
+			},
+		},
+		{
+			name: "anonymized dump",
+			opts: DumpDatabaseOptions{
+				Anonymize: true,
+			},
+		},
+		{
+			name: "flag",
+			opts: DumpDatabaseOptions{
+				SkipCustomerData: true,
+			},
+			excluded: true,
+		},
+		{
+			name:       "config",
+			configured: true,
+			excluded:   true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var cfg ConfigDump
@@ -139,15 +166,20 @@ skip_customer_data_tables:
 
 func TestPrepareDumpConfigRejectsAnonymizeWithSkipCustomerData(t *testing.T) {
 	for _, fromConfig := range []bool{false, true} {
-		_, err := prepareDumpConfig(&ConfigDump{SkipCustomerData: fromConfig}, DumpDatabaseOptions{
-			Anonymize: true, SkipCustomerData: !fromConfig,
+		_, err := prepareDumpConfig(&ConfigDump{
+			SkipCustomerData: fromConfig,
+		}, DumpDatabaseOptions{
+			Anonymize:        true,
+			SkipCustomerData: !fromConfig,
 		})
 		require.Error(t, err)
 	}
 }
 
 func TestPrepareDumpConfigNoDataWithoutSkipCustomerData(t *testing.T) {
-	prepared, err := prepareDumpConfig(nil, DumpDatabaseOptions{NoData: []string{"unzer_payment_*"}})
+	prepared, err := prepareDumpConfig(nil, DumpDatabaseOptions{
+		NoData: []string{"unzer_payment_*"},
+	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"unzer_payment_*"}, prepared.NoData)
 	assert.Empty(t, prepared.Ignore)
@@ -159,21 +191,31 @@ func TestApplyLimitOverrides(t *testing.T) {
 	require.NoError(t, applyLimitOverrides(cfg, []string{"order=100", "product=5"}))
 
 	assert.Equal(t, map[string]mysqldump.TableLimit{
-		"order":   {Rows: 100},
-		"product": {Rows: 5},
+		"order": {
+			Rows: 100,
+		},
+		"product": {
+			Rows: 5,
+		},
 	}, cfg.Limit)
 }
 
 func TestApplyLimitOverridesKeepsConfiguredOrderBy(t *testing.T) {
 	cfg := &ConfigDump{
 		Limit: map[string]mysqldump.TableLimit{
-			"order": {Rows: 10, OrderBy: "`order_number` DESC"},
+			"order": {
+				Rows:    10,
+				OrderBy: "`order_number` DESC",
+			},
 		},
 	}
 
 	require.NoError(t, applyLimitOverrides(cfg, []string{"order=100"}))
 
-	assert.Equal(t, mysqldump.TableLimit{Rows: 100, OrderBy: "`order_number` DESC"}, cfg.Limit["order"])
+	assert.Equal(t, mysqldump.TableLimit{
+		Rows:    100,
+		OrderBy: "`order_number` DESC",
+	}, cfg.Limit["order"])
 }
 
 func TestPrepareDumpConfigMergesExtensionAnonymization(t *testing.T) {
@@ -198,8 +240,14 @@ func TestPrepareDumpConfigMergesExtensionAnonymization(t *testing.T) {
 			},
 		},
 		SystemConfigRules: []SystemConfigRule{
-			{Key: "SwagExample.config.clientSecret", Omit: true},
-			{Key: "SwagExample.config.merchantEmail", Faker: "faker.Internet.SafeEmail()"},
+			{
+				Key:  "SwagExample.config.clientSecret",
+				Omit: true,
+			},
+			{
+				Key:   "SwagExample.config.merchantEmail",
+				Faker: "faker.Internet.SafeEmail()",
+			},
 		},
 	})
 	require.NoError(t, err)
@@ -233,8 +281,15 @@ func TestPrepareDumpConfigKeepsProjectSystemConfigRewrite(t *testing.T) {
 			},
 		},
 		SystemConfigRules: []SystemConfigRule{
-			{Key: "Ignored.key", HasValue: true, Value: "sandbox"},
-			{Key: "SwagExample.config.secret", Omit: true},
+			{
+				Key:      "Ignored.key",
+				HasValue: true,
+				Value:    "sandbox",
+			},
+			{
+				Key:  "SwagExample.config.secret",
+				Omit: true,
+			},
 		},
 	})
 	require.NoError(t, err)
@@ -249,7 +304,10 @@ func TestPrepareDumpConfigIgnoresExtensionRulesWithoutAnonymize(t *testing.T) {
 		ExtensionTables: map[string]map[string]string{
 			"swag_example_token": {"access_token": "''"},
 		},
-		SystemConfigRules: []SystemConfigRule{{Key: "SwagExample.config.secret", Omit: true}},
+		SystemConfigRules: []SystemConfigRule{{
+			Key:  "SwagExample.config.secret",
+			Omit: true,
+		}},
 	})
 	require.NoError(t, err)
 	assert.Empty(t, prepared.Rewrite)
@@ -258,12 +316,33 @@ func TestPrepareDumpConfigIgnoresExtensionRulesWithoutAnonymize(t *testing.T) {
 
 func TestBuildSystemConfigAnonymization(t *testing.T) {
 	rewrite, where, err := BuildSystemConfigAnonymization([]SystemConfigRule{
-		{Key: "B.config.mode", HasValue: true, Value: "sandbox"},
-		{Key: "A.config.email", Faker: "faker.Internet.SafeEmail()"},
-		{Key: "C.config.secret", Omit: true},
-		{Key: "D.config.on", HasValue: true, Value: false},
-		{Key: "E.config.name", HasValue: true, Value: "O'Brien"},
-		{Key: "C.config.secret", Omit: true},
+		{
+			Key:      "B.config.mode",
+			HasValue: true,
+			Value:    "sandbox",
+		},
+		{
+			Key:   "A.config.email",
+			Faker: "faker.Internet.SafeEmail()",
+		},
+		{
+			Key:  "C.config.secret",
+			Omit: true,
+		},
+		{
+			Key:      "D.config.on",
+			HasValue: true,
+			Value:    false,
+		},
+		{
+			Key:      "E.config.name",
+			HasValue: true,
+			Value:    "O'Brien",
+		},
+		{
+			Key:  "C.config.secret",
+			Omit: true,
+		},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "`configuration_key` NOT IN ('C.config.secret')", where)
@@ -277,7 +356,10 @@ func TestBuildSystemConfigAnonymization(t *testing.T) {
 	assert.Empty(t, rewrite)
 	assert.Empty(t, where)
 
-	_, _, err = BuildSystemConfigAnonymization([]SystemConfigRule{{Key: "bad key", Omit: true}})
+	_, _, err = BuildSystemConfigAnonymization([]SystemConfigRule{{
+		Key:  "bad key",
+		Omit: true,
+	}})
 	assert.Error(t, err)
 }
 
@@ -287,7 +369,10 @@ func TestPrepareDumpConfigMergesSystemConfigWhere(t *testing.T) {
 	}, DumpDatabaseOptions{
 		Anonymize: true,
 		SystemConfigRules: []SystemConfigRule{
-			{Key: "SwagExample.config.secret", Omit: true},
+			{
+				Key:  "SwagExample.config.secret",
+				Omit: true,
+			},
 		},
 	})
 	require.NoError(t, err)
@@ -295,14 +380,19 @@ func TestPrepareDumpConfigMergesSystemConfigWhere(t *testing.T) {
 }
 
 func TestPrepareDumpConfigResetIdentity(t *testing.T) {
-	prepared, err := prepareDumpConfig(nil, DumpDatabaseOptions{ResetIdentity: true})
+	prepared, err := prepareDumpConfig(nil, DumpDatabaseOptions{
+		ResetIdentity: true,
+	})
 	require.NoError(t, err)
 	assert.Equal(t, "`configuration_key` NOT IN ('core.app.shopId', 'core.app.shopIdV2')", prepared.Where["system_config"])
 	assert.Equal(t, []string{"deleted_apps"}, prepared.NoData)
 }
 
 func TestPrepareDumpConfigResetIdentityWithClean(t *testing.T) {
-	prepared, err := prepareDumpConfig(nil, DumpDatabaseOptions{ResetIdentity: true, Clean: true})
+	prepared, err := prepareDumpConfig(nil, DumpDatabaseOptions{
+		ResetIdentity: true,
+		Clean:         true,
+	})
 	require.NoError(t, err)
 	clean := &ConfigDump{}
 	clean.EnableClean()
@@ -312,7 +402,9 @@ func TestPrepareDumpConfigResetIdentityWithClean(t *testing.T) {
 func TestPrepareDumpConfigResetIdentityMergesSystemConfigWhere(t *testing.T) {
 	prepared, err := prepareDumpConfig(&ConfigDump{
 		Where: map[string]string{"system_config": "sales_channel_id IS NULL"},
-	}, DumpDatabaseOptions{ResetIdentity: true})
+	}, DumpDatabaseOptions{
+		ResetIdentity: true,
+	})
 	require.NoError(t, err)
 	assert.Equal(t, "(sales_channel_id IS NULL) AND (`configuration_key` NOT IN ('core.app.shopId', 'core.app.shopIdV2'))", prepared.Where["system_config"])
 }
@@ -322,7 +414,10 @@ func TestPrepareDumpConfigResetIdentityWithAnonymize(t *testing.T) {
 		ResetIdentity: true,
 		Anonymize:     true,
 		SystemConfigRules: []SystemConfigRule{
-			{Key: "SwagExample.config.secret", Omit: true},
+			{
+				Key:  "SwagExample.config.secret",
+				Omit: true,
+			},
 		},
 	})
 	require.NoError(t, err)
@@ -355,11 +450,25 @@ func TestApplyLimitOverridesValidation(t *testing.T) {
 }
 
 func TestDumpReferenceGuidance(t *testing.T) {
-	conflicts := &mysqldump.ExcludedReferenceError{Conflicts: []mysqldump.ExcludedReferenceConflict{
-		{ChildTable: "plugin_order", ParentTable: "order", ForeignKey: "order_fk"},
-		{ChildTable: "plugin_customer", ParentTable: "customer", ForeignKey: "customer_fk"},
-		{ChildTable: "plugin_order", ParentTable: "order_transaction", ForeignKey: "transaction_fk"},
-	}}
+	conflicts := &mysqldump.ExcludedReferenceError{
+		Conflicts: []mysqldump.ExcludedReferenceConflict{
+			{
+				ChildTable:  "plugin_order",
+				ParentTable: "order",
+				ForeignKey:  "order_fk",
+			},
+			{
+				ChildTable:  "plugin_customer",
+				ParentTable: "customer",
+				ForeignKey:  "customer_fk",
+			},
+			{
+				ChildTable:  "plugin_order",
+				ParentTable: "order_transaction",
+				ForeignKey:  "transaction_fk",
+			},
+		},
+	}
 	cause := fmt.Errorf("wrapped: %w", conflicts)
 	for _, enabled := range []bool{false, true} {
 		t.Run(strconv.FormatBool(enabled), func(t *testing.T) {

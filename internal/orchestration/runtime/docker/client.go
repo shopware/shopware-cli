@@ -41,7 +41,10 @@ func (r *Runtime) run(ctx context.Context, streams runtime.Options, args ...stri
 	streams.Stdout = collect(&stdout, streams.Stdout)
 	streams.Stderr = collect(&stderr, streams.Stderr)
 
-	process, err := r.host.Start(ctx, runtime.Command{Name: r.options.Binary, Args: args}, streams)
+	process, err := r.host.Start(ctx, runtime.Command{
+		Name: r.options.Binary,
+		Args: args,
+	}, streams)
 	if err != nil {
 		return "", err
 	}

@@ -16,17 +16,37 @@ import (
 func TestToolReportOutcomes(t *testing.T) {
 	tools := []ToolReport{
 		{
-			ToolResult: ToolResult{Name: "phpstan", HasFindings: true, Note: "Shopware 6.7.0.0 (lowest)"},
+			ToolResult: ToolResult{
+				Name:        "phpstan",
+				HasFindings: true,
+				Note:        "Shopware 6.7.0.0 (lowest)",
+			},
 			Findings: []CheckResult{{
-				Path: "src/a.php", Line: 2, Message: "Unknown method",
-				Severity: SeverityError, Identifier: "phpstan/method",
+				Path:       "src/a.php",
+				Line:       2,
+				Message:    "Unknown method",
+				Severity:   SeverityError,
+				Identifier: "phpstan/method",
 			}},
 		},
-		{ToolResult: ToolResult{Name: "eslint", Errors: []ToolError{{
-			Err: errors.New("cannot parse output"), Command: []string{"node", "eslint"},
-			Dir: "/project", Stdout: "partial output", Stderr: "process diagnostic",
-		}}}},
-		{ToolResult: ToolResult{Name: "builtin", SkipReason: "excluded by --exclude"}},
+		{
+			ToolResult: ToolResult{
+				Name: "eslint",
+				Errors: []ToolError{{
+					Err:     errors.New("cannot parse output"),
+					Command: []string{"node", "eslint"},
+					Dir:     "/project",
+					Stdout:  "partial output",
+					Stderr:  "process diagnostic",
+				}},
+			},
+		},
+		{
+			ToolResult: ToolResult{
+				Name:       "builtin",
+				SkipReason: "excluded by --exclude",
+			},
+		},
 	}
 	for _, format := range ReporterFormats {
 		t.Run(format, func(t *testing.T) {
@@ -102,10 +122,37 @@ func TestToolReportExitConditions(t *testing.T) {
 		tool   ToolReport
 		failed bool
 	}{
-		{"completed", ToolReport{ToolResult: ToolResult{Name: "test"}}, false},
-		{"warning", ToolReport{ToolResult: ToolResult{Name: "test", HasFindings: true}, Findings: []CheckResult{{Severity: SeverityWarning}}}, false},
-		{"finding", ToolReport{ToolResult: ToolResult{Name: "test", HasFindings: true}, Findings: []CheckResult{{Severity: SeverityError}}}, true},
-		{"execution", ToolReport{ToolResult: ToolResult{Name: "test", Errors: []ToolError{{Err: errors.New("cannot run test")}}}}, true},
+		{"completed", ToolReport{
+			ToolResult: ToolResult{
+				Name: "test",
+			},
+		}, false},
+		{"warning", ToolReport{
+			ToolResult: ToolResult{
+				Name:        "test",
+				HasFindings: true,
+			},
+			Findings: []CheckResult{{
+				Severity: SeverityWarning,
+			}},
+		}, false},
+		{"finding", ToolReport{
+			ToolResult: ToolResult{
+				Name:        "test",
+				HasFindings: true,
+			},
+			Findings: []CheckResult{{
+				Severity: SeverityError,
+			}},
+		}, true},
+		{"execution", ToolReport{
+			ToolResult: ToolResult{
+				Name: "test",
+				Errors: []ToolError{{
+					Err: errors.New("cannot run test"),
+				}},
+			},
+		}, true},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			var reportErr error
@@ -124,11 +171,51 @@ func TestToolReportExitConditions(t *testing.T) {
 
 func TestToolReportNamesFailingTools(t *testing.T) {
 	tools := []ToolReport{
-		{ToolResult: ToolResult{Name: "stylelint", HasFindings: true}, Findings: []CheckResult{{Severity: SeverityWarning}}},
-		{ToolResult: ToolResult{Name: "phpstan", HasFindings: true}, Findings: []CheckResult{{Severity: SeverityError}}},
-		{ToolResult: ToolResult{Name: "eslint", HasFindings: true, Errors: []ToolError{{Err: errors.New("cannot parse output")}}}, Findings: []CheckResult{{Severity: SeverityError}}},
-		{ToolResult: ToolResult{Name: "storefront-twig", SkipReason: "no templates"}},
-		{ToolResult: ToolResult{Name: "builtin", HasFindings: true}, Findings: []CheckResult{{Severity: SeverityError}}},
+		{
+			ToolResult: ToolResult{
+				Name:        "stylelint",
+				HasFindings: true,
+			},
+			Findings: []CheckResult{{
+				Severity: SeverityWarning,
+			}},
+		},
+		{
+			ToolResult: ToolResult{
+				Name:        "phpstan",
+				HasFindings: true,
+			},
+			Findings: []CheckResult{{
+				Severity: SeverityError,
+			}},
+		},
+		{
+			ToolResult: ToolResult{
+				Name:        "eslint",
+				HasFindings: true,
+				Errors: []ToolError{{
+					Err: errors.New("cannot parse output"),
+				}},
+			},
+			Findings: []CheckResult{{
+				Severity: SeverityError,
+			}},
+		},
+		{
+			ToolResult: ToolResult{
+				Name:       "storefront-twig",
+				SkipReason: "no templates",
+			},
+		},
+		{
+			ToolResult: ToolResult{
+				Name:        "builtin",
+				HasFindings: true,
+			},
+			Findings: []CheckResult{{
+				Severity: SeverityError,
+			}},
+		},
 	}
 
 	var reportErr error
@@ -145,11 +232,28 @@ func TestToolReportNamesFailingTools(t *testing.T) {
 
 func TestToolReportIncludesAllFailuresAndPartialFindings(t *testing.T) {
 	tools := []ToolReport{{
-		ToolResult: ToolResult{Name: "eslint", HasFindings: true, Errors: []ToolError{
-			{Err: errors.New("cannot load configuration"), Dir: "/first", Stdout: "first output"},
-			{Err: errors.New("cannot parse report"), Dir: "/second", Stderr: "second output"},
+		ToolResult: ToolResult{
+			Name:        "eslint",
+			HasFindings: true,
+			Errors: []ToolError{
+				{
+					Err:    errors.New("cannot load configuration"),
+					Dir:    "/first",
+					Stdout: "first output",
+				},
+				{
+					Err:    errors.New("cannot parse report"),
+					Dir:    "/second",
+					Stderr: "second output",
+				},
+			},
+		},
+		Findings: []CheckResult{{
+			Path:       "file.js",
+			Identifier: "eslint/test",
+			Message:    "source warning",
+			Severity:   SeverityWarning,
 		}},
-		Findings: []CheckResult{{Path: "file.js", Identifier: "eslint/test", Message: "source warning", Severity: SeverityWarning}},
 	}}
 	for _, format := range ReporterFormats {
 		t.Run(format, func(t *testing.T) {
@@ -172,9 +276,15 @@ func TestToolReportIncludesAllFailuresAndPartialFindings(t *testing.T) {
 }
 
 func TestGitHubToolFailureEscaping(t *testing.T) {
-	tools := []ToolReport{{ToolResult: ToolResult{Name: "eslint", Errors: []ToolError{{
-		Err: errors.New("bad%0A\n::warning::injected"), Stdout: "::error::raw output",
-	}}}}}
+	tools := []ToolReport{{
+		ToolResult: ToolResult{
+			Name: "eslint",
+			Errors: []ToolError{{
+				Err:    errors.New("bad%0A\n::warning::injected"),
+				Stdout: "::error::raw output",
+			}},
+		},
+	}}
 	stdout := captureOutput(func() { assert.ErrorIs(t, ReportTools(tools, "github", "Checkers"), ErrToolReportFailed) })
 	lines := strings.Split(strings.TrimSpace(stdout), "\n")
 	assert.True(t, strings.HasPrefix(lines[0], "::stop-commands::"))
@@ -184,13 +294,27 @@ func TestGitHubToolFailureEscaping(t *testing.T) {
 func TestToolReportChangedFiles(t *testing.T) {
 	for _, failed := range []bool{false, true} {
 		t.Run(map[bool]string{false: "completed", true: "failed"}[failed], func(t *testing.T) {
-			changed := ToolReport{ToolResult: ToolResult{Name: "prettier", ChangedFiles: []string{"src/file.js"}, ChangeAction: "formatted", Note: "context"}}
+			changed := ToolReport{
+				ToolResult: ToolResult{
+					Name:         "prettier",
+					ChangedFiles: []string{"src/file.js"},
+					ChangeAction: "formatted",
+					Note:         "context",
+				},
+			}
 			if failed {
-				changed.Errors = []ToolError{{Err: errors.New("cannot finish")}}
+				changed.Errors = []ToolError{{
+					Err: errors.New("cannot finish"),
+				}}
 			}
 			var reportErr error
 			stdout := captureOutput(func() {
-				reportErr = ReportTools([]ToolReport{changed, {ToolResult: ToolResult{Name: "skipped", SkipReason: "no sources"}}}, "json", "Formatters")
+				reportErr = ReportTools([]ToolReport{changed, {
+					ToolResult: ToolResult{
+						Name:       "skipped",
+						SkipReason: "no sources",
+					},
+				}}, "json", "Formatters")
 			})
 			assert.Equal(t, failed, reportErr != nil)
 			var report struct {
@@ -216,21 +340,98 @@ func TestToolReportChangeSummary(t *testing.T) {
 		findings int
 		detail   string
 	}{
-		{name: "generic singular", result: ToolResult{ChangedFiles: []string{"a.js"}}, detail: "1 file changed"},
-		{name: "generic plural", result: ToolResult{ChangedFiles: []string{"a.js", "b.js"}}, detail: "2 files changed"},
-		{name: "remaining errors", result: ToolResult{ChangedFiles: []string{"a.js", "b.js", "c.js"}, ChangeAction: "fixed", Note: "context"}, findings: 5, detail: "5 errors · 3 files fixed · context"},
-		{name: "clean write", result: ToolResult{ChangeAction: "formatted", Note: "context"}, detail: "no changes · context"},
-		{name: "no action", result: ToolResult{Note: "context"}, detail: "context"},
-		{name: "skipped", result: ToolResult{SkipReason: "no sources", ChangeAction: "fixed"}, detail: "no sources"},
-		{name: "failed", result: ToolResult{Errors: []ToolError{{Err: errors.New("cannot finish")}}, ChangeAction: "fixed"}, detail: "cannot finish"},
-		{name: "partially failed", result: ToolResult{Errors: []ToolError{{Err: errors.New("cannot finish")}}, ChangedFiles: []string{"a.js", "b.js", "c.js"}, ChangeAction: "fixed", Note: "context"}, findings: 1, detail: "cannot finish · 3 files fixed"},
-		{name: "partially failed without action", result: ToolResult{Errors: []ToolError{{Err: errors.New("cannot finish")}}, ChangedFiles: []string{"a.js"}}, detail: "cannot finish · 1 file changed"},
+		{
+			name: "generic singular",
+			result: ToolResult{
+				ChangedFiles: []string{"a.js"},
+			},
+			detail: "1 file changed",
+		},
+		{
+			name: "generic plural",
+			result: ToolResult{
+				ChangedFiles: []string{"a.js", "b.js"},
+			},
+			detail: "2 files changed",
+		},
+		{
+			name: "remaining errors",
+			result: ToolResult{
+				ChangedFiles: []string{"a.js", "b.js", "c.js"},
+				ChangeAction: "fixed",
+				Note:         "context",
+			},
+			findings: 5,
+			detail:   "5 errors · 3 files fixed · context",
+		},
+		{
+			name: "clean write",
+			result: ToolResult{
+				ChangeAction: "formatted",
+				Note:         "context",
+			},
+			detail: "no changes · context",
+		},
+		{
+			name: "no action",
+			result: ToolResult{
+				Note: "context",
+			},
+			detail: "context",
+		},
+		{
+			name: "skipped",
+			result: ToolResult{
+				SkipReason:   "no sources",
+				ChangeAction: "fixed",
+			},
+			detail: "no sources",
+		},
+		{
+			name: "failed",
+			result: ToolResult{
+				Errors: []ToolError{{
+					Err: errors.New("cannot finish"),
+				}},
+				ChangeAction: "fixed",
+			},
+			detail: "cannot finish",
+		},
+		{
+			name: "partially failed",
+			result: ToolResult{
+				Errors: []ToolError{{
+					Err: errors.New("cannot finish"),
+				}},
+				ChangedFiles: []string{"a.js", "b.js", "c.js"},
+				ChangeAction: "fixed",
+				Note:         "context",
+			},
+			findings: 1,
+			detail:   "cannot finish · 3 files fixed",
+		},
+		{
+			name: "partially failed without action",
+			result: ToolResult{
+				Errors: []ToolError{{
+					Err: errors.New("cannot finish"),
+				}},
+				ChangedFiles: []string{"a.js"},
+			},
+			detail: "cannot finish · 1 file changed",
+		},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			tool := ToolReport{ToolResult: scenario.result}
+			tool := ToolReport{
+				ToolResult: scenario.result,
+			}
 			tool.Name = "tool"
 			for range scenario.findings {
-				tool.Findings = append(tool.Findings, CheckResult{Path: "file.js", Severity: SeverityError, Message: "Remaining issue"})
+				tool.Findings = append(tool.Findings, CheckResult{
+					Path:     "file.js",
+					Severity: SeverityError,
+					Message:  "Remaining issue",
+				})
 			}
 			tool.HasFindings = len(tool.Findings) > 0
 			output := captureOutput(func() { _ = ReportTools([]ToolReport{tool}, "summary", "Tools") })

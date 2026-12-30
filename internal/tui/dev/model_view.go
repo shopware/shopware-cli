@@ -139,40 +139,94 @@ func (m Model) renderDashboard(ctx app.Context) string {
 }
 
 func (m Model) renderDashboardFooter(width int) string {
-	mouse := tui.Shortcut{Key: "drag", Label: "Copy text"}
+	mouse := tui.Shortcut{
+		Key:   "drag",
+		Label: "Copy text",
+	}
 
 	switch m.activeTab {
 	case tabInstance:
 		return tui.ShortcutBarFit(width,
-			tui.Shortcut{Key: "↑/↓", Label: "Navigate"},
-			tui.Shortcut{Key: "enter", Label: "Select source"},
-			tui.Shortcut{Key: "pgup/pgdn", Label: "Scroll logs"},
+			tui.Shortcut{
+				Key:   "↑/↓",
+				Label: "Navigate",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Select source",
+			},
+			tui.Shortcut{
+				Key:   "pgup/pgdn",
+				Label: "Scroll logs",
+			},
 			mouse,
-			tui.Shortcut{Key: "tab", Label: "Next tab"},
-			tui.Shortcut{Key: "ctrl+c", Label: "Exit"},
+			tui.Shortcut{
+				Key:   "tab",
+				Label: "Next tab",
+			},
+			tui.Shortcut{
+				Key:   "ctrl+c",
+				Label: "Exit",
+			},
 		)
 	case tabConfig:
 		return tui.ShortcutBarFit(width,
-			tui.Shortcut{Key: "↑/↓", Label: "Navigate"},
-			tui.Shortcut{Key: "enter", Label: "Edit/Save"},
-			tui.Shortcut{Key: "tab", Label: "Next tab"},
-			tui.Shortcut{Key: "ctrl+c", Label: "Exit"},
+			tui.Shortcut{
+				Key:   "↑/↓",
+				Label: "Navigate",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Edit/Save",
+			},
+			tui.Shortcut{
+				Key:   "tab",
+				Label: "Next tab",
+			},
+			tui.Shortcut{
+				Key:   "ctrl+c",
+				Label: "Exit",
+			},
 		)
 	case tabOverview:
 		return tui.ShortcutBarFit(width,
-			tui.Shortcut{Key: "↑/↓", Label: "Focus item"},
-			tui.Shortcut{Key: "enter", Label: "Activate"},
-			tui.Shortcut{Key: "ctrl+p", Label: "Commands"},
+			tui.Shortcut{
+				Key:   "↑/↓",
+				Label: "Focus item",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Activate",
+			},
+			tui.Shortcut{
+				Key:   "ctrl+p",
+				Label: "Commands",
+			},
 			mouse,
-			tui.Shortcut{Key: "tab", Label: "Next tab"},
-			tui.Shortcut{Key: "ctrl+c", Label: "Exit"},
+			tui.Shortcut{
+				Key:   "tab",
+				Label: "Next tab",
+			},
+			tui.Shortcut{
+				Key:   "ctrl+c",
+				Label: "Exit",
+			},
 		)
 	}
 
 	return tui.ShortcutBarFit(width,
-		tui.Shortcut{Key: "ctrl+p", Label: "Commands"},
-		tui.Shortcut{Key: "tab", Label: "Next tab"},
-		tui.Shortcut{Key: "ctrl+c", Label: "Exit"},
+		tui.Shortcut{
+			Key:   "ctrl+p",
+			Label: "Commands",
+		},
+		tui.Shortcut{
+			Key:   "tab",
+			Label: "Next tab",
+		},
+		tui.Shortcut{
+			Key:   "ctrl+c",
+			Label: "Exit",
+		},
 	)
 }
 
@@ -212,14 +266,26 @@ func (m Model) renderPhase(ctx app.Context) string {
 		for i, sp := range install.Steps {
 			switch {
 			case i < m.installProg.currentStep || (i == m.installProg.currentStep && m.installProg.done):
-				items[i] = tui.StepItem{Label: sp.Label, State: tui.StepStateDone}
+				items[i] = tui.StepItem{
+					Label: sp.Label,
+					State: tui.StepStateDone,
+				}
 			case i == m.installProg.currentStep && !m.installProg.done:
-				items[i] = tui.StepItem{Label: sp.Label, State: tui.StepStateActive, Indicator: m.installProg.spinner.View()}
+				items[i] = tui.StepItem{
+					Label:     sp.Label,
+					State:     tui.StepStateActive,
+					Indicator: m.installProg.spinner.View(),
+				}
 			default:
-				items[i] = tui.StepItem{Label: tui.DimStyle.Render(sp.Label), State: tui.StepStatePending}
+				items[i] = tui.StepItem{
+					Label: tui.DimStyle.Render(sp.Label),
+					State: tui.StepStatePending,
+				}
 			}
 		}
-		card.WriteString(tui.NewStepList(tui.StepListOptions{Steps: items}).Render())
+		card.WriteString(tui.NewStepList(tui.StepListOptions{
+			Steps: items,
+		}).Render())
 		body := strings.TrimRight(card.String(), "\n")
 		rendered := tui.RenderPhaseCardFit(body, cardWidth, cardHeight)
 		if m.installProg.resume {

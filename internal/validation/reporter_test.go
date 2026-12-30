@@ -44,7 +44,9 @@ func TestReportingOutputIsDeterministic(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	// Test summary report multiple times to ensure deterministic output
 	for range 5 {
@@ -118,7 +120,9 @@ func TestMarkdownReportIsDeterministic(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	// Test markdown report multiple times to ensure deterministic output
 	for range 5 {
@@ -149,7 +153,9 @@ func TestErrorExistsSummary(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	assert.Error(t, reportCheck(check, "summary"))
 }
@@ -182,7 +188,9 @@ func TestGitLabReport(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	output := captureOutput(func() {
 		err := doGitLabReport(check.GetResults(), nil, "Checkers")
@@ -235,7 +243,9 @@ func TestGitLabReportIsDeterministic(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	// Test GitLab report multiple times to ensure deterministic output
 	var previousOutput string
@@ -309,7 +319,9 @@ func TestSummaryReportWithTip(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	output := captureOutput(func() {
 		_ = reportCheck(check, "summary")
@@ -333,7 +345,9 @@ func TestGitHubReportNeutralizesSummaryCommands(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	output := captureOutput(func() {
 		_ = reportCheck(check, "github")
@@ -376,7 +390,9 @@ func TestGitHubReportWithTip(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	output := captureOutput(func() {
 		_ = reportCheck(check, "github")
@@ -398,7 +414,9 @@ func TestGitLabReportWithTip(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	output := captureOutput(func() {
 		err := doGitLabReport(check.GetResults(), nil, "Checkers")
@@ -425,7 +443,9 @@ func TestMarkdownReportWithTip(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	output := captureOutput(func() {
 		_ = reportCheck(check, "markdown")
@@ -448,7 +468,9 @@ func TestJSONReportWithTip(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	output := captureOutput(func() {
 		err := doJSONReport(check.GetResults())
@@ -483,7 +505,9 @@ func TestJUnitReportWithTip(t *testing.T) {
 		},
 	}
 
-	check := &testCheck{Results: testResults}
+	check := &testCheck{
+		Results: testResults,
+	}
 
 	output := captureOutput(func() {
 		err := doJUnitReport(check.GetResults())
@@ -497,15 +521,17 @@ func TestJUnitReportWithTip(t *testing.T) {
 }
 
 func TestJUnitReportPreservesLineInClassName(t *testing.T) {
-	check := &testCheck{Results: []CheckResult{
-		{
-			Path:       "src/Service.php",
-			Line:       24,
-			Identifier: "phpstan/missingType",
-			Message:    "Method has no return type",
-			Severity:   SeverityError,
+	check := &testCheck{
+		Results: []CheckResult{
+			{
+				Path:       "src/Service.php",
+				Line:       24,
+				Identifier: "phpstan/missingType",
+				Message:    "Method has no return type",
+				Severity:   SeverityError,
+			},
 		},
-	}}
+	}
 
 	output := captureOutput(func() {
 		err := doJUnitReport(check.GetResults())
@@ -562,5 +588,11 @@ func TestSummaryLine(t *testing.T) {
 
 func reportCheck(check interface{ GetResults() []CheckResult }, format string) error {
 	findings := check.GetResults()
-	return ReportTools([]ToolReport{{ToolResult: ToolResult{Name: "test", HasFindings: len(findings) > 0}, Findings: findings}}, format, "Checkers")
+	return ReportTools([]ToolReport{{
+		ToolResult: ToolResult{
+			Name:        "test",
+			HasFindings: len(findings) > 0,
+		},
+		Findings: findings,
+	}}, format, "Checkers")
 }

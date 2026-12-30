@@ -130,7 +130,11 @@ func TestPHPVersionNotFoundError(t *testing.T) {
 	err := &PHPVersionNotFoundError{
 		Pin: "8.3",
 		Installations: []PHPInstallation{
-			{Binary: "/php85", Version: "8.5.9", Source: PHPSourcePath},
+			{
+				Binary:  "/php85",
+				Version: "8.5.9",
+				Source:  PHPSourcePath,
+			},
 		},
 	}
 

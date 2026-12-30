@@ -98,9 +98,13 @@ func collectTableAnonymization(ctx context.Context, extensions []Extension) map[
 
 				jsonColumn, paths := parseJSONRemove(column, expression)
 				owners[table][column] = &columnOwner{
-					extension: name, expression: expression,
-					jsonColumn: jsonColumn, jsonPaths: paths,
-					inputs: map[string]struct{}{expression: {}},
+					extension:  name,
+					expression: expression,
+					jsonColumn: jsonColumn,
+					jsonPaths:  paths,
+					inputs: map[string]struct{}{
+						expression: {},
+					},
 				}
 			}
 		}
@@ -172,7 +176,10 @@ func collectSystemConfigAnonymization(ctx context.Context, extensions []Extensio
 				}
 				continue
 			}
-			seen[rule.Key] = systemConfigOwner{extension: name, rule: rule}
+			seen[rule.Key] = systemConfigOwner{
+				extension: name,
+				rule:      rule,
+			}
 			rules = append(rules, rule)
 		}
 	}

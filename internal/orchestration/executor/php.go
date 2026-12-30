@@ -20,7 +20,9 @@ type PHP struct {
 
 // PHP returns command builders for PHP and Composer.
 func (e *Executor) PHP() PHP {
-	return PHP{executor: e}
+	return PHP{
+		executor: e,
+	}
 }
 
 // Command creates a php invocation, for example of a script and its arguments.

@@ -294,7 +294,11 @@ func (e *ExtensionAssetConfigEntry) GetContentHash() (string, error) {
 			defer wg.Done()
 			for filePath := range fileChan {
 				hash, err := e.hashSingleFile(filePath)
-				resultChan <- fileHash{path: filePath, hash: hash, err: err}
+				resultChan <- fileHash{
+					path: filePath,
+					hash: hash,
+					err:  err,
+				}
 			}
 		}()
 	}

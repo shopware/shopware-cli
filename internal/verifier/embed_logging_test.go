@@ -22,8 +22,13 @@ func TestSetupToolsFailureLogging(t *testing.T) {
 				name     string
 				disabled bool
 			}{
-				{name: "enabled"},
-				{name: "disabled", disabled: true},
+				{
+					name: "enabled",
+				},
+				{
+					name:     "disabled",
+					disabled: true,
+				},
 			} {
 				t.Run(mode.name, func(t *testing.T) {
 					t.Setenv("SHOPWARE_CLI_CACHE_DIR", t.TempDir())
@@ -31,11 +36,18 @@ func TestSetupToolsFailureLogging(t *testing.T) {
 					fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 						switch command.Name {
 						case failingTool:
-							return runtimetest.Reply{Stdout: "Dependency install diagnostic", ExitCode: 7}
+							return runtimetest.Reply{
+								Stdout:   "Dependency install diagnostic",
+								ExitCode: 7,
+							}
 						case "php":
-							return runtimetest.Reply{Stdout: "PHP 8.2.0 (cli)"}
+							return runtimetest.Reply{
+								Stdout: "PHP 8.2.0 (cli)",
+							}
 						case "node":
-							return runtimetest.Reply{Stdout: "v20.0.0"}
+							return runtimetest.Reply{
+								Stdout: "v20.0.0",
+							}
 						}
 						return runtimetest.Reply{}
 					})
@@ -66,8 +78,14 @@ func TestSetupToolsFailureLogging(t *testing.T) {
 
 func TestSetupToolsRejectsOldRuntimes(t *testing.T) {
 	for name, versions := range map[string]struct{ php, node string }{
-		"PHP":     {php: "PHP 8.1.30 (cli)", node: "v20.0.0"},
-		"Node.js": {php: "PHP 8.2.0 (cli)", node: "v18.20.0"},
+		"PHP": {
+			php:  "PHP 8.1.30 (cli)",
+			node: "v20.0.0",
+		},
+		"Node.js": {
+			php:  "PHP 8.2.0 (cli)",
+			node: "v18.20.0",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cache := t.TempDir()
@@ -76,9 +94,13 @@ func TestSetupToolsRejectsOldRuntimes(t *testing.T) {
 			fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 				switch command.Name {
 				case "php":
-					return runtimetest.Reply{Stdout: versions.php}
+					return runtimetest.Reply{
+						Stdout: versions.php,
+					}
 				case "node":
-					return runtimetest.Reply{Stdout: versions.node}
+					return runtimetest.Reply{
+						Stdout: versions.node,
+					}
 				}
 				return runtimetest.Reply{}
 			})

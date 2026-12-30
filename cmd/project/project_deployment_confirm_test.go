@@ -40,14 +40,24 @@ func TestDeploymentCommandsConfirmBeforeActivation(t *testing.T) {
 				var output, logs bytes.Buffer
 				cmd.SetOut(&output)
 				cmd.SetErr(&logs)
-				artifact := deployment.Deployment{Reference: "focused-wise-turing"}
+				artifact := deployment.Deployment{
+					Reference: "focused-wise-turing",
+				}
 				var called bool
 				if kind == rolloutSelection {
-					backend := &rolloutFakeBackend{result: deployment.Rollout{Reference: "event"}}
+					backend := &rolloutFakeBackend{
+						result: deployment.Rollout{
+							Reference: "event",
+						},
+					}
 					require.NoError(t, runProjectDeploymentRollout(cmd, backend, artifact))
 					called = backend.received == artifact
 				} else {
-					backend := &activationFakeBackend{result: deployment.Rollout{Reference: "event"}}
+					backend := &activationFakeBackend{
+						result: deployment.Rollout{
+							Reference: "event",
+						},
+					}
 					require.NoError(t, runProjectDeploymentRollback(cmd, backend, artifact))
 					called = backend.received == artifact
 				}
@@ -73,7 +83,10 @@ func TestDeploymentConfirmationShowsTarget(t *testing.T) {
 		cmd.SetOut(&output)
 		cmd.SetErr(&logs)
 		confirmed := false
-		form := deploymentConfirmationForm(cmd, deployment.Deployment{Reference: "opaque", Name: "Friendly deployment"}, rolloutSelection, &confirmed).WithAccessible(true)
+		form := deploymentConfirmationForm(cmd, deployment.Deployment{
+			Reference: "opaque",
+			Name:      "Friendly deployment",
+		}, rolloutSelection, &confirmed).WithAccessible(true)
 		require.NoError(t, form.RunWithContext(t.Context()))
 		assert.False(t, confirmed)
 		assert.Contains(t, logs.String(), "Friendly deployment")
@@ -98,7 +111,11 @@ func TestCreateAndRolloutConfirmationCanBeDeclined(t *testing.T) {
 	var output, logs bytes.Buffer
 	cmd.SetOut(&output)
 	cmd.SetErr(&logs)
-	backend := &deploymentFakeBackend{deployment: deployment.Deployment{Reference: "new-build"}}
+	backend := &deploymentFakeBackend{
+		deployment: deployment.Deployment{
+			Reference: "new-build",
+		},
+	}
 	require.NoError(t, runProjectDeploymentCreate(cmd, backend, "", deployment.CreateOptions{}))
 	assert.Equal(t, 1, backend.createCalls)
 	assert.Zero(t, backend.rolloutCalls)
@@ -110,7 +127,9 @@ func TestDeploymentConfirmationCancellation(t *testing.T) {
 	cancel()
 	cmd := &cobra.Command{}
 	cmd.SetContext(ctx)
-	confirmed, err := confirmDeployment(cmd, deployment.Deployment{Reference: "unused"}, rolloutSelection)
+	confirmed, err := confirmDeployment(cmd, deployment.Deployment{
+		Reference: "unused",
+	}, rolloutSelection)
 	require.ErrorIs(t, err, context.Canceled)
 	assert.False(t, confirmed)
 }

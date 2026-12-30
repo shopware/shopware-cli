@@ -55,9 +55,17 @@ func TestInsertWriterWriteError(t *testing.T) {
 		limit    int
 		maxBytes int
 	}{
-		{name: "row limit", limit: 2},
-		{name: "byte limit", maxBytes: len("INSERT INTO `t` (`a`) VALUES\n( 'a' );\n") + 1},
-		{name: "final flush"},
+		{
+			name:  "row limit",
+			limit: 2,
+		},
+		{
+			name:     "byte limit",
+			maxBytes: len("INSERT INTO `t` (`a`) VALUES\n( 'a' );\n") + 1,
+		},
+		{
+			name: "final flush",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dumper := NewMySQLDumper(nil)

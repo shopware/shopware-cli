@@ -27,12 +27,18 @@ func (e *recordingInstallExecutor) WithEnv(env map[string]string) executor.Execu
 func (e *recordingInstallExecutor) PHPCommand(ctx context.Context, args ...string) *executor.Process {
 	e.phpCalls++
 	if e.failPHP {
-		return &executor.Process{Cmd: exec.CommandContext(ctx, "sh", "-c", "exit 1")}
+		return &executor.Process{
+			Cmd: exec.CommandContext(ctx, "sh", "-c", "exit 1"),
+		}
 	}
 	if e.phpOutput != "" {
-		return &executor.Process{Cmd: exec.CommandContext(ctx, "printf", "%s\n", e.phpOutput)}
+		return &executor.Process{
+			Cmd: exec.CommandContext(ctx, "printf", "%s\n", e.phpOutput),
+		}
 	}
-	return &executor.Process{Cmd: exec.CommandContext(ctx, "sh", "-c", "true")}
+	return &executor.Process{
+		Cmd: exec.CommandContext(ctx, "sh", "-c", "true"),
+	}
 }
 
 func set(names ...string) map[string]struct{} {
@@ -68,7 +74,11 @@ func TestRunShopwareInstall_AttachesCredentials(t *testing.T) {
 	wizard.SetPassword("secret-password")
 
 	execr := &recordingInstallExecutor{}
-	m := Model{ctx: t.Context(), executor: execr, install: wizard}
+	m := Model{
+		ctx:      t.Context(),
+		executor: execr,
+		install:  wizard,
+	}
 
 	cmds := m.runShopwareInstall()().(tea.BatchMsg)
 	cmds[1]()
@@ -82,7 +92,9 @@ func TestRunShopwareInstall_AttachesCredentials(t *testing.T) {
 }
 
 func TestStreamInstall_RunsDeploymentHelper(t *testing.T) {
-	execr := &recordingInstallExecutor{phpOutput: "helper output"}
+	execr := &recordingInstallExecutor{
+		phpOutput: "helper output",
+	}
 	ch := make(chan string, 20)
 
 	output, err := streamInstall(t.Context(), execr, ch)
@@ -93,7 +105,9 @@ func TestStreamInstall_RunsDeploymentHelper(t *testing.T) {
 }
 
 func TestStreamInstall_ReturnsHelperFailure(t *testing.T) {
-	execr := &recordingInstallExecutor{failPHP: true}
+	execr := &recordingInstallExecutor{
+		failPHP: true,
+	}
 	ch := make(chan string, 20)
 
 	_, err := streamInstall(t.Context(), execr, ch)

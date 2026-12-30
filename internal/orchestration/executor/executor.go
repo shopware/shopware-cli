@@ -20,7 +20,9 @@ type Executor struct {
 // New constructs an executor. Construction performs no external operations.
 // Commands of an executor without a target fail to start.
 func New(target runtime.Runtime) *Executor {
-	return &Executor{target: target}
+	return &Executor{
+		target: target,
+	}
 }
 
 // WithDir returns a copy with the default target working directory replaced.

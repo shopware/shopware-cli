@@ -27,7 +27,9 @@ func TestSetVersionApp(t *testing.T) {
 
 	assert.NoError(t, os.WriteFile(filepath.Join(tmpDir, "manifest.xml"), []byte(exampleManifest), 0644))
 
-	assert.NoError(t, BuildModifier(app, tmpDir, BuildModifierConfig{Version: "5.0.0"}))
+	assert.NoError(t, BuildModifier(app, tmpDir, BuildModifierConfig{
+		Version: "5.0.0",
+	}))
 
 	bytes, err := os.ReadFile(filepath.Join(tmpDir, "manifest.xml"))
 
@@ -47,7 +49,9 @@ func TestSetRegistration(t *testing.T) {
 
 	assert.NoError(t, os.WriteFile(filepath.Join(tmpDir, "manifest.xml"), []byte(exampleManifest), 0644))
 
-	assert.NoError(t, BuildModifier(app, tmpDir, BuildModifierConfig{AppBackendUrl: "https://foo.com"}))
+	assert.NoError(t, BuildModifier(app, tmpDir, BuildModifierConfig{
+		AppBackendUrl: "https://foo.com",
+	}))
 
 	bytes, err := os.ReadFile(filepath.Join(tmpDir, "manifest.xml"))
 
@@ -67,7 +71,9 @@ func TestSetRegistrationSecret(t *testing.T) {
 
 	assert.NoError(t, os.WriteFile(filepath.Join(tmpDir, "manifest.xml"), []byte(exampleManifest), 0644))
 
-	assert.NoError(t, BuildModifier(app, tmpDir, BuildModifierConfig{AppBackendSecret: "secret"}))
+	assert.NoError(t, BuildModifier(app, tmpDir, BuildModifierConfig{
+		AppBackendSecret: "secret",
+	}))
 
 	bytes, err := os.ReadFile(filepath.Join(tmpDir, "manifest.xml"))
 
@@ -122,7 +128,9 @@ func TestBuildModifierRewritesUrlsWithoutDroppingUnknownManifestXML(t *testing.T
 
 	assert.NoError(t, os.WriteFile(filepath.Join(tmpDir, "manifest.xml"), []byte(manifest), 0644))
 
-	assert.NoError(t, BuildModifier(app, tmpDir, BuildModifierConfig{AppBackendUrl: "https://example.com"}))
+	assert.NoError(t, BuildModifier(app, tmpDir, BuildModifierConfig{
+		AppBackendUrl: "https://example.com",
+	}))
 
 	bytes, err := os.ReadFile(filepath.Join(tmpDir, "manifest.xml"))
 	assert.NoError(t, err)
@@ -165,7 +173,9 @@ func TestBuildModifierRewritesAdminModuleSources(t *testing.T) {
 
 	assert.NoError(t, os.WriteFile(filepath.Join(tmpDir, "manifest.xml"), []byte(manifest), 0644))
 
-	assert.NoError(t, BuildModifier(app, tmpDir, BuildModifierConfig{AppBackendUrl: "https://example.com"}))
+	assert.NoError(t, BuildModifier(app, tmpDir, BuildModifierConfig{
+		AppBackendUrl: "https://example.com",
+	}))
 
 	bytes, err := os.ReadFile(filepath.Join(tmpDir, "manifest.xml"))
 	assert.NoError(t, err)

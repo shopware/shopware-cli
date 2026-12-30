@@ -10,7 +10,9 @@ func TestSettingsBaseDomain(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t, DefaultDomain, Settings{}.BaseDomain())
-	assert.Equal(t, "dev.internal", Settings{Domain: "dev.internal"}.BaseDomain())
+	assert.Equal(t, "dev.internal", Settings{
+		Domain: "dev.internal",
+	}.BaseDomain())
 }
 
 func TestValidateDomain(t *testing.T) {

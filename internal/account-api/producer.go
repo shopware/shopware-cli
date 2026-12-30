@@ -39,7 +39,10 @@ func (c *Client) Producer(ctx context.Context) (*ProducerEndpoint, error) {
 		return nil, errors.New("no producer account found for the current user")
 	}
 
-	return &ProducerEndpoint{producers: producers, c: c}, nil
+	return &ProducerEndpoint{
+		producers: producers,
+		c:         c,
+	}, nil
 }
 
 type Producer struct {
@@ -107,7 +110,10 @@ func (e ProducerEndpoint) Extensions(ctx context.Context, criteria *ListExtensio
 		results[i] = make(chan result, 1)
 		go func(ch chan result, p Producer) {
 			exts, err := e.singleExtensionsByProducer(ctx, criteria, p)
-			ch <- result{extensions: exts, err: err}
+			ch <- result{
+				extensions: exts,
+				err:        err,
+			}
 		}(results[i], producer)
 	}
 

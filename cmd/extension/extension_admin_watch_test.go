@@ -13,7 +13,9 @@ import (
 
 func TestServeAdminWatchStopsOnContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	server := &http.Server{Addr: "127.0.0.1:0"}
+	server := &http.Server{
+		Addr: "127.0.0.1:0",
+	}
 
 	done := make(chan error, 1)
 	go func() {

@@ -14,7 +14,10 @@ import (
 )
 
 func TestGenerateChecksumJSONOverwritesExistingChecksum(t *testing.T) {
-	extensionDir := testhelper.ExtensionDir(t, testhelper.ComposerJSON{Name: "test/test-ext", Version: "1.0.0"})
+	extensionDir := testhelper.ExtensionDir(t, testhelper.ComposerJSON{
+		Name:    "test/test-ext",
+		Version: "1.0.0",
+	})
 	testhelper.WriteFile(t, filepath.Join(extensionDir, "src", "Resources", "changed.js"), "before")
 	testhelper.WriteFile(t, filepath.Join(extensionDir, "src", "Resources", "removed.js"), "removed")
 
@@ -52,7 +55,10 @@ func TestGenerateChecksumJSONOverwritesExistingChecksum(t *testing.T) {
 }
 
 func TestGenerateChecksumJSONFollowsSymlinkedExtensionRoot(t *testing.T) {
-	extensionDir := testhelper.ExtensionDir(t, testhelper.ComposerJSON{Name: "test/test-ext", Version: "1.0.0"})
+	extensionDir := testhelper.ExtensionDir(t, testhelper.ComposerJSON{
+		Name:    "test/test-ext",
+		Version: "1.0.0",
+	})
 	testhelper.WriteFile(t, filepath.Join(extensionDir, "src", "Resources", "app.js"), "content")
 
 	linkDir := filepath.Join(t.TempDir(), "test-ext")
@@ -77,7 +83,10 @@ func TestGenerateChecksumJSONFollowsSymlinkedExtensionRoot(t *testing.T) {
 }
 
 func TestGenerateChecksumJSONSkipsSymlinkedDirectories(t *testing.T) {
-	extensionDir := testhelper.ExtensionDir(t, testhelper.ComposerJSON{Name: "test/test-ext", Version: "1.0.0"})
+	extensionDir := testhelper.ExtensionDir(t, testhelper.ComposerJSON{
+		Name:    "test/test-ext",
+		Version: "1.0.0",
+	})
 	testhelper.WriteFile(t, filepath.Join(extensionDir, "src", "Resources", "app.js"), "content")
 
 	externalDir := t.TempDir()
@@ -104,7 +113,10 @@ func TestGenerateChecksumJSONSkipsSymlinkedDirectories(t *testing.T) {
 }
 
 func TestGenerateChecksumJSONIgnoresDanglingSymlinkInSkippedPath(t *testing.T) {
-	extensionDir := testhelper.ExtensionDir(t, testhelper.ComposerJSON{Name: "test/test-ext", Version: "1.0.0"})
+	extensionDir := testhelper.ExtensionDir(t, testhelper.ComposerJSON{
+		Name:    "test/test-ext",
+		Version: "1.0.0",
+	})
 	testhelper.WriteFile(t, filepath.Join(extensionDir, "src", "Resources", "app.js"), "content")
 	require.NoError(t, os.Symlink(filepath.Join(extensionDir, "missing"), filepath.Join(extensionDir, "src", "ignored-link")))
 

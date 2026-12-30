@@ -65,7 +65,10 @@ func (s Settings) Config() *shop.EnvironmentConfig {
 // groups keep their per-host values in the config file, so only name and URL
 // are editable for them.
 func SettingsOf(name string, env *shop.EnvironmentConfig) (Settings, []Setting) {
-	settings := Settings{Name: name, URL: env.URL}
+	settings := Settings{
+		Name: name,
+		URL:  env.URL,
+	}
 	editable := []Setting{SettingName, SettingURL}
 
 	if env.Type == executor.TypeSSH && env.SSH != nil && len(env.SSH.Hosts) == 0 {

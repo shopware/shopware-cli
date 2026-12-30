@@ -52,7 +52,9 @@ func selectDeployment(cmd *cobra.Command, backend deployment.Backend, args []str
 		return deployment.Deployment{}, false, err
 	}
 	if len(args) == 1 {
-		return deployment.Deployment{Reference: args[0]}, true, nil
+		return deployment.Deployment{
+			Reference: args[0],
+		}, true, nil
 	}
 	if err := cmd.Context().Err(); err != nil {
 		return deployment.Deployment{}, false, err

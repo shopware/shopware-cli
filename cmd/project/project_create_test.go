@@ -19,7 +19,9 @@ func TestApplyNonInteractiveDefaults(t *testing.T) {
 
 	t.Run("dot project folder is kept", func(t *testing.T) {
 		t.Parallel()
-		opts := createOptions{projectFolder: "."}
+		opts := createOptions{
+			projectFolder: ".",
+		}
 		err := applyNonInteractiveDefaults(&opts)
 		assert.NoError(t, err)
 		assert.Equal(t, ".", opts.projectFolder)
@@ -27,7 +29,9 @@ func TestApplyNonInteractiveDefaults(t *testing.T) {
 
 	t.Run("named project folder is kept", func(t *testing.T) {
 		t.Parallel()
-		opts := createOptions{projectFolder: "my-shop"}
+		opts := createOptions{
+			projectFolder: "my-shop",
+		}
 		err := applyNonInteractiveDefaults(&opts)
 		assert.NoError(t, err)
 		assert.Equal(t, "my-shop", opts.projectFolder)
@@ -35,7 +39,10 @@ func TestApplyNonInteractiveDefaults(t *testing.T) {
 
 	t.Run("--local-domain with --docker enables local domains without sudo", func(t *testing.T) {
 		t.Parallel()
-		opts := createOptions{useDocker: true, useLocalDomain: true}
+		opts := createOptions{
+			useDocker:      true,
+			useLocalDomain: true,
+		}
 		err := applyNonInteractiveDefaults(&opts)
 		assert.NoError(t, err)
 		assert.True(t, opts.useLocalDomain)
@@ -45,7 +52,10 @@ func TestApplyNonInteractiveDefaults(t *testing.T) {
 
 	t.Run("--local-domain without --docker is dropped", func(t *testing.T) {
 		t.Parallel()
-		opts := createOptions{useDocker: false, useLocalDomain: true}
+		opts := createOptions{
+			useDocker:      false,
+			useLocalDomain: true,
+		}
 		err := applyNonInteractiveDefaults(&opts)
 		assert.NoError(t, err)
 		assert.False(t, opts.useLocalDomain)
@@ -54,7 +64,10 @@ func TestApplyNonInteractiveDefaults(t *testing.T) {
 
 	t.Run("no --local-domain keeps local domains off", func(t *testing.T) {
 		t.Parallel()
-		opts := createOptions{useDocker: true, useLocalDomain: false}
+		opts := createOptions{
+			useDocker:      true,
+			useLocalDomain: false,
+		}
 		err := applyNonInteractiveDefaults(&opts)
 		assert.NoError(t, err)
 		assert.False(t, opts.useLocalDomain)
@@ -93,7 +106,10 @@ func TestIsComposerSecurityBlocked(t *testing.T) {
 func TestHandleSecurityBlockedInstallNonInteractive(t *testing.T) {
 	t.Parallel()
 
-	opts := createOptions{projectFolder: t.TempDir(), interactive: false}
+	opts := createOptions{
+		projectFolder: t.TempDir(),
+		interactive:   false,
+	}
 
 	err := handleSecurityBlockedInstall(t.Context(), &opts, "6.7.12.1")
 

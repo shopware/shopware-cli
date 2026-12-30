@@ -391,7 +391,9 @@ func RunningInstances(ctx context.Context) ([]Instance, error) {
 			continue
 		}
 
-		instances = append(instances, Instance{Container: name})
+		instances = append(instances, Instance{
+			Container: name,
+		})
 	}
 
 	return instances, nil

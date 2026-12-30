@@ -51,7 +51,10 @@ func EnsureCertificate(dir string, hosts []string) (CertInfo, error) {
 		return CertInfo{}, err
 	}
 
-	info := CertInfo{CAPath: ca.CertPath(), CACreated: caCreated}
+	info := CertInfo{
+		CAPath:    ca.CertPath(),
+		CACreated: caCreated,
+	}
 
 	if certCovers(ServerCertPath(dir), hosts) && fileExists(ServerKeyPath(dir)) && certIssuedBy(ServerCertPath(dir), ca.Cert) {
 		return info, nil
@@ -148,7 +151,9 @@ func CertificateTrusted(dir, hostname string) bool {
 	if err != nil {
 		return false
 	}
-	_, err = cert.Verify(x509.VerifyOptions{DNSName: hostname})
+	_, err = cert.Verify(x509.VerifyOptions{
+		DNSName: hostname,
+	})
 	return err == nil
 }
 

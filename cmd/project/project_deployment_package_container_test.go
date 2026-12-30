@@ -20,11 +20,19 @@ func newContainerTestCommand(t *testing.T, args []string) (*cobra.Command, *byte
 	t.Helper()
 	previousConfig, previousEnv := projectConfigPath, environmentName
 	t.Cleanup(func() { projectConfigPath, environmentName = previousConfig, previousEnv })
-	root := &cobra.Command{Use: "project", SilenceUsage: true, SilenceErrors: true}
+	root := &cobra.Command{
+		Use:           "project",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+	}
 	root.PersistentFlags().StringVar(&projectConfigPath, "project-config", "", "")
 	root.PersistentFlags().StringVarP(&environmentName, "env", "e", "", "")
-	deployment := &cobra.Command{Use: "deploy"}
-	pack := &cobra.Command{Use: "package"}
+	deployment := &cobra.Command{
+		Use: "deploy",
+	}
+	pack := &cobra.Command{
+		Use: "package",
+	}
 	container := &cobra.Command{
 		Use:  projectDeploymentPackageContainerCmd.Use,
 		Args: projectDeploymentPackageContainerCmd.Args,

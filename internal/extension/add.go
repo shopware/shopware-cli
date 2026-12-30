@@ -96,7 +96,11 @@ func currentPlugin(ctx context.Context) (scaffolding.PluginInfo, error) {
 		return scaffolding.PluginInfo{}, err
 	}
 
-	return scaffolding.PluginInfo{Dir: dir, Namespace: namespace, ClassName: className}, nil
+	return scaffolding.PluginInfo{
+		Dir:       dir,
+		Namespace: namespace,
+		ClassName: className,
+	}, nil
 }
 
 // splitPluginClass separates the namespace from the class name of the fully

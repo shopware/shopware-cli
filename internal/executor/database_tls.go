@@ -111,7 +111,9 @@ func (t DatabaseTLS) tlsConfig(host string) (*tls.Config, error) {
 		return nil, err
 	}
 
-	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	cfg := &tls.Config{
+		MinVersion: tls.VersionTLS12,
+	}
 
 	serverName := t.ServerName
 	if serverName == "" {
@@ -178,7 +180,10 @@ func verifyChainOnly(roots *x509.CertPool) func([][]byte, [][]*x509.Certificate)
 			intermediates.AddCert(cert)
 		}
 
-		_, err := certs[0].Verify(x509.VerifyOptions{Roots: roots, Intermediates: intermediates})
+		_, err := certs[0].Verify(x509.VerifyOptions{
+			Roots:         roots,
+			Intermediates: intermediates,
+		})
 		return err
 	}
 }
@@ -246,7 +251,9 @@ func applyDatabaseTLSEnv(conn *DatabaseConnection, lookup func(string) string, r
 		conn.TLS.Mode = TLSModeRequired
 	}
 
-	files := envTLSFiles{readFile: readFile}
+	files := envTLSFiles{
+		readFile: readFile,
+	}
 
 	// The docs use DATABASE_SSL_CA=true to force TLS without a CA file.
 	if phpTruthy(ca) && !strings.EqualFold(ca, "true") && ca != "1" {

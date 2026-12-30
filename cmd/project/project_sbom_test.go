@@ -34,7 +34,10 @@ func TestProjectSbomCommandUnsupportedFormat(t *testing.T) {
 func TestProjectSbomCommandSuccess(t *testing.T) {
 	root := t.TempDir()
 	testhelper.WriteFile(t, filepath.Join(root, "composer.json"),
-		testhelper.ComposerJSON{Name: "acme/shop", Version: "1.2.3"}.String())
+		testhelper.ComposerJSON{
+			Name:    "acme/shop",
+			Version: "1.2.3",
+		}.String())
 	testhelper.WriteFile(t, filepath.Join(root, "composer.lock"), `{
 		"packages":[{"name":"symfony/console","version":"v6.3.0","type":"library","license":["MIT"]}],
 		"packages-dev":[]

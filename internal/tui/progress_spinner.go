@@ -163,7 +163,9 @@ type installProgressModel struct {
 func (m *installProgressModel) Init() tea.Cmd {
 	return tea.Batch(m.spinner.Tick, func() tea.Msg {
 		err := m.wait()
-		return installFinishedMsg{err: err}
+		return installFinishedMsg{
+			err: err,
+		}
 	})
 }
 

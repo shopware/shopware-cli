@@ -11,7 +11,10 @@ import (
 func TestTerminalSections(t *testing.T) {
 	for _, color := range []bool{false, true} {
 		var output bytes.Buffer
-		helper := &terminalHelper{output: &output, color: color}
+		helper := &terminalHelper{
+			output: &output,
+			color:  color,
+		}
 		section := helper.Section("Preparing release")
 		section.End()
 

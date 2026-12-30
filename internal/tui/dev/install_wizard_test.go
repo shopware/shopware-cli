@@ -27,21 +27,29 @@ func newTestInstallModel() Model {
 }
 
 func keyMsg(code rune) tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: code})
+	return tea.KeyPressMsg(tea.Key{
+		Code: code,
+	})
 }
 
 func enterKey() tea.KeyPressMsg {
-	return tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter})
+	return tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	})
 }
 
 func TestInstallStepAsk_LeftRightTogglesSelection(t *testing.T) {
 	m := newTestInstallModel()
 	m.install.confirmYes = true
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyRight}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyRight,
+	}))
 	assert.False(t, updated.(Model).install.confirmYes)
 
-	updated, _ = updated.(Model).updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyLeft}))
+	updated, _ = updated.(Model).updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyLeft,
+	}))
 	assert.True(t, updated.(Model).install.confirmYes)
 }
 
@@ -49,10 +57,14 @@ func TestInstallStepAsk_TabTogglesSelection(t *testing.T) {
 	m := newTestInstallModel()
 	m.install.confirmYes = true
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyTab,
+	}))
 	assert.False(t, updated.(Model).install.confirmYes)
 
-	updated, _ = updated.(Model).updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab}))
+	updated, _ = updated.(Model).updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyTab,
+	}))
 	assert.True(t, updated.(Model).install.confirmYes)
 }
 
@@ -81,10 +93,14 @@ func TestInstallStepLanguage_UpDownMovesCursor(t *testing.T) {
 	m.install.step = installStepLanguage
 	m.install.cursor = 0
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyDown,
+	}))
 	assert.Equal(t, 1, updated.(Model).install.cursor)
 
-	updated, _ = updated.(Model).updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
+	updated, _ = updated.(Model).updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyUp,
+	}))
 	assert.Equal(t, 0, updated.(Model).install.cursor)
 }
 
@@ -93,13 +109,17 @@ func TestInstallStepLanguage_CursorClampedAtBounds(t *testing.T) {
 	m.install.step = installStepLanguage
 	m.install.cursor = 0
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyUp,
+	}))
 	assert.Equal(t, 0, updated.(Model).install.cursor, "up at 0 should stay at 0")
 
 	m2 := newTestInstallModel()
 	m2.install.step = installStepLanguage
 	m2.install.cursor = len(install.Languages) - 1
-	updated, _ = m2.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
+	updated, _ = m2.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyDown,
+	}))
 	assert.Equal(t, len(install.Languages)-1, updated.(Model).install.cursor)
 }
 
@@ -120,7 +140,9 @@ func TestInstallStepCurrency_UpDownAndEnter(t *testing.T) {
 	m.install.step = installStepCurrency
 	m.install.cursor = 0
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyDown,
+	}))
 	assert.Equal(t, 1, updated.(Model).install.cursor)
 
 	mm := updated.(Model)
@@ -139,7 +161,9 @@ func TestInstallStepCurrency_CursorClampedAtBounds(t *testing.T) {
 	m.install.step = installStepCurrency
 	m.install.cursor = len(install.Currencies) - 1
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyDown,
+	}))
 	assert.Equal(t, len(install.Currencies)-1, updated.(Model).install.cursor)
 }
 
@@ -162,7 +186,10 @@ func TestInstallStepCredentials_TypedKeysGoToUsername(t *testing.T) {
 	m.install.Focus(tui.CredFocusUsername)
 	m.install.SetUsername("")
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: 'x', Text: "x"}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: 'x',
+		Text: "x",
+	}))
 	mm := updated.(Model)
 	assert.Equal(t, installStepCredentials, mm.install.step)
 	assert.Equal(t, "x", mm.install.Username())
@@ -173,7 +200,9 @@ func TestInstallStepCredentials_TabFromUsernameFocusesPassword(t *testing.T) {
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusUsername)
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyTab,
+	}))
 	mm := updated.(Model)
 	assert.Equal(t, tui.CredFocusPassword, mm.install.FocusTarget())
 }
@@ -183,7 +212,9 @@ func TestInstallStepCredentials_TabFromPasswordFocusesSwitch(t *testing.T) {
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusPassword)
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyTab,
+	}))
 	mm := updated.(Model)
 	assert.Equal(t, tui.CredFocusShowPassword, mm.install.FocusTarget())
 }
@@ -193,7 +224,9 @@ func TestInstallStepCredentials_DownFromPasswordFocusesSwitch(t *testing.T) {
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusPassword)
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyDown,
+	}))
 	assert.Equal(t, tui.CredFocusShowPassword, updated.(Model).install.FocusTarget())
 }
 
@@ -202,7 +235,10 @@ func TestInstallStepCredentials_ShiftTabFromSwitchFocusesPassword(t *testing.T) 
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusShowPassword)
 
-	updated, cmd := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab, Mod: tea.ModShift}))
+	updated, cmd := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyTab,
+		Mod:  tea.ModShift,
+	}))
 	mm := updated.(Model)
 	assert.Equal(t, tui.CredFocusPassword, mm.install.FocusTarget())
 	assert.NotNil(t, cmd)
@@ -213,7 +249,9 @@ func TestInstallStepCredentials_UpFromSwitchFocusesPassword(t *testing.T) {
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusShowPassword)
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyUp,
+	}))
 	mm := updated.(Model)
 	assert.Equal(t, tui.CredFocusPassword, mm.install.FocusTarget())
 }
@@ -224,14 +262,18 @@ func TestInstallStepCredentials_NavigationClampsAtBounds(t *testing.T) {
 	m.install.Focus(tui.CredFocusUsername)
 
 	// Up/shift-tab at the first element should stay on username.
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyUp,
+	}))
 	assert.Equal(t, tui.CredFocusUsername, updated.(Model).install.FocusTarget())
 
 	// Tab past the switch should stay on the switch.
 	m2 := newTestInstallModel()
 	m2.install.step = installStepCredentials
 	m2.install.Focus(tui.CredFocusShowPassword)
-	updated, _ = m2.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab}))
+	updated, _ = m2.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyTab,
+	}))
 	assert.Equal(t, tui.CredFocusShowPassword, updated.(Model).install.FocusTarget())
 }
 
@@ -240,12 +282,16 @@ func TestInstallStepCredentials_SpaceOnSwitchTogglesEcho(t *testing.T) {
 	m.install.step = installStepCredentials
 	m.install.Focus(tui.CredFocusShowPassword)
 
-	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeySpace}))
+	updated, _ := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeySpace,
+	}))
 	mm := updated.(Model)
 	assert.False(t, mm.install.PasswordMasked())
 	assert.Equal(t, installStepCredentials, mm.install.step, "should stay on credentials step")
 
-	updated, _ = mm.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: tea.KeySpace}))
+	updated, _ = mm.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeySpace,
+	}))
 	assert.True(t, updated.(Model).install.PasswordMasked())
 }
 
@@ -262,7 +308,11 @@ func TestInstallStepCredentials_EnterOnSwitchStartsInstall(t *testing.T) {
 }
 
 func TestInstallProgressShowsResumeNotice(t *testing.T) {
-	ctx := app.Context{Width: 100, Height: 30, MainHeight: 28}
+	ctx := app.Context{
+		Width:      100,
+		Height:     30,
+		MainHeight: 28,
+	}
 
 	for _, resume := range []bool{false, true} {
 		m := newTestInstallModel()
@@ -281,7 +331,11 @@ func TestInstallProgressShowsResumeNotice(t *testing.T) {
 		}
 	}
 
-	small := app.Context{Width: 60, Height: 20, MainHeight: 18}
+	small := app.Context{
+		Width:      60,
+		Height:     20,
+		MainHeight: 18,
+	}
 	m := newTestInstallModel()
 	m.projectRoot = t.TempDir()
 	_, err := install.MarkPending(m.projectRoot)
@@ -299,7 +353,10 @@ func TestInstallStepCredentials_SwitchFocusedSwallowsTypedKeys(t *testing.T) {
 	m.install.Focus(tui.CredFocusShowPassword)
 	m.install.SetPassword("orig")
 
-	updated, cmd := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: 'x', Text: "x"}))
+	updated, cmd := m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: 'x',
+		Text: "x",
+	}))
 	mm := updated.(Model)
 	assert.Equal(t, "orig", mm.install.Password(), "switch-focused state must not forward typing to input")
 	assert.Nil(t, cmd)
@@ -341,7 +398,10 @@ func TestInstallStepCredentials_TypingClearsError(t *testing.T) {
 	m = updated.(Model)
 	assert.NotEmpty(t, m.install.PasswordErr())
 
-	updated, _ = m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{Code: 'x', Text: "x"}))
+	updated, _ = m.updateInstallPrompt(tea.KeyPressMsg(tea.Key{
+		Code: 'x',
+		Text: "x",
+	}))
 	assert.Empty(t, updated.(Model).install.PasswordErr())
 }
 
@@ -414,8 +474,16 @@ func TestInstallFooterHint_UnknownStepReturnsEmpty(t *testing.T) {
 
 func TestInstallPromptFitsSmallTerminals(t *testing.T) {
 	sizes := []app.Context{
-		{Width: 80, Height: 24, MainHeight: 22},
-		{Width: 100, Height: 30, MainHeight: 28},
+		{
+			Width:      80,
+			Height:     24,
+			MainHeight: 22,
+		},
+		{
+			Width:      100,
+			Height:     30,
+			MainHeight: 28,
+		},
 	}
 	steps := []struct {
 		step   installStep

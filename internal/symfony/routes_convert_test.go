@@ -210,11 +210,32 @@ func TestRouteImportKey(t *testing.T) {
 		used     []string
 		want     string
 	}{
-		{name: "controller glob", resource: "../../Storefront/Controller/**/*Controller.php", want: "storefront_controller"},
-		{name: "directory", resource: "../src/Controller", want: "src_controller"},
-		{name: "file extension is stripped", resource: "routes/admin.xml", want: "routes_admin"},
-		{name: "glob only", resource: "*.php", want: "imported_routes"},
-		{name: "collision gets a suffix", resource: "routes/admin.xml", used: []string{"routes_admin"}, want: "routes_admin_2"},
+		{
+			name:     "controller glob",
+			resource: "../../Storefront/Controller/**/*Controller.php",
+			want:     "storefront_controller",
+		},
+		{
+			name:     "directory",
+			resource: "../src/Controller",
+			want:     "src_controller",
+		},
+		{
+			name:     "file extension is stripped",
+			resource: "routes/admin.xml",
+			want:     "routes_admin",
+		},
+		{
+			name:     "glob only",
+			resource: "*.php",
+			want:     "imported_routes",
+		},
+		{
+			name:     "collision gets a suffix",
+			resource: "routes/admin.xml",
+			used:     []string{"routes_admin"},
+			want:     "routes_admin_2",
+		},
 	}
 
 	for _, tt := range tests {

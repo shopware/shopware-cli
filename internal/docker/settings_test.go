@@ -12,20 +12,44 @@ func TestValidateSettings(t *testing.T) {
 
 	assert.NoError(t, ValidateSettings(nil))
 	assert.NoError(t, ValidateSettings(Settings{
-		ServiceAdminer:  nil,
-		ServiceDatabase: {Type: DatabaseMySQL, Version: "8.4", Ports: Ports{PortMySQL: 3306}},
-		ServiceWeb:      {Ports: Ports{PortHTTP: 8005}},
+		ServiceAdminer: nil,
+		ServiceDatabase: {
+			Type:    DatabaseMySQL,
+			Version: "8.4",
+			Ports: Ports{
+				PortMySQL: 3306,
+			},
+		},
+		ServiceWeb: {
+			Ports: Ports{
+				PortHTTP: 8005,
+			},
+		},
 	}))
 
 	assert.ErrorContains(t, ValidateSettings(Settings{"postgres": {}}),
 		"docker.services.postgres: unknown service, valid services: web, database, adminer, mailer, queue, search, storage")
-	assert.ErrorContains(t, ValidateSettings(Settings{ServiceCache: {}}),
+	assert.ErrorContains(t, ValidateSettings(Settings{
+		ServiceCache: {},
+	}),
 		"docker.services.cache: unknown service")
-	assert.ErrorContains(t, ValidateSettings(Settings{ServiceMailer: {Ports: Ports{"web": 8025}}}),
+	assert.ErrorContains(t, ValidateSettings(Settings{
+		ServiceMailer: {
+			Ports: Ports{"web": 8025},
+		},
+	}),
 		"docker.services.mailer.ports.web: unknown port, valid ports: smtp, http")
-	assert.ErrorContains(t, ValidateSettings(Settings{ServiceMailer: {Type: "postfix"}}),
+	assert.ErrorContains(t, ValidateSettings(Settings{
+		ServiceMailer: {
+			Type: "postfix",
+		},
+	}),
 		"docker.services.mailer: type and version are not configurable")
-	assert.ErrorContains(t, ValidateSettings(Settings{ServiceDatabase: {Type: "postgres"}}),
+	assert.ErrorContains(t, ValidateSettings(Settings{
+		ServiceDatabase: {
+			Type: "postgres",
+		},
+	}),
 		`docker.services.database.type: unknown value "postgres", valid values: mariadb, mysql`)
 }
 

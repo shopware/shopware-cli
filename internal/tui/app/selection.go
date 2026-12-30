@@ -40,7 +40,11 @@ func (a *App) updateSelection(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		at := cell{msg.X, msg.Y}
-		a.selection = selection{anchor: at, cursor: at, dragging: true}
+		a.selection = selection{
+			anchor:   at,
+			cursor:   at,
+			dragging: true,
+		}
 		return nil, true
 	case tea.MouseMotionMsg:
 		if !a.selection.dragging {

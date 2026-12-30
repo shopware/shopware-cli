@@ -76,7 +76,11 @@ func TestSSHSharedPathsRejectUnsafeAndOverlappingPaths(t *testing.T) {
 	for _, name := range []string{"", ".", "..", "../outside", "/absolute", "public/../media", "./media", "media/", "public//media", `public\media`, "media\nother", "media\x00"} {
 		t.Run(name, func(t *testing.T) {
 			files := []string{name}
-			cfg := &EnvironmentSSHConfig{Shared: &EnvironmentSSHSharedConfig{Files: &files}}
+			cfg := &EnvironmentSSHConfig{
+				Shared: &EnvironmentSSHSharedConfig{
+					Files: &files,
+				},
+			}
 			_, _, err := cfg.SharedPaths()
 			require.ErrorContains(t, err, "project-relative")
 		})
@@ -88,7 +92,12 @@ func TestSSHSharedPathsRejectUnsafeAndOverlappingPaths(t *testing.T) {
 		{[]string{"public/custom"}, []string{"public"}},
 		{[]string{"same"}, []string{"same"}},
 	} {
-		cfg := &EnvironmentSSHConfig{Shared: &EnvironmentSSHSharedConfig{Files: &tc.files, Directories: &tc.directories}}
+		cfg := &EnvironmentSSHConfig{
+			Shared: &EnvironmentSSHSharedConfig{
+				Files:       &tc.files,
+				Directories: &tc.directories,
+			},
+		}
 		_, _, err := cfg.SharedPaths()
 		require.ErrorContains(t, err, "overlap")
 	}
@@ -106,13 +115,19 @@ func TestSSHSharedPathsReserveReleaseLocalCache(t *testing.T) {
 				} else {
 					shared.Directories = &paths
 				}
-				_, _, err := (&EnvironmentSSHConfig{Shared: shared}).SharedPaths()
+				_, _, err := (&EnvironmentSSHConfig{
+					Shared: shared,
+				}).SharedPaths()
 				require.ErrorContains(t, err, "host- and release-local")
 			}
 		})
 	}
 	paths := []string{"var/cache-extra", "var/log"}
-	_, directories, err := (&EnvironmentSSHConfig{Shared: &EnvironmentSSHSharedConfig{Directories: &paths}}).SharedPaths()
+	_, directories, err := (&EnvironmentSSHConfig{
+		Shared: &EnvironmentSSHSharedConfig{
+			Directories: &paths,
+		},
+	}).SharedPaths()
 	require.NoError(t, err)
 	assert.ElementsMatch(t, paths, directories)
 }

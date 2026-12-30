@@ -354,7 +354,11 @@ func (t *telemetryState) watcherStarted(name string, proxied bool) {
 	if _, ok := t.watcherRuns[name]; ok {
 		return
 	}
-	t.watcherRuns[name] = &watcherRun{started: time.Now(), proxied: proxied, phase: watcherPhasePreparing}
+	t.watcherRuns[name] = &watcherRun{
+		started: time.Now(),
+		proxied: proxied,
+		phase:   watcherPhasePreparing,
+	}
 	t.watchersUsed[watcherTagName(name)] = struct{}{}
 }
 

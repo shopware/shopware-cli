@@ -95,7 +95,10 @@ func TestPrintUpdateHint_PrintsOnceAndRecordsTimestamp(t *testing.T) {
 	cacheDir := isolateUpdateEnvironment(t)
 	setVersion(t, "1.0.0")
 
-	release := &update.ReleaseInfo{Version: "2.0.0", PublishedAt: time.Now().Add(-48 * time.Hour)}
+	release := &update.ReleaseInfo{
+		Version:     "2.0.0",
+		PublishedAt: time.Now().Add(-48 * time.Hour),
+	}
 
 	var first bytes.Buffer
 	printUpdateHint(context.Background(), &first, release)
@@ -122,7 +125,9 @@ func TestPrintUpdateHint_RespectsRecentNotification(t *testing.T) {
 	))
 
 	var out bytes.Buffer
-	printUpdateHint(context.Background(), &out, &update.ReleaseInfo{Version: "2.0.0"})
+	printUpdateHint(context.Background(), &out, &update.ReleaseInfo{
+		Version: "2.0.0",
+	})
 
 	assert.Empty(t, out.String())
 }

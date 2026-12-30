@@ -133,7 +133,9 @@ func TestConfigDeploymentOpenSearchIndexOnInstallRoundTrip(t *testing.T) {
 	tmpDir := t.TempDir()
 	cfg := NewConfig()
 	cfg.ConfigDeployment = &ConfigDeployment{
-		OpenSearch: &ConfigDeploymentOpenSearch{IndexOnInstall: true},
+		OpenSearch: &ConfigDeploymentOpenSearch{
+			IndexOnInstall: true,
+		},
 	}
 
 	require.NoError(t, WriteConfig(cfg, tmpDir))
@@ -168,7 +170,9 @@ compatibility_date: 2026-13-11
 }
 
 func TestConfigCompatibilityDateHelpers(t *testing.T) {
-	cfg := &Config{CompatibilityDate: "2026-02-11"}
+	cfg := &Config{
+		CompatibilityDate: "2026-02-11",
+	}
 	assert.True(t, cfg.HasCompatibilityDate())
 
 	ok, err := cfg.IsCompatibilityDateAtLeast("2026-02-01")
@@ -204,7 +208,10 @@ func TestResolveEnvironment(t *testing.T) {
 	t.Run("returns named environment", func(t *testing.T) {
 		cfg := &Config{
 			Environments: map[string]*EnvironmentConfig{
-				"staging": {Type: "docker", URL: "https://staging.example.com"},
+				"staging": {
+					Type: "docker",
+					URL:  "https://staging.example.com",
+				},
 			},
 		}
 
@@ -217,7 +224,9 @@ func TestResolveEnvironment(t *testing.T) {
 	t.Run("error on missing named environment", func(t *testing.T) {
 		cfg := &Config{
 			Environments: map[string]*EnvironmentConfig{
-				"staging": {Type: "docker"},
+				"staging": {
+					Type: "docker",
+				},
 			},
 		}
 
@@ -230,8 +239,14 @@ func TestResolveEnvironment(t *testing.T) {
 	t.Run("returns local environment when no name given", func(t *testing.T) {
 		cfg := &Config{
 			Environments: map[string]*EnvironmentConfig{
-				"local":   {Type: "docker", URL: "http://localhost:8000"},
-				"staging": {Type: "docker", URL: "https://staging.example.com"},
+				"local": {
+					Type: "docker",
+					URL:  "http://localhost:8000",
+				},
+				"staging": {
+					Type: "docker",
+					URL:  "https://staging.example.com",
+				},
 			},
 		}
 
@@ -243,10 +258,15 @@ func TestResolveEnvironment(t *testing.T) {
 
 	t.Run("empty name prefers environments.local over the deprecated top-level shop", func(t *testing.T) {
 		cfg := &Config{
-			URL:      "https://myshop.com",
-			AdminApi: &ConfigAdminApi{Username: "admin"},
+			URL: "https://myshop.com",
+			AdminApi: &ConfigAdminApi{
+				Username: "admin",
+			},
 			Environments: map[string]*EnvironmentConfig{
-				"local": {Type: "docker", URL: "http://localhost:8000"},
+				"local": {
+					Type: "docker",
+					URL:  "http://localhost:8000",
+				},
 			},
 		}
 
@@ -259,10 +279,14 @@ func TestResolveEnvironment(t *testing.T) {
 
 	t.Run("empty name fills unset environment values from the deprecated top-level shop", func(t *testing.T) {
 		cfg := &Config{
-			URL:      "https://myshop.com",
-			AdminApi: &ConfigAdminApi{Username: "admin"},
+			URL: "https://myshop.com",
+			AdminApi: &ConfigAdminApi{
+				Username: "admin",
+			},
 			Environments: map[string]*EnvironmentConfig{
-				"local": {Type: "docker"},
+				"local": {
+					Type: "docker",
+				},
 			},
 		}
 
@@ -275,8 +299,10 @@ func TestResolveEnvironment(t *testing.T) {
 
 	t.Run("empty name does not mutate the stored environment", func(t *testing.T) {
 		cfg := &Config{
-			URL:          "https://myshop.com",
-			Environments: map[string]*EnvironmentConfig{"local": {Type: "docker"}},
+			URL: "https://myshop.com",
+			Environments: map[string]*EnvironmentConfig{"local": {
+				Type: "docker",
+			}},
 		}
 
 		_, err := cfg.ResolveEnvironment("")
@@ -317,7 +343,9 @@ func TestResolveEnvironment(t *testing.T) {
 	})
 
 	t.Run("error on named environment entry without configuration", func(t *testing.T) {
-		cfg := &Config{Environments: map[string]*EnvironmentConfig{"staging": nil}}
+		cfg := &Config{
+			Environments: map[string]*EnvironmentConfig{"staging": nil},
+		}
 
 		_, err := cfg.ResolveEnvironment("staging")
 		require.Error(t, err)
@@ -340,15 +368,23 @@ func TestResolveEnvironment(t *testing.T) {
 func TestWithEnvironment(t *testing.T) {
 	baseConfig := func() *Config {
 		return &Config{
-			URL:      "https://myshop.com",
-			AdminApi: &ConfigAdminApi{Username: "admin", Password: "shopware"},
+			URL: "https://myshop.com",
+			AdminApi: &ConfigAdminApi{
+				Username: "admin",
+				Password: "shopware",
+			},
 			Environments: map[string]*EnvironmentConfig{
 				"staging": {
-					Type:     "local",
-					URL:      "https://staging.example.com",
-					AdminApi: &ConfigAdminApi{ClientId: "staging-id", ClientSecret: "staging-secret"},
+					Type: "local",
+					URL:  "https://staging.example.com",
+					AdminApi: &ConfigAdminApi{
+						ClientId:     "staging-id",
+						ClientSecret: "staging-secret",
+					},
 				},
-				"bare": {Type: "local"},
+				"bare": {
+					Type: "local",
+				},
 			},
 		}
 	}
@@ -385,7 +421,12 @@ func TestWithEnvironment(t *testing.T) {
 	})
 
 	t.Run("no name and no environments keeps config unchanged", func(t *testing.T) {
-		cfg := &Config{URL: "https://myshop.com", AdminApi: &ConfigAdminApi{Username: "admin"}}
+		cfg := &Config{
+			URL: "https://myshop.com",
+			AdminApi: &ConfigAdminApi{
+				Username: "admin",
+			},
+		}
 
 		resolved, err := cfg.WithEnvironment("")
 		require.NoError(t, err)
@@ -395,12 +436,16 @@ func TestWithEnvironment(t *testing.T) {
 
 	t.Run("empty name prefers environments.local over the deprecated top-level shop", func(t *testing.T) {
 		cfg := &Config{
-			URL:      "https://myshop.com",
-			AdminApi: &ConfigAdminApi{Username: "admin"},
+			URL: "https://myshop.com",
+			AdminApi: &ConfigAdminApi{
+				Username: "admin",
+			},
 			Environments: map[string]*EnvironmentConfig{
 				"local": {
-					URL:      "http://localhost:8000",
-					AdminApi: &ConfigAdminApi{Username: "local-admin"},
+					URL: "http://localhost:8000",
+					AdminApi: &ConfigAdminApi{
+						Username: "local-admin",
+					},
 				},
 			},
 		}
@@ -415,8 +460,10 @@ func TestWithEnvironment(t *testing.T) {
 		cfg := &Config{
 			Environments: map[string]*EnvironmentConfig{
 				"local": {
-					URL:      "http://localhost:8000",
-					AdminApi: &ConfigAdminApi{Username: "local-admin"},
+					URL: "http://localhost:8000",
+					AdminApi: &ConfigAdminApi{
+						Username: "local-admin",
+					},
 				},
 			},
 		}
@@ -474,8 +521,13 @@ environments:
 
 func TestSetLocalShop(t *testing.T) {
 	t.Run("writes environments.local without top-level shop keys", func(t *testing.T) {
-		cfg := &Config{CompatibilityDate: "2026-01-01"}
-		cfg.SetLocalShop("http://127.0.0.1:8000", &ConfigAdminApi{Username: "admin", Password: "shopware"})
+		cfg := &Config{
+			CompatibilityDate: "2026-01-01",
+		}
+		cfg.SetLocalShop("http://127.0.0.1:8000", &ConfigAdminApi{
+			Username: "admin",
+			Password: "shopware",
+		})
 
 		assert.Empty(t, cfg.URL)
 		assert.Nil(t, cfg.AdminApi)
@@ -489,7 +541,9 @@ func TestSetLocalShop(t *testing.T) {
 	t.Run("preserves existing local type when already present", func(t *testing.T) {
 		cfg := &Config{
 			Environments: map[string]*EnvironmentConfig{
-				"local": {Type: "docker"},
+				"local": {
+					Type: "docker",
+				},
 			},
 		}
 		cfg.SetLocalShop("http://127.0.0.1:8000", nil)
@@ -503,8 +557,14 @@ func TestSetLocalShop(t *testing.T) {
 func TestHasDeprecatedTopLevelShop(t *testing.T) {
 	assert.False(t, (&Config{}).HasDeprecatedTopLevelShop())
 	assert.False(t, NewConfig().HasDeprecatedTopLevelShop())
-	assert.True(t, (&Config{URL: "https://example.com"}).HasDeprecatedTopLevelShop())
-	assert.True(t, (&Config{AdminApi: &ConfigAdminApi{Username: "admin"}}).HasDeprecatedTopLevelShop())
+	assert.True(t, (&Config{
+		URL: "https://example.com",
+	}).HasDeprecatedTopLevelShop())
+	assert.True(t, (&Config{
+		AdminApi: &ConfigAdminApi{
+			Username: "admin",
+		},
+	}).HasDeprecatedTopLevelShop())
 }
 
 func TestReadConfigWarnsOnDeprecatedTopLevelShop(t *testing.T) {
@@ -555,7 +615,10 @@ environments:
 func TestWriteConfigOmitsDeprecatedTopLevelShop(t *testing.T) {
 	tmpDir := t.TempDir()
 	cfg := NewConfig()
-	cfg.SetLocalShop("http://127.0.0.1:8000", &ConfigAdminApi{Username: "admin", Password: "shopware"})
+	cfg.SetLocalShop("http://127.0.0.1:8000", &ConfigAdminApi{
+		Username: "admin",
+		Password: "shopware",
+	})
 
 	require.NoError(t, WriteConfig(cfg, tmpDir))
 
@@ -570,7 +633,10 @@ func TestWriteConfigOmitsDeprecatedTopLevelShop(t *testing.T) {
 func TestWriteConfigUsesOriginalConfigPath(t *testing.T) {
 	tmpDir := t.TempDir()
 	cfg := NewConfig()
-	cfg.SetLocalShop("http://127.0.0.1:8000", &ConfigAdminApi{Username: "admin", Password: "shopware"})
+	cfg.SetLocalShop("http://127.0.0.1:8000", &ConfigAdminApi{
+		Username: "admin",
+		Password: "shopware",
+	})
 	cfg.storageLocation = ".shopware-project.yml"
 
 	require.NoError(t, WriteConfig(cfg, tmpDir))
@@ -1151,10 +1217,12 @@ func TestConfigBuildMJMLResolveIncludePaths(t *testing.T) {
 	})
 
 	t.Run("relative paths are joined with project root", func(t *testing.T) {
-		c := ConfigBuildMJML{IncludePaths: []string{
-			"shared/email",
-			filepath.FromSlash("custom/static-plugins/Other/Resources/views/email/_includes"),
-		}}
+		c := ConfigBuildMJML{
+			IncludePaths: []string{
+				"shared/email",
+				filepath.FromSlash("custom/static-plugins/Other/Resources/views/email/_includes"),
+			},
+		}
 		got := c.ResolveIncludePaths(projectRoot)
 		want := []string{
 			filepath.Join(projectRoot, "shared/email"),
@@ -1165,14 +1233,18 @@ func TestConfigBuildMJMLResolveIncludePaths(t *testing.T) {
 
 	t.Run("absolute paths are returned unchanged", func(t *testing.T) {
 		abs := filepath.FromSlash("/somewhere/else/_includes")
-		c := ConfigBuildMJML{IncludePaths: []string{abs}}
+		c := ConfigBuildMJML{
+			IncludePaths: []string{abs},
+		}
 		got := c.ResolveIncludePaths(projectRoot)
 		assert.Equal(t, []string{abs}, got)
 	})
 
 	t.Run("mixed entries are resolved independently", func(t *testing.T) {
 		abs := filepath.FromSlash("/somewhere/else/_includes")
-		c := ConfigBuildMJML{IncludePaths: []string{"shared/email", abs}}
+		c := ConfigBuildMJML{
+			IncludePaths: []string{"shared/email", abs},
+		}
 		got := c.ResolveIncludePaths(projectRoot)
 		want := []string{filepath.Join(projectRoot, "shared/email"), abs}
 		assert.Equal(t, want, got)
@@ -1182,19 +1254,25 @@ func TestConfigBuildMJMLResolveIncludePaths(t *testing.T) {
 func TestEffectiveURL(t *testing.T) {
 	assert.Empty(t, (*Config)(nil).EffectiveURL())
 	assert.Empty(t, (&Config{}).EffectiveURL())
-	assert.Equal(t, "https://myshop.com", (&Config{URL: "https://myshop.com"}).EffectiveURL())
+	assert.Equal(t, "https://myshop.com", (&Config{
+		URL: "https://myshop.com",
+	}).EffectiveURL())
 
 	// environments.local wins over the deprecated top-level url.
 	mixed := &Config{
-		URL:          "http://127.0.0.1:8000",
-		Environments: map[string]*EnvironmentConfig{"local": {URL: "https://my-shop.shopware.local"}},
+		URL: "http://127.0.0.1:8000",
+		Environments: map[string]*EnvironmentConfig{"local": {
+			URL: "https://my-shop.shopware.local",
+		}},
 	}
 	assert.Equal(t, "https://my-shop.shopware.local", mixed.EffectiveURL())
 
 	// An environment without a url falls back to the top-level one.
 	fallback := &Config{
-		URL:          "https://myshop.com",
-		Environments: map[string]*EnvironmentConfig{"local": {Type: "docker"}},
+		URL: "https://myshop.com",
+		Environments: map[string]*EnvironmentConfig{"local": {
+			Type: "docker",
+		}},
 	}
 	assert.Equal(t, "https://myshop.com", fallback.EffectiveURL())
 }

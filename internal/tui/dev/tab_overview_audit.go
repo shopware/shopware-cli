@@ -30,7 +30,10 @@ func loadComposerAudit(parent context.Context, exec executor.Executor) tea.Cmd {
 		ctx, cancel := context.WithTimeout(parent, composerAuditTimeout)
 		defer cancel()
 		audit, err := runComposerAudit(ctx, exec)
-		return composerAuditLoadedMsg{audit: audit, err: err}
+		return composerAuditLoadedMsg{
+			audit: audit,
+			err:   err,
+		}
 	}
 }
 

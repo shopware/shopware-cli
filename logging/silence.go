@@ -10,7 +10,9 @@ type SilenceError interface {
 
 // NewSilent creates a distinct sentinel error whose details are already printed.
 func NewSilent(message string) error {
-	return &silentError{message: message}
+	return &silentError{
+		message: message,
+	}
 }
 
 type silentError struct {

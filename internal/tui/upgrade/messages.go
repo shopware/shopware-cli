@@ -79,7 +79,9 @@ type runClosedMsg struct{}
 
 func runChecksCmd(ctx context.Context, u *backend.ProjectUpgrader) tea.Cmd {
 	return func() tea.Msg {
-		return checksDoneMsg{readiness: u.RunReadinessChecks(ctx)}
+		return checksDoneMsg{
+			readiness: u.RunReadinessChecks(ctx),
+		}
 	}
 }
 
@@ -90,7 +92,10 @@ func loadCatalogCmd(ctx context.Context, u *backend.ProjectUpgrader, readiness b
 	current := readiness.CurrentVersion
 	return func() tea.Msg {
 		catalog, err := u.LoadCatalog(ctx, current)
-		return catalogLoadedMsg{catalog: catalog, err: err}
+		return catalogLoadedMsg{
+			catalog: catalog,
+			err:     err,
+		}
 	}
 }
 
@@ -100,28 +105,45 @@ func envStatusCmd(ctx context.Context, exec executor.Executor, gen int) tea.Cmd 
 		if errors.Is(err, executor.ErrNotSupported) {
 			// Environments without lifecycle management (plain local PHP)
 			// count as available.
-			return envStatusMsg{gen: gen, running: true}
+			return envStatusMsg{
+				gen:     gen,
+				running: true,
+			}
 		}
-		return envStatusMsg{gen: gen, running: running, err: err}
+		return envStatusMsg{
+			gen:     gen,
+			running: running,
+			err:     err,
+		}
 	}
 }
 
 func packagistCmd(ctx context.Context, u *backend.ProjectUpgrader, gen int) tea.Cmd {
 	return func() tea.Msg {
-		return packagistMsg{gen: gen, reachable: u.PackagistReachable(ctx)}
+		return packagistMsg{
+			gen:       gen,
+			reachable: u.PackagistReachable(ctx),
+		}
 	}
 }
 
 func resolveCmd(ctx context.Context, u *backend.ProjectUpgrader, target string, gen int) tea.Cmd {
 	return func() tea.Msg {
 		result, err := u.CheckComposerResolvable(ctx, target)
-		return resolveDoneMsg{gen: gen, result: result, err: err}
+		return resolveDoneMsg{
+			gen:    gen,
+			result: result,
+			err:    err,
+		}
 	}
 }
 
 func compatCmd(ctx context.Context, u *backend.ProjectUpgrader, current, target *version.Version, extensions []backend.InstalledExtension, gen int) tea.Cmd {
 	return func() tea.Msg {
-		return compatDoneMsg{gen: gen, results: u.CheckExtensions(ctx, current, target, extensions)}
+		return compatDoneMsg{
+			gen:     gen,
+			results: u.CheckExtensions(ctx, current, target, extensions),
+		}
 	}
 }
 
@@ -129,7 +151,10 @@ func changelogsCmd(ctx context.Context, u *backend.ProjectUpgrader, target strin
 	// The command goroutine must not share the slice the panel keeps updating.
 	results = slices.Clone(results)
 	return func() tea.Msg {
-		return changelogsMsg{gen: gen, changelogs: u.LoadExtensionChangelogs(ctx, target, results)}
+		return changelogsMsg{
+			gen:        gen,
+			changelogs: u.LoadExtensionChangelogs(ctx, target, results),
+		}
 	}
 }
 
@@ -146,7 +171,10 @@ func phpInfoCmd(ctx context.Context, u *backend.ProjectUpgrader, target *version
 func exportReportCmd(u *backend.ProjectUpgrader, data backend.ReportData) tea.Cmd {
 	return func() tea.Msg {
 		path, err := u.WriteReport(data)
-		return reportWrittenMsg{path: path, err: err}
+		return reportWrittenMsg{
+			path: path,
+			err:  err,
+		}
 	}
 }
 
@@ -162,7 +190,11 @@ func exportPrepareReportCmd(u *backend.ProjectUpgrader, data backend.ReportData,
 		if activeGen != nil && int(activeGen.Load()) != gen {
 			return nil
 		}
-		return reportWrittenMsg{gen: gen, path: path, err: err}
+		return reportWrittenMsg{
+			gen:  gen,
+			path: path,
+			err:  err,
+		}
 	}
 }
 

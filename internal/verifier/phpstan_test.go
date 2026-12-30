@@ -116,7 +116,9 @@ func TestPhpStanAnalysesAllSourceDirectoriesInOneRun(t *testing.T) {
 	sourceDirectories := []string{filepath.Join(rootDir, "src"), filepath.Join(rootDir, "lib")}
 
 	fake := newFakeRuntime(func(runtime.Command) runtimetest.Reply {
-		return runtimetest.Reply{Stdout: `{"totals":{"errors":0,"file_errors":0},"files":[],"errors":[]}`}
+		return runtimetest.Reply{
+			Stdout: `{"totals":{"errors":0,"file_errors":0},"files":[],"errors":[]}`,
+		}
 	})
 
 	result := runCheckTool(t, fake, PhpStan{}, ToolConfig{

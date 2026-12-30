@@ -28,7 +28,11 @@ func fakeTools(t *testing.T, scripts map[string]string) {
 func TestCanceledToolsDoNotStartWork(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	results := RunTools(ctx, newTestExecutor(), ToolList[Tool]{testTool{name: "one"}, testTool{name: "two"}}, nil, ToolConfig{}, nil, func(Tool, *ToolExecution) ToolSummary {
+	results := RunTools(ctx, newTestExecutor(), ToolList[Tool]{testTool{
+		name: "one",
+	}, testTool{
+		name: "two",
+	}}, nil, ToolConfig{}, nil, func(Tool, *ToolExecution) ToolSummary {
 		t.Error("started a tool after cancellation")
 		return ToolSummary{}
 	})
@@ -67,7 +71,9 @@ func TestCanceledXMLFixPreservesFiles(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	execution := NewToolExecution(newTestExecutor(), nil)
-	SymfonyXMLConverter{}.Fix(ctx, ToolConfig{Extensions: []extension.Extension{ext}}, execution, false)
+	SymfonyXMLConverter{}.Fix(ctx, ToolConfig{
+		Extensions: []extension.Extension{ext},
+	}, execution, false)
 	assert.FileExists(t, xmlPath)
 	assert.NoFileExists(t, filepath.Join(filepath.Dir(xmlPath), "services.yaml"))
 }

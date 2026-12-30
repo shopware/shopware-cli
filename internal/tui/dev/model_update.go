@@ -303,7 +303,9 @@ func (m *Model) stopWatcher(name string) tea.Cmd {
 			h.stop(stopCtx)
 		}
 
-		return watcherStoppedMsg{name: name}
+		return watcherStoppedMsg{
+			name: name,
+		}
 	}
 }
 

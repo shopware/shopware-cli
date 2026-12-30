@@ -74,7 +74,10 @@ func (u *ProjectUpgrader) loadStoreStatus(ctx context.Context, current, target *
 		if v == "" {
 			v = "1.0.0"
 		}
-		toCheck = append(toCheck, account_api.UpdateCheckExtension{Name: ext.Name, Version: v})
+		toCheck = append(toCheck, account_api.UpdateCheckExtension{
+			Name:    ext.Name,
+			Version: v,
+		})
 	}
 	if len(toCheck) == 0 {
 		return nil
@@ -148,7 +151,9 @@ func (u *ProjectUpgrader) projectRepositories(ctx context.Context) *repository.S
 // classifyExtension determines the Composer-side compatibility of one
 // extension with the target version.
 func classifyExtension(ctx context.Context, repos *repository.Set, target *version.Version, ext InstalledExtension) ExtensionResult {
-	res := ExtensionResult{Extension: ext}
+	res := ExtensionResult{
+		Extension: ext,
+	}
 
 	if !ext.ComposerManaged {
 		res.Status = ExtReview
@@ -246,7 +251,10 @@ func classifyExtension(ctx context.Context, repos *repository.Set, target *versi
 // constraint it already declares (lock file, composer.json, or app manifest).
 // The installed files stay; only a constraint that excludes the target blocks.
 func classifyLocalConstraint(ctx context.Context, target *version.Version, ext InstalledExtension) ExtensionResult {
-	res := ExtensionResult{Extension: ext, Available: ext.Version}
+	res := ExtensionResult{
+		Extension: ext,
+		Available: ext.Version,
+	}
 
 	constraint, raw := localShopwareConstraint(ctx, ext)
 	switch {

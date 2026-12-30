@@ -46,7 +46,10 @@ func NewCompileOptions(searchPathRoot string, allowIncludes bool, extraIncludePa
 	}
 	paths = append(paths, extraIncludePaths...)
 
-	return CompileOptions{AllowIncludes: true, IncludePaths: paths}
+	return CompileOptions{
+		AllowIncludes: true,
+		IncludePaths:  paths,
+	}
 }
 
 func Compile(ctx context.Context, mjmlPath string, opts CompileOptions) (string, error) {

@@ -11,10 +11,18 @@ import (
 )
 
 func TestIsBlocker(t *testing.T) {
-	assert.False(t, (UpdateCheckExtensionCompatibilityStatus{Type: "success"}).IsBlocker())
-	assert.False(t, (UpdateCheckExtensionCompatibilityStatus{Type: ""}).IsBlocker())
-	assert.True(t, (UpdateCheckExtensionCompatibilityStatus{Type: "error"}).IsBlocker())
-	assert.True(t, (UpdateCheckExtensionCompatibilityStatus{Type: "warning"}).IsBlocker())
+	assert.False(t, (UpdateCheckExtensionCompatibilityStatus{
+		Type: "success",
+	}).IsBlocker())
+	assert.False(t, (UpdateCheckExtensionCompatibilityStatus{
+		Type: "",
+	}).IsBlocker())
+	assert.True(t, (UpdateCheckExtensionCompatibilityStatus{
+		Type: "error",
+	}).IsBlocker())
+	assert.True(t, (UpdateCheckExtensionCompatibilityStatus{
+		Type: "warning",
+	}).IsBlocker())
 }
 
 func TestGetFutureExtensionUpdates(t *testing.T) {
@@ -31,7 +39,13 @@ func TestGetFutureExtensionUpdates(t *testing.T) {
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode([]UpdateCheckExtensionCompatibility{
-			{Name: "SwagPayPal", Status: UpdateCheckExtensionCompatibilityStatus{Type: "success", Name: "compatible"}},
+			{
+				Name: "SwagPayPal",
+				Status: UpdateCheckExtensionCompatibilityStatus{
+					Type: "success",
+					Name: "compatible",
+				},
+			},
 		})
 	}))
 	defer srv.Close()
@@ -39,7 +53,10 @@ func TestGetFutureExtensionUpdates(t *testing.T) {
 	t.Setenv("SHOPWARE_CLI_API_ENDPOINT", srv.URL)
 
 	results, err := GetFutureExtensionUpdates(t.Context(), "6.5.0.0", "6.6.0.0", []UpdateCheckExtension{
-		{Name: "SwagPayPal", Version: "1.0.0"},
+		{
+			Name:    "SwagPayPal",
+			Version: "1.0.0",
+		},
 	})
 	require.NoError(t, err)
 	require.Len(t, results, 1)

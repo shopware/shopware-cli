@@ -53,7 +53,10 @@ func New(host runtime.Runtime, options Options) *Runtime {
 	options.Mounts = slices.Clone(options.Mounts)
 	options.Env = maps.Clone(options.Env)
 
-	return &Runtime{host: host, options: options}
+	return &Runtime{
+		host:    host,
+		options: options,
+	}
 }
 
 // WithImage returns a runtime whose commands run in containers of image. It
@@ -144,7 +147,10 @@ func (r *Runtime) Start(ctx context.Context, command runtime.Command, streams ru
 		attach = append(attach, "--interactive")
 	}
 
-	client, err := r.host.Start(ctx, runtime.Command{Name: r.options.Binary, Args: append(attach, id)}, streams)
+	client, err := r.host.Start(ctx, runtime.Command{
+		Name: r.options.Binary,
+		Args: append(attach, id),
+	}, streams)
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("cannot start container: %w", err), r.removeDetached(ctx, id))
 	}

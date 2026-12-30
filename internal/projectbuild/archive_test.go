@@ -72,7 +72,11 @@ func TestPackageArchiveUsesTemporaryCopy(t *testing.T) {
 		CompatibilityDate: "2026-01-01",
 		ConfigDeployment:  &shop.ConfigDeployment{},
 		Environments: map[string]*shop.EnvironmentConfig{
-			"production": {AdminApi: &shop.ConfigAdminApi{Password: "not-for-the-artifact"}},
+			"production": {
+				AdminApi: &shop.ConfigAdminApi{
+					Password: "not-for-the-artifact",
+				},
+			},
 		},
 	}
 	var stage string
@@ -132,7 +136,9 @@ func TestPackageArchiveCopiesVendorOnlyWhenComposerInstallDisabled(t *testing.T)
 			testhelper.WriteFile(t, filepath.Join(root, "vendor/local-only.txt"), "local dependency")
 			// Nested vendor directories can be application sources, not Composer output.
 			testhelper.WriteFile(t, filepath.Join(root, "src/vendor/source.txt"), "nested source")
-			cfg := &shop.Config{DisableComposerInstall: tc.disableComposerInstall}
+			cfg := &shop.Config{
+				DisableComposerInstall: tc.disableComposerInstall,
+			}
 			reference, err := packageArchive(t.Context(), root, cfg, ArchiveOptions{}, func(_ context.Context, stage string) error {
 				if tc.disableComposerInstall {
 					assert.FileExists(t, filepath.Join(stage, "vendor/local-only.txt"))
@@ -182,7 +188,9 @@ func TestPackageArchiveFailureCleansUp(t *testing.T) {
 	output := filepath.Join(t.TempDir(), "archive.tar.gz")
 	buildErr := errors.New("build failed")
 	var stage string
-	reference, err := packageArchive(t.Context(), root, &shop.Config{}, ArchiveOptions{OutputPath: output}, func(_ context.Context, dir string) error {
+	reference, err := packageArchive(t.Context(), root, &shop.Config{}, ArchiveOptions{
+		OutputPath: output,
+	}, func(_ context.Context, dir string) error {
 		stage = dir
 		return buildErr
 	})
@@ -201,7 +209,9 @@ func TestPackageArchiveNeverOverwrites(t *testing.T) {
 				testhelper.WriteFile(t, output, "existing")
 			}
 			called := false
-			reference, err := packageArchive(t.Context(), root, &shop.Config{}, ArchiveOptions{OutputPath: output}, func(context.Context, string) error {
+			reference, err := packageArchive(t.Context(), root, &shop.Config{}, ArchiveOptions{
+				OutputPath: output,
+			}, func(context.Context, string) error {
 				called = true
 				testhelper.WriteFile(t, output, "existing")
 				return nil
@@ -242,7 +252,9 @@ func TestPackageArchiveCancellation(t *testing.T) {
 	root := t.TempDir()
 	output := filepath.Join(t.TempDir(), "archive.tar.gz")
 	var stage string
-	_, err := packageArchive(ctx, root, &shop.Config{}, ArchiveOptions{OutputPath: output}, func(_ context.Context, dir string) error {
+	_, err := packageArchive(ctx, root, &shop.Config{}, ArchiveOptions{
+		OutputPath: output,
+	}, func(_ context.Context, dir string) error {
 		stage = dir
 		cancel()
 		return nil
@@ -273,8 +285,12 @@ func TestPackageArchiveOmitsCustomConfigsAndOverrides(t *testing.T) {
 	for _, name := range []string{"custom.yml", "custom.local.yml", "included.yml", "included.local.yml"} {
 		testhelper.WriteFile(t, filepath.Join(root, name), "credentials")
 	}
-	cfg := &shop.Config{AdditionalConfigs: []string{"included.yml"}}
-	reference, err := packageArchive(t.Context(), root, cfg, ArchiveOptions{ConfigPath: "custom.yml"}, func(context.Context, string) error {
+	cfg := &shop.Config{
+		AdditionalConfigs: []string{"included.yml"},
+	}
+	reference, err := packageArchive(t.Context(), root, cfg, ArchiveOptions{
+		ConfigPath: "custom.yml",
+	}, func(context.Context, string) error {
 		return nil
 	})
 	require.NoError(t, err)

@@ -91,9 +91,18 @@ func TestActiveServices(t *testing.T) {
 		"the base stack needs nothing from the lock")
 
 	full := names(&Environment{
-		features:        features{AMQP: true, Elasticsearch: true, RedisMessenger: true, S3: true},
+		features: features{
+			AMQP:           true,
+			Elasticsearch:  true,
+			RedisMessenger: true,
+			S3:             true,
+		},
 		dedicatedWorker: true,
-		php:             PHP{Profiler: ProfilerBlackfire, BlackfireServerID: "id", BlackfireServerToken: "token"},
+		php: PHP{
+			Profiler:             ProfilerBlackfire,
+			BlackfireServerID:    "id",
+			BlackfireServerToken: "token",
+		},
 	})
 	assert.Equal(t, []string{
 		ServiceWeb, ServiceDatabase, ServiceAdminer, ServiceMailer,
@@ -103,13 +112,34 @@ func TestActiveServices(t *testing.T) {
 	}, full, "services appear in catalog order")
 
 	// The cache follows needsRedis: redis messenger or S3.
-	assert.Contains(t, names(&Environment{features: features{S3: true}}), ServiceCache)
-	assert.Contains(t, names(&Environment{features: features{RedisMessenger: true}}), ServiceCache)
+	assert.Contains(t, names(&Environment{
+		features: features{
+			S3: true,
+		},
+	}), ServiceCache)
+	assert.Contains(t, names(&Environment{
+		features: features{
+			RedisMessenger: true,
+		},
+	}), ServiceCache)
 
 	// Profiler daemons need their credentials, not just the profiler choice.
-	assert.NotContains(t, names(&Environment{php: PHP{Profiler: ProfilerBlackfire}}), ServiceBlackfire)
-	assert.NotContains(t, names(&Environment{php: PHP{Profiler: ProfilerTideways}}), ServiceTideways)
-	assert.Contains(t, names(&Environment{php: PHP{Profiler: ProfilerTideways, TidewaysAPIKey: "key"}}), ServiceTideways)
+	assert.NotContains(t, names(&Environment{
+		php: PHP{
+			Profiler: ProfilerBlackfire,
+		},
+	}), ServiceBlackfire)
+	assert.NotContains(t, names(&Environment{
+		php: PHP{
+			Profiler: ProfilerTideways,
+		},
+	}), ServiceTideways)
+	assert.Contains(t, names(&Environment{
+		php: PHP{
+			Profiler:       ProfilerTideways,
+			TidewaysAPIKey: "key",
+		},
+	}), ServiceTideways)
 }
 
 func TestLookups(t *testing.T) {
@@ -152,13 +182,22 @@ func TestEndpointHostPort(t *testing.T) {
 	web := mustEndpoint(ServiceWeb, PortHTTP)
 	assert.Equal(t, 8000, web.hostPort(nil))
 	assert.Equal(t, 8000, web.hostPort(Ports{}))
-	assert.Equal(t, 8005, web.hostPort(Ports{PortHTTP: 8005}))
-	assert.Equal(t, 0, web.hostPort(Ports{PortHTTP: PortDisabled}))
+	assert.Equal(t, 8005, web.hostPort(Ports{
+		PortHTTP: 8005,
+	}))
+	assert.Equal(t, 0, web.hostPort(Ports{
+		PortHTTP: PortDisabled,
+	}))
 	assert.True(t, web.published(nil))
-	assert.False(t, web.published(Ports{PortHTTP: PortDisabled}))
+	assert.False(t, web.published(Ports{
+		PortHTTP: PortDisabled,
+	}))
 
 	// A nameless endpoint is never published, whatever the config says.
-	internal := endpoint{ContainerPort: 6379, DefaultHostPort: 6379}
+	internal := endpoint{
+		ContainerPort:   6379,
+		DefaultHostPort: 6379,
+	}
 	assert.Equal(t, 0, internal.hostPort(nil))
 	assert.False(t, internal.published(nil))
 
@@ -167,7 +206,9 @@ func TestEndpointHostPort(t *testing.T) {
 	db := mustEndpoint(ServiceDatabase, PortMySQL)
 	assert.True(t, db.published(nil))
 	assert.Equal(t, 0, db.hostPort(nil))
-	assert.Equal(t, 3306, db.hostPort(Ports{PortMySQL: 3306}))
+	assert.Equal(t, 3306, db.hostPort(Ports{
+		PortMySQL: 3306,
+	}))
 }
 
 func TestEndpointURL(t *testing.T) {
@@ -177,8 +218,12 @@ func TestEndpointURL(t *testing.T) {
 
 	// Plain mode: default, override, disabled.
 	assert.Equal(t, "http://127.0.0.1:9080", adminer.url("", nil))
-	assert.Equal(t, "http://127.0.0.1:9999", adminer.url("", Ports{PortHTTP: 9999}))
-	assert.Empty(t, adminer.url("", Ports{PortHTTP: PortDisabled}))
+	assert.Equal(t, "http://127.0.0.1:9999", adminer.url("", Ports{
+		PortHTTP: 9999,
+	}))
+	assert.Empty(t, adminer.url("", Ports{
+		PortHTTP: PortDisabled,
+	}))
 
 	// Proxy mode: routed at the endpoint's subdomain.
 	assert.Equal(t, "https://adminer.my-shop.local", adminer.url("my-shop.local", nil))
@@ -209,7 +254,14 @@ func TestServiceVariant(t *testing.T) {
 	v, version := db.selected(&Environment{})
 	assert.Equal(t, DatabaseMariaDB, v.Name)
 	assert.Equal(t, "11.8", version)
-	v, version = db.selected(&Environment{settings: Settings{ServiceDatabase: {Type: DatabaseMySQL, Version: "8.0"}}})
+	v, version = db.selected(&Environment{
+		settings: Settings{
+			ServiceDatabase: {
+				Type:    DatabaseMySQL,
+				Version: "8.0",
+			},
+		},
+	})
 	assert.Equal(t, DatabaseMySQL, v.Name)
 	assert.Equal(t, "8.0", version)
 }
@@ -247,11 +299,17 @@ func TestServiceLink(t *testing.T) {
 
 	link, ok := ServiceLink(ServiceAdminer, "my-shop.local")
 	require.True(t, ok)
-	assert.Equal(t, Link{Label: "Adminer", URL: "https://adminer.my-shop.local"}, link)
+	assert.Equal(t, Link{
+		Label: "Adminer",
+		URL:   "https://adminer.my-shop.local",
+	}, link)
 
 	link, ok = ServiceLink(ServiceStorage, "my-shop.local")
 	require.True(t, ok)
-	assert.Equal(t, Link{Label: "Storage (S3)", URL: "https://storage.my-shop.local"}, link)
+	assert.Equal(t, Link{
+		Label: "Storage (S3)",
+		URL:   "https://storage.my-shop.local",
+	}, link)
 
 	_, ok = ServiceLink(ServiceWeb, "my-shop.local")
 	assert.False(t, ok, "hidden services have no link")

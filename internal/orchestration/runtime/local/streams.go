@@ -41,7 +41,12 @@ func (o *outputs) add(name string, target io.Writer) (io.Writer, error) {
 		return nil, fmt.Errorf("cannot create %s pipe: %w", name, err)
 	}
 
-	o.pipes = append(o.pipes, &outputPipe{name: name, reader: reader, writer: writer, target: target})
+	o.pipes = append(o.pipes, &outputPipe{
+		name:   name,
+		reader: reader,
+		writer: writer,
+		target: target,
+	})
 
 	return writer, nil
 }

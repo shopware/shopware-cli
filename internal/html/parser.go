@@ -3,7 +3,9 @@ package html
 import "strings"
 
 func NewParser(input string) (NodeList, error) {
-	p := &parser{source: input}
+	p := &parser{
+		source: input,
+	}
 	return p.parseDocument()
 }
 
@@ -206,7 +208,10 @@ func (p *parser) peek(i int) token {
 		if n := len(p.tokens); n > 0 {
 			lastPos = p.tokens[n-1].Pos
 		}
-		return token{Type: tokEOF, Pos: lastPos}
+		return token{
+			Type: tokEOF,
+			Pos:  lastPos,
+		}
 	}
 	return p.tokens[pos]
 }
@@ -377,7 +382,9 @@ func (p *parser) flushRaw(ctx nodeContext, rawBuf *rawSpan, rawStartPos Pos) {
 //nolint:gocyclo // top-level dispatcher; complexity is from one arm per token kind.
 func (p *parser) parseNodesUntil(ctx nodeContext, closeTag string, parentTagSpec *TagSpec) (NodeList, stopReason, error) {
 	mark := len(p.scratch)
-	rawBuf := rawSpan{src: p.source}
+	rawBuf := rawSpan{
+		src: p.source,
+	}
 	rawStartPos := p.peek(0).Pos
 
 	for {
@@ -449,7 +456,9 @@ func (p *parser) parseNodesUntil(ctx nodeContext, closeTag string, parentTagSpec
 		case tokTwigCommentOpen:
 			p.flushRaw(ctx, &rawBuf, rawStartPos)
 			openPos := tk.Pos
-			trim := TwigTrim{Left: tk.TrimLeft}
+			trim := TwigTrim{
+				Left: tk.TrimLeft,
+			}
 			p.advance() // {#
 			body := ""
 			if p.peek(0).Type == tokTwigCommentText {
@@ -459,7 +468,11 @@ func (p *parser) parseNodesUntil(ctx nodeContext, closeTag string, parentTagSpec
 				trim.Right = p.peek(0).TrimRight
 				p.advance()
 			}
-			p.scratch = append(p.scratch, &TwigCommentNode{Body: body, Trim: trim, Line: openPos.Line})
+			p.scratch = append(p.scratch, &TwigCommentNode{
+				Body: body,
+				Trim: trim,
+				Line: openPos.Line,
+			})
 			rawStartPos = p.peek(0).Pos
 
 		case tokHTMLComment:
@@ -587,7 +600,10 @@ func (p *parser) parseTemplateExpression() (*TemplateExpressionNode, error) {
 	// `{{- x -}}` formats back as `{{- x -}}` and not `{{ x }}`.
 	en := p.newExprNode()
 	en.Expression = bodyTok.Raw(p.source)
-	en.Trim = TwigTrim{Left: openTok.TrimLeft, Right: closeTok.TrimRight}
+	en.Trim = TwigTrim{
+		Left:  openTok.TrimLeft,
+		Right: closeTok.TrimRight,
+	}
 	en.Line = openTok.Pos.Line
 	return en, nil
 }
@@ -652,7 +668,9 @@ func (p *parser) parseElement(parentTagSpec *TagSpec) (*ElementNode, error) {
 					continue
 				}
 			}
-			buf := rawSpan{src: p.source}
+			buf := rawSpan{
+				src: p.source,
+			}
 			startPos := tk.Pos
 			p.appendRawTokens(&buf, tk)
 			arn := p.newRawNode()
@@ -673,7 +691,9 @@ func (p *parser) parseElement(parentTagSpec *TagSpec) (*ElementNode, error) {
 			// `<div {# author note #}>` — preserve as a TwigCommentNode in
 			// the attribute list.
 			openPos := tk.Pos
-			trim := TwigTrim{Left: tk.TrimLeft}
+			trim := TwigTrim{
+				Left: tk.TrimLeft,
+			}
 			p.advance()
 			body := ""
 			if p.peek(0).Type == tokTwigCommentText {
@@ -683,7 +703,11 @@ func (p *parser) parseElement(parentTagSpec *TagSpec) (*ElementNode, error) {
 				trim.Right = p.peek(0).TrimRight
 				p.advance()
 			}
-			node.Attributes = append(node.Attributes, &TwigCommentNode{Body: body, Trim: trim, Line: openPos.Line})
+			node.Attributes = append(node.Attributes, &TwigCommentNode{
+				Body: body,
+				Trim: trim,
+				Line: openPos.Line,
+			})
 
 		case tokHTMLTagEnd:
 			p.advance() // >

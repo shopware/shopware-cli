@@ -146,13 +146,19 @@ func (s *SSH) rolloutArchive(ctx context.Context, deployment Deployment, archive
 		return result, err
 	}
 	input := sshRolloutInput{
-		Action: sshDeploymentRollout,
-		Root:   root, Current: s.activeLinkName(), Reference: time.Now().UTC().Format("20060102T150405Z") + "-" + rand.Text(),
-		Release: release, Deployment: deployment.Reference, Archive: archivePath,
-		SHA256: hex.EncodeToString(hash.Sum(nil)), Size: info.Size(),
-		SharedFiles: sharedFiles, SharedDirectories: sharedDirectories,
-		Cachetool:    cachetool,
-		ProbePHPHost: cachetool == nil,
+		Action:            sshDeploymentRollout,
+		Root:              root,
+		Current:           s.activeLinkName(),
+		Reference:         time.Now().UTC().Format("20060102T150405Z") + "-" + rand.Text(),
+		Release:           release,
+		Deployment:        deployment.Reference,
+		Archive:           archivePath,
+		SHA256:            hex.EncodeToString(hash.Sum(nil)),
+		Size:              info.Size(),
+		SharedFiles:       sharedFiles,
+		SharedDirectories: sharedDirectories,
+		Cachetool:         cachetool,
+		ProbePHPHost:      cachetool == nil,
 	}
 	return s.runSSHDeployment(ctx, file, input, output)
 }
@@ -176,7 +182,10 @@ func (s *SSH) ListRollouts(ctx context.Context) ([]Rollout, error) {
 	if err != nil {
 		return nil, err
 	}
-	output, err := s.deploymentCommandOutput(ctx, "list", sshDeploymentListInput{Root: root, Current: s.activeLinkName()})
+	output, err := s.deploymentCommandOutput(ctx, "list", sshDeploymentListInput{
+		Root:    root,
+		Current: s.activeLinkName(),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list SSH rollouts: %w", err)
 	}
@@ -198,7 +207,9 @@ func (s *SSH) runSSHDeployment(ctx context.Context, archive io.Reader, input ssh
 	if output == nil {
 		output = io.Discard
 	}
-	output = &synchronizedWriter{output: output}
+	output = &synchronizedWriter{
+		output: output,
+	}
 	// current may not exist yet.
 	session, err := s.openDeploymentSession(ctx, input, output)
 	if err != nil {
@@ -243,7 +254,14 @@ func exchangeSSHDeployment(ctx context.Context, stdin io.Writer, stdout *bufio.R
 		if !sshReleaseNamePattern.MatchString(reference) {
 			return Rollout{}, fmt.Errorf("invalid existing rollout reference %q", reference)
 		}
-		return Rollout{Reference: reference, Deployment: Deployment{Reference: input.Deployment}, Active: true, Unchanged: true}, nil
+		return Rollout{
+			Reference: reference,
+			Deployment: Deployment{
+				Reference: input.Deployment,
+			},
+			Active:    true,
+			Unchanged: true,
+		}, nil
 	}
 	if action == sshRolloutReuse {
 		section := sections.Section("Reusing prepared release")
@@ -266,7 +284,13 @@ func exchangeSSHDeployment(ctx context.Context, stdin io.Writer, stdout *bufio.R
 	if err := readRolloutMessage(stdout, sshRolloutActive+" "+input.Reference); err != nil {
 		return Rollout{}, err
 	}
-	return Rollout{Reference: input.Reference, Deployment: Deployment{Reference: input.Deployment}, Active: true}, nil
+	return Rollout{
+		Reference: input.Reference,
+		Deployment: Deployment{
+			Reference: input.Deployment,
+		},
+		Active: true,
+	}, nil
 }
 
 func prepareSSHRelease(ctx context.Context, stdin io.Writer, stdout *bufio.Reader, archive io.Reader, input sshRolloutInput, sections ci.Helper, output io.Writer, upload bool) error {

@@ -59,7 +59,10 @@ func NewFilterList(opts FilterListOptions) FilterList {
 	ti.CharLimit = 64
 	ti.Focus()
 
-	l := FilterList{opts: opts, filter: ti}
+	l := FilterList{
+		opts:   opts,
+		filter: ti,
+	}
 	l.applyFilter()
 
 	for i, idx := range l.filtered {

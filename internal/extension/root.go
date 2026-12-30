@@ -86,7 +86,10 @@ func GetExtensionByZip(ctx context.Context, filePath string) (Extension, error) 
 		return nil, fmt.Errorf("cannot open extension archive: %s is not a regular file", filePath)
 	}
 
-	file, err := zip.NewReader(contextReaderAt{ctx: ctx, reader: archive}, info.Size())
+	file, err := zip.NewReader(contextReaderAt{
+		ctx:    ctx,
+		reader: archive,
+	}, info.Size())
 	if err != nil {
 		return nil, err
 	}

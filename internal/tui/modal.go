@@ -23,7 +23,9 @@ type Modal struct {
 
 // NewModal creates a modal container.
 func NewModal(opts ModalOptions) Modal {
-	return Modal{opts: opts}
+	return Modal{
+		opts: opts,
+	}
 }
 
 // Width returns the modal box width.

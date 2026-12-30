@@ -27,7 +27,12 @@ type Options struct {
 
 // runtimeOptions returns the stream and terminal settings the runtime receives.
 func (o Options) runtimeOptions() runtime.Options {
-	return runtime.Options{Stdin: o.Stdin, Stdout: o.Stdout, Stderr: o.Stderr, TTY: o.TTY}
+	return runtime.Options{
+		Stdin:  o.Stdin,
+		Stdout: o.Stdout,
+		Stderr: o.Stderr,
+		TTY:    o.TTY,
+	}
 }
 
 // CaptureMode selects which process output the executor retains.

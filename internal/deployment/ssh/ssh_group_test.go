@@ -36,8 +36,14 @@ func TestSSHGroupParallelism(t *testing.T) {
 
 func TestSSHGroupSupportsInitializationAndPruning(t *testing.T) {
 	g, err := newSSHGroup([]sshHost{
-		{name: "a", backend: &SSH{}},
-		{name: "b", backend: &SSH{}},
+		{
+			name:    "a",
+			backend: &SSH{},
+		},
+		{
+			name:    "b",
+			backend: &SSH{},
+		},
 	}, "b", 2)
 	require.NoError(t, err)
 	assert.Implements(t, (*Initializer)(nil), g)

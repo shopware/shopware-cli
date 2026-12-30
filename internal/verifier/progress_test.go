@@ -40,7 +40,9 @@ func TestProgressReportsOperationLifecycle(t *testing.T) {
 	} {
 		t.Run(tc.state, func(t *testing.T) {
 			var output bytes.Buffer
-			progress := &Progress{output: &output}
+			progress := &Progress{
+				output: &output,
+			}
 			finish := progress.Start("copying files")
 			assert.Equal(t, "Running copying files...\n", output.String())
 

@@ -28,26 +28,56 @@ type paletteState struct {
 // Start/Stop pair into whichever action applies for its current state.
 func buildPaletteCommands(state paletteState) []paletteCommand {
 	cmds := []paletteCommand{
-		{Label: "Open Storefront", ID: "open-shop"},
-		{Label: "Open Admin", ID: "open-admin"},
-		{Label: "Clear Cache", ID: "cache-clear"},
-		{Label: "Build Administration", ID: "admin-build"},
-		{Label: "Build Storefront", ID: "sf-build"},
+		{
+			Label: "Open Storefront",
+			ID:    "open-shop",
+		},
+		{
+			Label: "Open Admin",
+			ID:    "open-admin",
+		},
+		{
+			Label: "Clear Cache",
+			ID:    "cache-clear",
+		},
+		{
+			Label: "Build Administration",
+			ID:    "admin-build",
+		},
+		{
+			Label: "Build Storefront",
+			ID:    "sf-build",
+		},
 	}
 
 	if state.adminWatchActive {
-		cmds = append(cmds, paletteCommand{Label: "Stop Admin Watcher", ID: "admin-watch-stop"})
+		cmds = append(cmds, paletteCommand{
+			Label: "Stop Admin Watcher",
+			ID:    "admin-watch-stop",
+		})
 	} else {
-		cmds = append(cmds, paletteCommand{Label: "Start Admin Watcher", ID: "admin-watch-start"})
+		cmds = append(cmds, paletteCommand{
+			Label: "Start Admin Watcher",
+			ID:    "admin-watch-start",
+		})
 	}
 
 	if state.sfWatchActive {
-		cmds = append(cmds, paletteCommand{Label: "Stop Storefront Watcher", ID: "sf-watch-stop"})
+		cmds = append(cmds, paletteCommand{
+			Label: "Stop Storefront Watcher",
+			ID:    "sf-watch-stop",
+		})
 	} else {
-		cmds = append(cmds, paletteCommand{Label: "Start Storefront Watcher", ID: "sf-watch-start"})
+		cmds = append(cmds, paletteCommand{
+			Label: "Start Storefront Watcher",
+			ID:    "sf-watch-start",
+		})
 	}
 
-	cmds = append(cmds, paletteCommand{Label: "Quit", ID: "quit"})
+	cmds = append(cmds, paletteCommand{
+		Label: "Quit",
+		ID:    "quit",
+	})
 	return cmds
 }
 
@@ -67,7 +97,10 @@ func newCommandPalette(state paletteState) *commandPalette {
 	ti.CharLimit = 64
 	ti.Focus()
 
-	cp := &commandPalette{filter: ti, commands: buildPaletteCommands(state)}
+	cp := &commandPalette{
+		filter:   ti,
+		commands: buildPaletteCommands(state),
+	}
 	cp.applyFilter()
 	return cp
 }
@@ -120,7 +153,9 @@ func (cp *commandPalette) Update(msg tea.Msg) (app.Overlay, tea.Cmd) {
 		}
 		return cp, nil
 	case tui.KeyEnter:
-		return nil, app.Emit(paletteResultMsg{ID: cp.selectedID()})
+		return nil, app.Emit(paletteResultMsg{
+			ID: cp.selectedID(),
+		})
 	}
 
 	var cmd tea.Cmd
@@ -176,14 +211,27 @@ func (cp *commandPalette) View(width, height int) string {
 
 	b.WriteString("\n")
 	b.WriteString(tui.ShortcutBar(
-		tui.Shortcut{Key: "↑/↓", Label: "Choose"},
-		tui.Shortcut{Key: "enter", Label: "Confirm"},
-		tui.Shortcut{Key: "esc", Label: "Cancel"},
+		tui.Shortcut{
+			Key:   "↑/↓",
+			Label: "Choose",
+		},
+		tui.Shortcut{
+			Key:   "enter",
+			Label: "Confirm",
+		},
+		tui.Shortcut{
+			Key:   "esc",
+			Label: "Cancel",
+		},
 	))
 
 	return centeredModal(b.String(), paletteWidth, width, height)
 }
 
 func centeredModal(content string, modalWidth, width, height int) string {
-	return tui.NewModal(tui.ModalOptions{MaxWidth: modalWidth, AreaWidth: width, AreaHeight: height}).Render(content)
+	return tui.NewModal(tui.ModalOptions{
+		MaxWidth:   modalWidth,
+		AreaWidth:  width,
+		AreaHeight: height,
+	}).Render(content)
 }

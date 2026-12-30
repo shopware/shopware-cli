@@ -115,13 +115,25 @@ func CheckProjectDependencies(ctx context.Context, useDocker bool, phpConstraint
 
 	if useDocker && !IsInsideContainer() {
 		if _, err := exec.LookPath("docker"); err != nil {
-			return append(missing, MissingDependency{Name: "Docker", Reason: "not installed", ID: "docker_not_installed"})
+			return append(missing, MissingDependency{
+				Name:   "Docker",
+				Reason: "not installed",
+				ID:     "docker_not_installed",
+			})
 		}
 		if err := runDockerProbe(ctx, "version"); err != nil {
-			missing = append(missing, MissingDependency{Name: "Docker", Reason: "not running", ID: "docker_not_running"})
+			missing = append(missing, MissingDependency{
+				Name:   "Docker",
+				Reason: "not running",
+				ID:     "docker_not_running",
+			})
 		}
 		if err := runDockerProbe(ctx, "compose", "version"); err != nil {
-			missing = append(missing, MissingDependency{Name: dockerComposePlugin, Reason: "not installed", ID: "compose_plugin_missing"})
+			missing = append(missing, MissingDependency{
+				Name:   dockerComposePlugin,
+				Reason: "not installed",
+				ID:     "compose_plugin_missing",
+			})
 		}
 		return missing
 	}
@@ -130,9 +142,17 @@ func CheckProjectDependencies(ctx context.Context, useDocker bool, phpConstraint
 	phpOk := err == nil && phpVersionAtLeast(installed, "8.2")
 	switch {
 	case err != nil:
-		missing = append(missing, MissingDependency{Name: "PHP 8.2+", Reason: "not installed", ID: "php_not_installed"})
+		missing = append(missing, MissingDependency{
+			Name:   "PHP 8.2+",
+			Reason: "not installed",
+			ID:     "php_not_installed",
+		})
 	case !phpOk:
-		missing = append(missing, MissingDependency{Name: "PHP 8.2+", Reason: "found PHP " + strings.TrimSpace(installed), ID: "php_version"})
+		missing = append(missing, MissingDependency{
+			Name:   "PHP 8.2+",
+			Reason: "found PHP " + strings.TrimSpace(installed),
+			ID:     "php_version",
+		})
 	default:
 		if phpConstraint != nil && !phpConstraint.Check(installed) {
 			missing = append(missing, MissingDependency{
@@ -177,7 +197,9 @@ func ValidateProjectDependencies(ctx context.Context, useDocker bool, phpConstra
 	}
 
 	fmt.Fprintln(os.Stderr, RenderMissingDependencies(useDocker, missing, action, dockerHint))
-	return &MissingDependenciesError{Missing: missing}
+	return &MissingDependenciesError{
+		Missing: missing,
+	}
 }
 
 // phpDependencyConstraint returns the constraint text from a PHP-related

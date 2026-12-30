@@ -137,5 +137,9 @@ func parseExtensionMarkdownChangelog(ext Extension) (*ExtensionChangelog, error)
 		allChangelogsInVersion[key] = changelogVersion
 	}
 
-	return &ExtensionChangelog{German: changelogDeVersion, English: changelogEnVersion, Changelogs: allChangelogsInVersion}, nil
+	return &ExtensionChangelog{
+		German:     changelogDeVersion,
+		English:    changelogEnVersion,
+		Changelogs: allChangelogsInVersion,
+	}, nil
 }

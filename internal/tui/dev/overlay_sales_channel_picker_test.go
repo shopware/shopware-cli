@@ -16,8 +16,22 @@ func TestSalesChannelPicker_ConfirmEmitsWatcherOpts(t *testing.T) {
 
 	loaded := salesChannelsLoadedMsg{
 		channels: []salesChannelEntry{
-			{id: "sc1", name: "Storefront EU", domain: "https://eu.example.test", theme: &adminSdk.Theme{Id: "theme-eu"}},
-			{id: "sc2", name: "Storefront US", domain: "https://us.example.test", theme: &adminSdk.Theme{Id: "theme-us"}},
+			{
+				id:     "sc1",
+				name:   "Storefront EU",
+				domain: "https://eu.example.test",
+				theme: &adminSdk.Theme{
+					Id: "theme-eu",
+				},
+			},
+			{
+				id:     "sc2",
+				name:   "Storefront US",
+				domain: "https://us.example.test",
+				theme: &adminSdk.Theme{
+					Id: "theme-us",
+				},
+			},
 		},
 	}
 
@@ -27,10 +41,14 @@ func TestSalesChannelPicker_ConfirmEmitsWatcherOpts(t *testing.T) {
 	assert.NotNil(t, sp.inner, "inner listPicker should be created after channels load")
 	assert.Equal(t, 2, sp.inner.Len())
 
-	innerNext, _ := sp.inner.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
+	innerNext, _ := sp.inner.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyDown,
+	}))
 	assert.Same(t, sp.inner, innerNext, "down arrow should not dismiss the inner picker")
 
-	innerNext, innerCmd := sp.inner.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	innerNext, innerCmd := sp.inner.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.Nil(t, innerNext, "enter should dismiss the inner picker")
 	assert.NotNil(t, innerCmd)
 
@@ -60,7 +78,9 @@ func TestModel_SalesChannelPicker_FullRoutingFlow(t *testing.T) {
 		overview: NewOverviewModel(t.Context(), "local", "http://localhost:8000", "", "", "/tmp/project", nil, nil),
 		watchers: make(map[string]*watcherHandle),
 	}
-	shell := app.New(app.Options{DisableDefaultKeys: true})
+	shell := app.New(app.Options{
+		DisableDefaultKeys: true,
+	})
 	m.host = shell
 	shell.SetContent(m)
 
@@ -69,12 +89,21 @@ func TestModel_SalesChannelPicker_FullRoutingFlow(t *testing.T) {
 
 	_, _ = shell.Update(salesChannelsLoadedMsg{
 		channels: []salesChannelEntry{
-			{id: "sc1", name: "Main", domain: "https://main.test", theme: &adminSdk.Theme{Id: "theme-main"}},
+			{
+				id:     "sc1",
+				name:   "Main",
+				domain: "https://main.test",
+				theme: &adminSdk.Theme{
+					Id: "theme-main",
+				},
+			},
 		},
 	})
 	assert.NotNil(t, sp.inner)
 
-	_, cmd := shell.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	_, cmd := shell.Update(tea.KeyPressMsg(tea.Key{
+		Code: tea.KeyEnter,
+	}))
 	assert.NotNil(t, cmd, "enter on the inner picker should yield a cmd")
 
 	innerMsg := cmd()
@@ -106,7 +135,9 @@ func TestSalesChannelPicker_ExitWhileLoading(t *testing.T) {
 		sp := newSalesChannelPicker(t.Context(), nil)
 		assert.Nil(t, sp.inner, "inner picker should not exist before channels load")
 
-		next, cmd := sp.Update(tea.KeyPressMsg(tea.Key{Code: key}))
+		next, cmd := sp.Update(tea.KeyPressMsg(tea.Key{
+			Code: key,
+		}))
 		assert.Nil(t, next, "%v should dismiss the picker while loading", key)
 		assert.NotNil(t, cmd)
 
@@ -117,7 +148,10 @@ func TestSalesChannelPicker_ExitWhileLoading(t *testing.T) {
 
 	// 'q' is also accepted as an exit key.
 	sp := newSalesChannelPicker(t.Context(), nil)
-	next, cmd := sp.Update(tea.KeyPressMsg(tea.Key{Code: 'q', Text: "q"}))
+	next, cmd := sp.Update(tea.KeyPressMsg(tea.Key{
+		Code: 'q',
+		Text: "q",
+	}))
 	assert.Nil(t, next)
 	res, ok := cmd().(salesChannelPickerResultMsg)
 	assert.True(t, ok)

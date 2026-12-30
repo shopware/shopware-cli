@@ -45,13 +45,17 @@ func TestPreparationCancellationWarnsBeforeRemoteFinishes(t *testing.T) {
 			remote, server := io.Pipe()
 			t.Cleanup(func() { assert.NoError(t, remote.Close()) })
 			t.Cleanup(func() { assert.NoError(t, server.Close()) })
-			stdin := &cancellationWriter{cancel: cancel}
+			stdin := &cancellationWriter{
+				cancel: cancel,
+			}
 			warnings := make(chan string, 1)
 			done := make(chan error, 1)
 			go func() {
 				_, err := exchangeSSHDeployment(ctx, stdin,
 					bufio.NewReader(io.MultiReader(strings.NewReader("CACHED id\nPREPARE id\n"), remote)),
-					nil, sshRolloutInput{Reference: "id"}, cancellationWarningWriter{warnings})
+					nil, sshRolloutInput{
+						Reference: "id",
+					}, cancellationWarningWriter{warnings})
 				done <- err
 			}()
 

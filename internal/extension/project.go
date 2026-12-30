@@ -388,7 +388,10 @@ func addExtensionsByComposer(ctx context.Context, project string) ([]Extension, 
 
 			ext, err := GetExtensionByFolder(ctx, folder)
 			if err != nil {
-				loadErrors = append(loadErrors, &ComposerPackageError{Package: pkg.Name, Err: err})
+				loadErrors = append(loadErrors, &ComposerPackageError{
+					Package: pkg.Name,
+					Err:     err,
+				})
 				continue
 			}
 

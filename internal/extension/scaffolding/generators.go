@@ -110,17 +110,44 @@ import './module/swag-example';
 
 	return output{
 		Files: []file{
-			{Path: adminSrcPath + "module/swag-example/index.js", Stub: "stubs/add/admin_module.js", Raw: true},
-			{Path: listPath + "index.js", Stub: "stubs/add/admin_component_index.js", Raw: true},
-			{Path: listPath + "swag-example-list.html.twig", Stub: "stubs/add/admin_component_template.html.twig", Raw: true},
-			{Path: listPath + "swag-example-list.scss", Stub: "stubs/add/admin_component_styling.scss", Raw: true},
-			{Path: adminSrcPath + "snippet/en.json", Stub: "stubs/add/admin_snippet.json", Raw: true},
-			{Path: adminSrcPath + "snippet/de.json", Stub: "stubs/add/admin_snippet.json", Raw: true},
+			{
+				Path: adminSrcPath + "module/swag-example/index.js",
+				Stub: "stubs/add/admin_module.js",
+				Raw:  true,
+			},
+			{
+				Path: listPath + "index.js",
+				Stub: "stubs/add/admin_component_index.js",
+				Raw:  true,
+			},
+			{
+				Path: listPath + "swag-example-list.html.twig",
+				Stub: "stubs/add/admin_component_template.html.twig",
+				Raw:  true,
+			},
+			{
+				Path: listPath + "swag-example-list.scss",
+				Stub: "stubs/add/admin_component_styling.scss",
+				Raw:  true,
+			},
+			{
+				Path: adminSrcPath + "snippet/en.json",
+				Stub: "stubs/add/admin_snippet.json",
+				Raw:  true,
+			},
+			{
+				Path: adminSrcPath + "snippet/de.json",
+				Stub: "stubs/add/admin_snippet.json",
+				Raw:  true,
+			},
 		},
 		// Shopware creates main.js instead of appending to it, which drops the
 		// import as soon as the plugin already has an entry point. Appending
 		// keeps the module reachable without touching the existing code.
-		Snippets: []snippet{{Path: adminSrcPath + "main.js", Content: moduleImport}},
+		Snippets: []snippet{{
+			Path:    adminSrcPath + "main.js",
+			Content: moduleImport,
+		}},
 	}, nil
 }
 
@@ -132,7 +159,11 @@ func buildCommand(plugin PluginInfo, _ []string) (output, error) {
 
 	return output{
 		Files: []file{
-			{Path: "src/Command/ExampleCommand.php", Stub: "stubs/add/command.php.tmpl", Data: plugin.data()},
+			{
+				Path: "src/Command/ExampleCommand.php",
+				Stub: "stubs/add/command.php.tmpl",
+				Data: plugin.data(),
+			},
 		},
 		Snippets: []snippet{servicesSnippet(fmt.Sprintf(service, plugin.Namespace))},
 	}, nil
@@ -141,7 +172,11 @@ func buildCommand(plugin PluginInfo, _ []string) (output, error) {
 func buildCustomFieldset(_ PluginInfo, _ []string) (output, error) {
 	return output{
 		Files: []file{
-			{Path: "src/Resources/config/custom-fields.xml", Stub: "stubs/add/custom_fields.xml", Raw: true},
+			{
+				Path: "src/Resources/config/custom-fields.xml",
+				Stub: "stubs/add/custom_fields.xml",
+				Raw:  true,
+			},
 		},
 	}, nil
 }
@@ -154,7 +189,11 @@ func buildEventSubscriber(plugin PluginInfo, _ []string) (output, error) {
 
 	return output{
 		Files: []file{
-			{Path: "src/Subscriber/MySubscriber.php", Stub: "stubs/add/event_subscriber.php.tmpl", Data: plugin.data()},
+			{
+				Path: "src/Subscriber/MySubscriber.php",
+				Stub: "stubs/add/event_subscriber.php.tmpl",
+				Data: plugin.data(),
+			},
 		},
 		Snippets: []snippet{servicesSnippet(fmt.Sprintf(service, plugin.Namespace))},
 	}, nil
@@ -172,17 +211,32 @@ PluginManager.register('ExamplePlugin', ExamplePlugin, '[data-example-plugin]');
 
 	return output{
 		Files: []file{
-			{Path: storefrontPath + "example-plugin/example-plugin.plugin.js", Stub: "stubs/add/javascript_plugin.js", Raw: true},
-			{Path: viewsPath + "page/content/index.html.twig", Stub: "stubs/add/javascript_plugin_template.html.twig", Raw: true},
+			{
+				Path: storefrontPath + "example-plugin/example-plugin.plugin.js",
+				Stub: "stubs/add/javascript_plugin.js",
+				Raw:  true,
+			},
+			{
+				Path: viewsPath + "page/content/index.html.twig",
+				Stub: "stubs/add/javascript_plugin_template.html.twig",
+				Raw:  true,
+			},
 		},
-		Snippets: []snippet{{Path: storefrontPath + "main.js", Content: pluginRegistration}},
+		Snippets: []snippet{{
+			Path:    storefrontPath + "main.js",
+			Content: pluginRegistration,
+		}},
 	}, nil
 }
 
 func buildPluginConfig(_ PluginInfo, _ []string) (output, error) {
 	return output{
 		Files: []file{
-			{Path: "src/Resources/config/config.xml", Stub: "stubs/add/plugin_config.xml", Raw: true},
+			{
+				Path: "src/Resources/config/config.xml",
+				Stub: "stubs/add/plugin_config.xml",
+				Raw:  true,
+			},
 		},
 	}, nil
 }
@@ -201,8 +255,16 @@ func buildScheduledTask(plugin PluginInfo, _ []string) (output, error) {
 
 	return output{
 		Files: []file{
-			{Path: "src/ScheduledTask/ExampleTask.php", Stub: "stubs/add/scheduled_task.php.tmpl", Data: plugin.data()},
-			{Path: "src/ScheduledTask/ExampleTaskHandler.php", Stub: "stubs/add/scheduled_task_handler.php.tmpl", Data: plugin.data()},
+			{
+				Path: "src/ScheduledTask/ExampleTask.php",
+				Stub: "stubs/add/scheduled_task.php.tmpl",
+				Data: plugin.data(),
+			},
+			{
+				Path: "src/ScheduledTask/ExampleTaskHandler.php",
+				Stub: "stubs/add/scheduled_task_handler.php.tmpl",
+				Data: plugin.data(),
+			},
 		},
 		Snippets: []snippet{servicesSnippet(fmt.Sprintf(service, plugin.Namespace))},
 	}, nil
@@ -225,9 +287,21 @@ func buildStoreAPIRoute(plugin PluginInfo, _ []string) (output, error) {
 
 	return output{
 		Files: []file{
-			{Path: salesChannelPath + "AbstractExampleRoute.php", Stub: "stubs/add/store_api_abstract_route.php.tmpl", Data: plugin.data()},
-			{Path: salesChannelPath + "ExampleRoute.php", Stub: "stubs/add/store_api_route.php.tmpl", Data: plugin.data()},
-			{Path: salesChannelPath + "ExampleRouteResponse.php", Stub: "stubs/add/store_api_response.php.tmpl", Data: plugin.data()},
+			{
+				Path: salesChannelPath + "AbstractExampleRoute.php",
+				Stub: "stubs/add/store_api_abstract_route.php.tmpl",
+				Data: plugin.data(),
+			},
+			{
+				Path: salesChannelPath + "ExampleRoute.php",
+				Stub: "stubs/add/store_api_route.php.tmpl",
+				Data: plugin.data(),
+			},
+			{
+				Path: salesChannelPath + "ExampleRouteResponse.php",
+				Stub: "stubs/add/store_api_response.php.tmpl",
+				Data: plugin.data(),
+			},
 		},
 		Snippets: []snippet{
 			servicesSnippet(fmt.Sprintf(service, plugin.Namespace)),
@@ -249,8 +323,16 @@ func buildStorefrontController(plugin PluginInfo, _ []string) (output, error) {
 
 	return output{
 		Files: []file{
-			{Path: "src/Storefront/Controller/ExampleController.php", Stub: "stubs/add/storefront_controller.php.tmpl", Data: plugin.data()},
-			{Path: viewsPath + "page/example.html.twig", Stub: "stubs/add/storefront_template.html.twig", Raw: true},
+			{
+				Path: "src/Storefront/Controller/ExampleController.php",
+				Stub: "stubs/add/storefront_controller.php.tmpl",
+				Data: plugin.data(),
+			},
+			{
+				Path: viewsPath + "page/example.html.twig",
+				Stub: "stubs/add/storefront_template.html.twig",
+				Raw:  true,
+			},
 		},
 		Snippets: []snippet{
 			servicesSnippet(fmt.Sprintf(service, plugin.Namespace)),
@@ -297,9 +379,21 @@ func buildEntity(plugin PluginInfo, entities []string) (output, error) {
 		}
 
 		out.Files = append(out.Files,
-			file{Path: contentPath + entity + "Entity.php", Stub: "stubs/add/entity.php.tmpl", Data: data},
-			file{Path: contentPath + entity + "Definition.php", Stub: "stubs/add/entity_definition.php.tmpl", Data: data},
-			file{Path: contentPath + entity + "Collection.php", Stub: "stubs/add/entity_collection.php.tmpl", Data: data},
+			file{
+				Path: contentPath + entity + "Entity.php",
+				Stub: "stubs/add/entity.php.tmpl",
+				Data: data,
+			},
+			file{
+				Path: contentPath + entity + "Definition.php",
+				Stub: "stubs/add/entity_definition.php.tmpl",
+				Data: data,
+			},
+			file{
+				Path: contentPath + entity + "Collection.php",
+				Stub: "stubs/add/entity_collection.php.tmpl",
+				Data: data,
+			},
 			migration,
 		)
 
@@ -345,11 +439,21 @@ func (p PluginInfo) data() templateData {
 }
 
 func servicesSnippet(content string) snippet {
-	return snippet{Path: servicesPath, Content: content, Intro: servicesIntro, Outro: configOutro}
+	return snippet{
+		Path:    servicesPath,
+		Content: content,
+		Intro:   servicesIntro,
+		Outro:   configOutro,
+	}
 }
 
 func routesSnippet(content string) snippet {
-	return snippet{Path: routesPath, Content: content, Intro: routesIntro, Outro: configOutro}
+	return snippet{
+		Path:    routesPath,
+		Content: content,
+		Intro:   routesIntro,
+		Outro:   configOutro,
+	}
 }
 
 // tableName turns a PascalCase name into snake_case for tables and task names.

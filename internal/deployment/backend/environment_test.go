@@ -17,11 +17,23 @@ import (
 )
 
 func TestSelectEnvironment(t *testing.T) {
-	cfg := &shop.Config{Environments: map[string]*shop.EnvironmentConfig{
-		"staging": {Type: "ssh"}, "production": {Type: "ssh"},
-		"local": {Type: "local"}, "docker": {Type: "docker"},
-		"implicit-local": {}, "unknown": {Type: "unknown"}, "empty": nil,
-	}}
+	cfg := &shop.Config{
+		Environments: map[string]*shop.EnvironmentConfig{
+			"staging": {
+				Type: "ssh",
+			}, "production": {
+				Type: "ssh",
+			},
+			"local": {
+				Type: "local",
+			}, "docker": {
+				Type: "docker",
+			},
+			"implicit-local": {}, "unknown": {
+				Type: "unknown",
+			}, "empty": nil,
+		},
+	}
 	selected, err := selectEnvironment(t.Context(), cfg, func(names []string) (string, error) {
 		assert.Equal(t, []string{"production", "staging"}, names)
 		return names[1], nil
@@ -33,7 +45,9 @@ func TestSelectEnvironment(t *testing.T) {
 func TestSelectEnvironmentStopsBeforeDeployment(t *testing.T) {
 	for _, pickErr := range []error{huh.ErrUserAborted, errors.New("terminal unavailable")} {
 		selected, err := selectEnvironment(t.Context(), &shop.Config{
-			Environments: map[string]*shop.EnvironmentConfig{"production": {Type: "ssh"}},
+			Environments: map[string]*shop.EnvironmentConfig{"production": {
+				Type: "ssh",
+			}},
 		}, func([]string) (string, error) { return "production", pickErr })
 		require.ErrorIs(t, err, pickErr)
 		assert.Empty(t, selected)
@@ -41,9 +55,15 @@ func TestSelectEnvironmentStopsBeforeDeployment(t *testing.T) {
 }
 
 func TestSelectEnvironmentFiltersByTypeInsteadOfName(t *testing.T) {
-	selected, err := selectEnvironment(t.Context(), &shop.Config{Environments: map[string]*shop.EnvironmentConfig{
-		"local": {Type: "ssh"}, "production": {Type: "docker"},
-	}}, func(names []string) (string, error) {
+	selected, err := selectEnvironment(t.Context(), &shop.Config{
+		Environments: map[string]*shop.EnvironmentConfig{
+			"local": {
+				Type: "ssh",
+			}, "production": {
+				Type: "docker",
+			},
+		},
+	}, func(names []string) (string, error) {
 		require.Equal(t, []string{"local"}, names)
 		return names[0], nil
 	})
@@ -52,9 +72,15 @@ func TestSelectEnvironmentFiltersByTypeInsteadOfName(t *testing.T) {
 }
 
 func TestSelectEnvironmentWithoutChoices(t *testing.T) {
-	_, err := selectEnvironment(t.Context(), &shop.Config{Environments: map[string]*shop.EnvironmentConfig{
-		"local": {Type: "local"}, "docker": {Type: "docker"},
-	}}, func([]string) (string, error) {
+	_, err := selectEnvironment(t.Context(), &shop.Config{
+		Environments: map[string]*shop.EnvironmentConfig{
+			"local": {
+				Type: "local",
+			}, "docker": {
+				Type: "docker",
+			},
+		},
+	}, func([]string) (string, error) {
 		t.Fatal("must not prompt without environments")
 		return "", nil
 	})

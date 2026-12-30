@@ -94,7 +94,9 @@ func buildCompose(e *Environment) composeFile {
 	// Traefik also runs on, declared here so compose does not try to create it.
 	if e.proxy != nil {
 		file.Networks = yamlMap[composeExternalNetwork]{}.
-			set(e.proxy.NetworkName, composeExternalNetwork{External: true})
+			set(e.proxy.NetworkName, composeExternalNetwork{
+				External: true,
+			})
 	}
 
 	return file

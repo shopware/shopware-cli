@@ -121,7 +121,12 @@ func New(opts Options) *App {
 		a.keys.Bind(DefaultQuitBindings()...)
 	}
 	if len(opts.QuitKeys) > 0 {
-		a.keys.Bind(Binding{Keys: opts.QuitKeys, Command: CmdQuit, Help: "quit", Global: true})
+		a.keys.Bind(Binding{
+			Keys:    opts.QuitKeys,
+			Command: CmdQuit,
+			Help:    "quit",
+			Global:  true,
+		})
 	}
 	a.keys.Bind(opts.Bindings...)
 
@@ -193,7 +198,11 @@ func (a *App) SetContent(c Content) {
 func (a *App) RegisterCommand(c Command, keys ...string) {
 	a.commands.Register(c)
 	if len(keys) > 0 {
-		a.keys.Bind(Binding{Keys: keys, Command: c.ID, Help: c.Title})
+		a.keys.Bind(Binding{
+			Keys:    keys,
+			Command: c.ID,
+			Help:    c.Title,
+		})
 	}
 }
 

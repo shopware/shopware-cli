@@ -30,7 +30,9 @@ func (s *stubDevExecutor) StartEnvironment(ctx context.Context) error {
 func newPortConflictFlagCommand(t *testing.T, mode string) *cobra.Command {
 	t.Helper()
 
-	cmd := &cobra.Command{Use: "dev"}
+	cmd := &cobra.Command{
+		Use: "dev",
+	}
 	cmd.Flags().String("on-port-conflict", mode, "")
 	cmd.SetContext(t.Context())
 	return cmd
@@ -38,8 +40,10 @@ func newPortConflictFlagCommand(t *testing.T, mode string) *cobra.Command {
 
 func TestDevStart_OnPortConflictFlagValidation(t *testing.T) {
 	env := &devEnvironment{
-		cfg:      &shop.Config{},
-		executor: &stubDevExecutor{startErr: errors.New("must not be reached")},
+		cfg: &shop.Config{},
+		executor: &stubDevExecutor{
+			startErr: errors.New("must not be reached"),
+		},
 	}
 
 	err := env.start(newPortConflictFlagCommand(t, "bogus"))
@@ -50,7 +54,9 @@ func TestDevStart_OnPortConflictFlagValidation(t *testing.T) {
 func TestDevStart_ValidPortConflictModeStartsEnvironment(t *testing.T) {
 	startErr := errors.New("start failed")
 	env := &devEnvironment{
-		executor: &stubDevExecutor{startErr: startErr},
+		executor: &stubDevExecutor{
+			startErr: startErr,
+		},
 	}
 
 	for _, mode := range []string{portConflictModeFail, portConflictModeRandom} {

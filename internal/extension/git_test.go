@@ -103,9 +103,15 @@ func TestGitCopyFolderOutsideGitRepository(t *testing.T) {
 		name     string
 		gitTrace string
 	}{
-		{name: "plain", gitTrace: ""},
+		{
+			name:     "plain",
+			gitTrace: "",
+		},
 		// Git writes trace lines to stderr before its error.
-		{name: "with GIT_TRACE", gitTrace: "1"},
+		{
+			name:     "with GIT_TRACE",
+			gitTrace: "1",
+		},
 	}
 
 	for _, tc := range cases {

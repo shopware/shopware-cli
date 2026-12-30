@@ -12,13 +12,26 @@ import (
 )
 
 func TestMissingImageIsPulledWithProgress(t *testing.T) {
-	host := &fakeHost{replies: map[string]reply{
-		"image": {exitCode: 1, stderr: "No such image"},
-		"pull":  {stdout: "Pulling layers\n"},
-	}}
+	host := &fakeHost{
+		replies: map[string]reply{
+			"image": {
+				exitCode: 1,
+				stderr:   "No such image",
+			},
+			"pull": {
+				stdout: "Pulling layers\n",
+			},
+		},
+	}
 	var progress bytes.Buffer
 
-	_, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "true"}, runtime.Options{Stderr: &progress})
+	_, err := run(t, host, docker.Options{
+		Image: "tools:1",
+	}, runtime.Command{
+		Name: "true",
+	}, runtime.Options{
+		Stderr: &progress,
+	})
 
 	require.NoError(t, err)
 	pulled := host.called("pull")
@@ -31,7 +44,11 @@ func TestOptionLikeImageNeverReachesTheEngine(t *testing.T) {
 	for _, image := range []string{"", "--privileged", "-v=/:/host"} {
 		host := &fakeHost{}
 
-		_, err := docker.New(host, docker.Options{Image: image}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+		_, err := docker.New(host, docker.Options{
+			Image: image,
+		}).Start(t.Context(), runtime.Command{
+			Name: "true",
+		}, runtime.Options{})
 
 		require.Error(t, err, image)
 		assert.Empty(t, host.calls, image)
@@ -41,19 +58,35 @@ func TestOptionLikeImageNeverReachesTheEngine(t *testing.T) {
 func TestPresentImageIsNotPulled(t *testing.T) {
 	host := &fakeHost{}
 
-	_, err := run(t, host, docker.Options{Image: "tools:1"}, runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := run(t, host, docker.Options{
+		Image: "tools:1",
+	}, runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.NoError(t, err)
 	assert.Empty(t, host.called("pull"))
 }
 
 func TestUnreachableEngineIsNotAMissingImage(t *testing.T) {
-	host := &fakeHost{replies: map[string]reply{
-		"image":   {exitCode: 1, stderr: "cannot connect"},
-		"version": {exitCode: 1, stderr: "cannot connect"},
-	}}
+	host := &fakeHost{
+		replies: map[string]reply{
+			"image": {
+				exitCode: 1,
+				stderr:   "cannot connect",
+			},
+			"version": {
+				exitCode: 1,
+				stderr:   "cannot connect",
+			},
+		},
+	}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.Error(t, err)
 	assert.Empty(t, host.called("pull"))
@@ -61,12 +94,24 @@ func TestUnreachableEngineIsNotAMissingImage(t *testing.T) {
 }
 
 func TestFailedPullCreatesNoContainer(t *testing.T) {
-	host := &fakeHost{replies: map[string]reply{
-		"image": {exitCode: 1, stderr: "No such image"},
-		"pull":  {exitCode: 1, stderr: "manifest unknown"},
-	}}
+	host := &fakeHost{
+		replies: map[string]reply{
+			"image": {
+				exitCode: 1,
+				stderr:   "No such image",
+			},
+			"pull": {
+				exitCode: 1,
+				stderr:   "manifest unknown",
+			},
+		},
+	}
 
-	_, err := docker.New(host, docker.Options{Image: "tools:1"}).Start(t.Context(), runtime.Command{Name: "true"}, runtime.Options{})
+	_, err := docker.New(host, docker.Options{
+		Image: "tools:1",
+	}).Start(t.Context(), runtime.Command{
+		Name: "true",
+	}, runtime.Options{})
 
 	require.ErrorContains(t, err, "manifest unknown")
 	assert.Empty(t, host.called("create"))

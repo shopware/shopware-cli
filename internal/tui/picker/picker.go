@@ -119,13 +119,23 @@ func (o *Overlay) Update(msg tea.Msg) (app.Overlay, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		switch app.KeyString(key) {
 		case tui.KeyEsc:
-			return nil, app.Emit(ResultMsg{Key: o.key, Cancelled: true})
+			return nil, app.Emit(ResultMsg{
+				Key:       o.key,
+				Cancelled: true,
+			})
 		case tui.KeyEnter:
 			item, index, ok := o.list.Selected()
 			if !ok {
-				return nil, app.Emit(ResultMsg{Key: o.key, Cancelled: true})
+				return nil, app.Emit(ResultMsg{
+					Key:       o.key,
+					Cancelled: true,
+				})
 			}
-			return nil, app.Emit(ResultMsg{Key: o.key, Value: item.Value, Index: index})
+			return nil, app.Emit(ResultMsg{
+				Key:   o.key,
+				Value: item.Value,
+				Index: index,
+			})
 		}
 	}
 
@@ -136,7 +146,11 @@ func (o *Overlay) Update(msg tea.Msg) (app.Overlay, tea.Cmd) {
 
 // View implements app.Overlay.
 func (o *Overlay) View(width, height int) string {
-	modal := tui.NewModal(tui.ModalOptions{MaxWidth: o.maxWidth, AreaWidth: width, AreaHeight: height})
+	modal := tui.NewModal(tui.ModalOptions{
+		MaxWidth:   o.maxWidth,
+		AreaWidth:  width,
+		AreaHeight: height,
+	})
 
 	var b strings.Builder
 	b.WriteString(lipgloss.NewStyle().Bold(true).Foreground(tui.BrandColor).Render(o.title))
@@ -148,9 +162,18 @@ func (o *Overlay) View(width, height int) string {
 	b.WriteString(o.list.View(modal.ContentWidth()))
 	b.WriteString("\n\n")
 	b.WriteString(tui.ShortcutBar(
-		tui.Shortcut{Key: "↑/↓", Label: "Choose"},
-		tui.Shortcut{Key: "enter", Label: "Confirm"},
-		tui.Shortcut{Key: "esc", Label: "Cancel"},
+		tui.Shortcut{
+			Key:   "↑/↓",
+			Label: "Choose",
+		},
+		tui.Shortcut{
+			Key:   "enter",
+			Label: "Confirm",
+		},
+		tui.Shortcut{
+			Key:   "esc",
+			Label: "Cancel",
+		},
 	))
 
 	return modal.Render(b.String())

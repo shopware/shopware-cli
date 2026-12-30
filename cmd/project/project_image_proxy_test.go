@@ -128,7 +128,11 @@ func TestImageProxySVG(t *testing.T) {
 		server := httptest.NewServer(makeProxyStack(t, upstreamURL))
 		defer server.Close()
 
-		client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+		client := &http.Client{
+			Transport: &http.Transport{
+				DisableCompression: true,
+			},
+		}
 		req, _ := http.NewRequestWithContext(t.Context(), "GET", server.URL+"/test.svg", nil)
 		req.Header.Set("Accept-Encoding", "gzip")
 		resp, err := client.Do(req)
@@ -157,7 +161,11 @@ func TestImageProxySVG(t *testing.T) {
 		server := httptest.NewServer(makeProxyStack(t, upstreamURL))
 		defer server.Close()
 
-		client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+		client := &http.Client{
+			Transport: &http.Transport{
+				DisableCompression: true,
+			},
+		}
 		req, _ := http.NewRequestWithContext(t.Context(), "GET", server.URL+"/test.svg", nil)
 		resp, err := client.Do(req)
 		assert.NoError(t, err)
@@ -202,7 +210,11 @@ func TestImageProxySVG(t *testing.T) {
 		server := httptest.NewServer(makeProxyStack(t, upstreamURL))
 		defer server.Close()
 
-		client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+		client := &http.Client{
+			Transport: &http.Transport{
+				DisableCompression: true,
+			},
+		}
 
 		// First request: cache miss
 		req, _ := http.NewRequestWithContext(t.Context(), "GET", server.URL+"/test.svg", nil)
@@ -236,7 +248,11 @@ func TestImageProxySVG(t *testing.T) {
 		server := httptest.NewServer(makeProxyStack(t, upstreamURL))
 		defer server.Close()
 
-		client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+		client := &http.Client{
+			Transport: &http.Transport{
+				DisableCompression: true,
+			},
+		}
 		req, _ := http.NewRequestWithContext(t.Context(), "GET", server.URL+"/test.png", nil)
 		req.Header.Set("Accept-Encoding", "gzip")
 		resp, err := client.Do(req)
@@ -268,7 +284,11 @@ func TestImageProxySVG(t *testing.T) {
 		server := httptest.NewServer(makeProxyStack(t, upstreamURL))
 		defer server.Close()
 
-		client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+		client := &http.Client{
+			Transport: &http.Transport{
+				DisableCompression: true,
+			},
+		}
 		req, _ := http.NewRequestWithContext(t.Context(), "GET", server.URL+"/test.svg", nil)
 		req.Header.Set("Accept-Encoding", "gzip")
 		resp, err := client.Do(req)
@@ -301,7 +321,11 @@ func TestImageProxySVG(t *testing.T) {
 		server := httptest.NewServer(makeProxyStack(t, upstreamURL))
 		defer server.Close()
 
-		client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+		client := &http.Client{
+			Transport: &http.Transport{
+				DisableCompression: true,
+			},
+		}
 		req, _ := http.NewRequestWithContext(t.Context(), "GET", server.URL+"/small.svg", nil)
 		req.Header.Set("Accept-Encoding", "gzip")
 		resp, err := client.Do(req)
@@ -325,7 +349,11 @@ func TestImageProxySVG(t *testing.T) {
 		server := httptest.NewServer(makeProxyStack(t, upstreamURL))
 		defer server.Close()
 
-		client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+		client := &http.Client{
+			Transport: &http.Transport{
+				DisableCompression: true,
+			},
+		}
 		req, _ := http.NewRequestWithContext(t.Context(), "GET", server.URL+"/test.svg", nil)
 		req.Header.Set("Accept-Encoding", "gzip, deflate, br, zstd")
 		req.Header.Set("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8")
@@ -353,9 +381,21 @@ func TestResolveImageProxySetupReportsFailedStep(t *testing.T) {
 		flagURL   string
 		step      string
 	}{
-		{name: "unreadable config", config: "image_proxy: [", step: imageProxyStepReadConfig},
-		{name: "missing upstream URL", hasPublic: true, step: imageProxyStepUpstreamURL},
-		{name: "missing public folder", flagURL: "https://example.com", step: imageProxyStepPublicFolder},
+		{
+			name:   "unreadable config",
+			config: "image_proxy: [",
+			step:   imageProxyStepReadConfig,
+		},
+		{
+			name:      "missing upstream URL",
+			hasPublic: true,
+			step:      imageProxyStepUpstreamURL,
+		},
+		{
+			name:    "missing public folder",
+			flagURL: "https://example.com",
+			step:    imageProxyStepPublicFolder,
+		},
 	}
 
 	for _, tc := range cases {

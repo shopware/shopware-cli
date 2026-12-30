@@ -58,8 +58,14 @@ func TestOverviewBackgroundProcessesSection(t *testing.T) {
 	assert.NotContains(t, m.View(m.width, m.height), "Background processing")
 
 	m.background = []dockerpkg.BackgroundProcess{
-		{Name: "Queue worker", Running: true},
-		{Name: "Scheduled tasks", Running: false},
+		{
+			Name:    "Queue worker",
+			Running: true,
+		},
+		{
+			Name:    "Scheduled tasks",
+			Running: false,
+		},
 	}
 
 	for _, width := range []int{120, 80} { // two-column and stacked layouts
@@ -102,11 +108,21 @@ func TestServicesLoadedMsg(t *testing.T) {
 	m := NewOverviewModel(t.Context(), "docker", "http://localhost:8000", "", "", "/tmp/project", nil, nil)
 
 	services := []dockerpkg.DiscoveredService{
-		{Name: "Adminer", URL: "http://127.0.0.1:9080", Username: "root", Password: "root"},
-		{Name: "Shopware", URL: "http://localhost:8000"},
+		{
+			Name:     "Adminer",
+			URL:      "http://127.0.0.1:9080",
+			Username: "root",
+			Password: "root",
+		},
+		{
+			Name: "Shopware",
+			URL:  "http://localhost:8000",
+		},
 	}
 
-	updated, cmd := m.Update(servicesLoadedMsg{services: services})
+	updated, cmd := m.Update(servicesLoadedMsg{
+		services: services,
+	})
 	assert.Nil(t, cmd)
 	assert.False(t, updated.loading)
 	assert.Nil(t, updated.err)
@@ -119,7 +135,9 @@ func TestServicesLoadedMsg(t *testing.T) {
 func TestServicesLoadedMsg_UpdatesPortFromWebService(t *testing.T) {
 	m := NewOverviewModel(t.Context(), "docker", "http://127.0.0.1:8000", "", "", "/tmp/project", nil, nil)
 
-	updated, _ := m.Update(servicesLoadedMsg{webPort: 8002})
+	updated, _ := m.Update(servicesLoadedMsg{
+		webPort: 8002,
+	})
 	assert.Equal(t, "http://127.0.0.1:8002", updated.shopURL)
 	assert.Equal(t, "http://127.0.0.1:8002/admin", updated.adminURL)
 }
@@ -127,7 +145,9 @@ func TestServicesLoadedMsg_UpdatesPortFromWebService(t *testing.T) {
 func TestServicesLoadedMsg_KeepsCustomHostWhenUpdatingPort(t *testing.T) {
 	m := NewOverviewModel(t.Context(), "docker", "http://foo.localhost:8000", "", "", "/tmp/project", nil, nil)
 
-	updated, _ := m.Update(servicesLoadedMsg{webPort: 8002})
+	updated, _ := m.Update(servicesLoadedMsg{
+		webPort: 8002,
+	})
 	assert.Equal(t, "http://foo.localhost:8002", updated.shopURL)
 	assert.Equal(t, "http://foo.localhost:8002/admin", updated.adminURL)
 }
@@ -156,7 +176,9 @@ func TestResolveShopURL(t *testing.T) {
 func TestServicesLoadedMsg_WithError(t *testing.T) {
 	m := NewOverviewModel(t.Context(), "docker", "http://localhost:8000", "", "", "/tmp/project", nil, nil)
 
-	updated, _ := m.Update(servicesLoadedMsg{err: assert.AnError})
+	updated, _ := m.Update(servicesLoadedMsg{
+		err: assert.AnError,
+	})
 	assert.False(t, updated.loading)
 	assert.Error(t, updated.err)
 	assert.Empty(t, updated.services)
@@ -166,8 +188,16 @@ func TestViewShowsAccessTable(t *testing.T) {
 	m := NewOverviewModel(t.Context(), "docker", "http://localhost:8000", "admin", "shopware", "/tmp/project", nil, nil)
 	m.loading = false
 	m.services = []dockerpkg.DiscoveredService{
-		{Name: "Adminer", URL: "http://127.0.0.1:9080", Username: "root", Password: "root"},
-		{Name: "Mailpit", URL: "http://127.0.0.1:8025"},
+		{
+			Name:     "Adminer",
+			URL:      "http://127.0.0.1:9080",
+			Username: "root",
+			Password: "root",
+		},
+		{
+			Name: "Mailpit",
+			URL:  "http://127.0.0.1:8025",
+		},
 	}
 
 	for _, width := range []int{120, 80} { // two-column and stacked layouts
@@ -201,10 +231,12 @@ func TestRenderWatchers_DockerModeUsesConfiguredPorts(t *testing.T) {
 	cfg := &shop.Config{
 		Docker: &shop.ConfigDocker{
 			Services: shop.ConfigDockerServices{
-				dockerpkg.ServiceWeb: {Ports: dockerpkg.Ports{
-					dockerpkg.PortAdminWatcher:      15173,
-					dockerpkg.PortStorefrontWatcher: dockerpkg.PortDisabled,
-				}},
+				dockerpkg.ServiceWeb: {
+					Ports: dockerpkg.Ports{
+						dockerpkg.PortAdminWatcher:      15173,
+						dockerpkg.PortStorefrontWatcher: dockerpkg.PortDisabled,
+					},
+				},
 			},
 		},
 	}
@@ -226,7 +258,11 @@ func TestRenderWatchers_DockerModeUsesConfiguredPorts(t *testing.T) {
 func TestRenderWatchers_ProxyModeUsesSubdomains(t *testing.T) {
 	dir := t.TempDir()
 	writeComposerLock(t, dir, "^8.2")
-	env, err := dockerpkg.NewEnvironment(dir, dockerpkg.Options{Proxy: &dockerpkg.Proxy{Hostname: "my-shop.shopware.local"}})
+	env, err := dockerpkg.NewEnvironment(dir, dockerpkg.Options{
+		Proxy: &dockerpkg.Proxy{
+			Hostname: "my-shop.shopware.local",
+		},
+	})
 	require.NoError(t, err)
 
 	m := NewOverviewModel(t.Context(), executor.TypeDocker, "", "", "", dir, nil, &shop.Config{})
@@ -246,7 +282,11 @@ func TestSetEnvironmentStorefrontViteSeparatesShopLinkAndProbeURL(t *testing.T) 
 	t.Setenv("APP_ENV", "test")
 	dir := t.TempDir()
 	testhelper.WriteFile(t, filepath.Join(dir, "composer.lock"), testhelper.ComposerLock(
-		testhelper.LockPackage{Name: "shopware/core", Version: "v6.7.17.0", Require: map[string]string{"php": "^8.2"}},
+		testhelper.LockPackage{
+			Name:    "shopware/core",
+			Version: "v6.7.17.0",
+			Require: map[string]string{"php": "^8.2"},
+		},
 	))
 	packagePath := filepath.Join(dir, "vendor", "shopware", "storefront", "Resources", "app", "storefront", "package.json")
 	require.NoError(t, os.MkdirAll(filepath.Dir(packagePath), 0o755))
@@ -267,15 +307,23 @@ func TestSetEnvironmentStorefrontViteSeparatesShopLinkAndProbeURL(t *testing.T) 
 
 	t.Run("proxy mode", func(t *testing.T) {
 		env, err := dockerpkg.NewEnvironment(dir, dockerpkg.Options{
-			Proxy:              &dockerpkg.Proxy{Hostname: "vite-shop.shopware.local"},
+			Proxy: &dockerpkg.Proxy{
+				Hostname: "vite-shop.shopware.local",
+			},
 			StorefrontUsesVite: true,
 		})
 		require.NoError(t, err)
 
-		cfg := &shop.Config{Environments: map[string]*shop.EnvironmentConfig{
-			"local":   {URL: "https://local-shop.shopware.local"},
-			"staging": {URL: "https://staging-shop.shopware.local"},
-		}}
+		cfg := &shop.Config{
+			Environments: map[string]*shop.EnvironmentConfig{
+				"local": {
+					URL: "https://local-shop.shopware.local",
+				},
+				"staging": {
+					URL: "https://staging-shop.shopware.local",
+				},
+			},
+		}
 		m := NewOverviewModel(t.Context(), executor.TypeDocker, "https://staging-shop.shopware.local", "", "", dir, nil, cfg)
 		m.setEnvironment(env)
 
@@ -296,7 +344,9 @@ func TestRenderWatchers_LocalModeIgnoresDockerPorts(t *testing.T) {
 	cfg := &shop.Config{
 		Docker: &shop.ConfigDocker{
 			Services: shop.ConfigDockerServices{
-				dockerpkg.ServiceWeb: {Ports: dockerpkg.Ports{dockerpkg.PortAdminWatcher: dockerpkg.PortDisabled}},
+				dockerpkg.ServiceWeb: {
+					Ports: dockerpkg.Ports{dockerpkg.PortAdminWatcher: dockerpkg.PortDisabled},
+				},
 			},
 		},
 	}
@@ -314,7 +364,11 @@ func TestRenderWatchers_LocalModeIgnoresDockerPorts(t *testing.T) {
 func TestWatcherProxiedDetection(t *testing.T) {
 	dir := t.TempDir()
 	writeComposerLock(t, dir, "^8.2")
-	env, err := dockerpkg.NewEnvironment(dir, dockerpkg.Options{Proxy: &dockerpkg.Proxy{Hostname: "my-shop.shopware.local"}})
+	env, err := dockerpkg.NewEnvironment(dir, dockerpkg.Options{
+		Proxy: &dockerpkg.Proxy{
+			Hostname: "my-shop.shopware.local",
+		},
+	})
 	require.NoError(t, err)
 
 	m := NewOverviewModel(t.Context(), executor.TypeDocker, "", "", "", dir, nil, &shop.Config{})
@@ -327,7 +381,10 @@ func TestWatcherProxiedDetection(t *testing.T) {
 	assert.Empty(t, storefrontWatchOptions(dir, extension.StorefrontWatcherOptions{}).ProxyHostname, "not registered")
 
 	reg := proxy.Registry{}
-	reg.Upsert(proxy.ProjectEntry{ProjectRoot: proxy.CanonicalProjectRoot(dir), Hostname: "my-shop.shopware.local"})
+	reg.Upsert(proxy.ProjectEntry{
+		ProjectRoot: proxy.CanonicalProjectRoot(dir),
+		Hostname:    "my-shop.shopware.local",
+	})
 	require.NoError(t, reg.Save())
 	assert.Equal(t, "storefront-watch.my-shop.shopware.local", storefrontWatchOptions(dir, extension.StorefrontWatcherOptions{}).ProxyHostname)
 }
@@ -348,7 +405,10 @@ func TestProxyHealthChecks_OmittedWhenContextExpired(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	dir := t.TempDir()
 	reg := proxy.Registry{}
-	reg.Upsert(proxy.ProjectEntry{ProjectRoot: proxy.CanonicalProjectRoot(dir), Hostname: "my-shop.shopware.local"})
+	reg.Upsert(proxy.ProjectEntry{
+		ProjectRoot: proxy.CanonicalProjectRoot(dir),
+		Hostname:    "my-shop.shopware.local",
+	})
 	require.NoError(t, reg.Save())
 	require.NotEmpty(t, registeredHostname(dir))
 
@@ -359,22 +419,39 @@ func TestProxyHealthChecks_OmittedWhenContextExpired(t *testing.T) {
 }
 
 func TestRenderSecurityPlugin(t *testing.T) {
-	m := OverviewModel{securityPluginLoading: true}
+	m := OverviewModel{
+		securityPluginLoading: true,
+	}
 	assert.Contains(t, ansi.Strip(m.renderSecurityPlugin()), "checking")
 
-	m, _ = m.Update(securityPluginLoadedMsg{status: securityplugin.Status{State: securityplugin.StateMissing}})
+	m, _ = m.Update(securityPluginLoadedMsg{
+		status: securityplugin.Status{
+			State: securityplugin.StateMissing,
+		},
+	})
 	missing := ansi.Strip(m.renderSecurityPlugin())
-	assert.Contains(t, missing, securityplugin.Status{State: securityplugin.StateMissing}.Label())
+	assert.Contains(t, missing, securityplugin.Status{
+		State: securityplugin.StateMissing,
+	}.Label())
 	assert.Equal(t, 1+len(m.securityPlugin.NextSteps()), strings.Count(missing, "\n"), "a status that needs action is followed by its next steps")
 
-	upToDate := securityplugin.Status{State: securityplugin.StateUpToDate, Version: "2.0.27", Latest: "2.0.27"}
-	m, _ = m.Update(securityPluginLoadedMsg{status: upToDate})
+	upToDate := securityplugin.Status{
+		State:   securityplugin.StateUpToDate,
+		Version: "2.0.27",
+		Latest:  "2.0.27",
+	}
+	m, _ = m.Update(securityPluginLoadedMsg{
+		status: upToDate,
+	})
 	assert.Equal(t, 1, strings.Count(m.renderSecurityPlugin(), "\n"), "a status without a next step is a single row")
 	assert.Contains(t, ansi.Strip(m.renderShopSection()), upToDate.Label())
 }
 
 func TestShopwareVersionLoadedStartsSecurityPluginCheck(t *testing.T) {
-	m := OverviewModel{ctx: t.Context(), projectRoot: t.TempDir()}
+	m := OverviewModel{
+		ctx:         t.Context(),
+		projectRoot: t.TempDir(),
+	}
 
 	// Without a detectable version the plugin's presence is still checked.
 	_, cmd := m.Update(shopwareVersionLoadedMsg{})
@@ -388,7 +465,9 @@ func TestOverviewInstallWarningVisibleInBothLayouts(t *testing.T) {
 	warning := install.ClearPendingWarning(root, assert.AnError)
 
 	for _, width := range []int{200, 120} {
-		out := ansi.Strip(OverviewModel{installWarning: warning}.renderContent(width))
+		out := ansi.Strip(OverviewModel{
+			installWarning: warning,
+		}.renderContent(width))
 		assert.Contains(t, out, marker, "wide layout, width %d", width)
 	}
 
@@ -397,7 +476,9 @@ func TestOverviewInstallWarningVisibleInBothLayouts(t *testing.T) {
 	long := "/home/dev/a-rather-long-project-directory-name/with/many/nested/folders/shop"
 	longMarker := long + "/.shopware-cli/install/pending"
 	for _, width := range []int{60, 40} {
-		out := ansi.Strip(OverviewModel{installWarning: install.ClearPendingWarning(long, assert.AnError)}.renderContent(width))
+		out := ansi.Strip(OverviewModel{
+			installWarning: install.ClearPendingWarning(long, assert.AnError),
+		}.renderContent(width))
 		flat := strings.Join(strings.Fields(out), "")
 		assert.Contains(t, flat, longMarker, "narrow layout, width %d", width)
 	}

@@ -29,7 +29,9 @@ func newScssPlugin(ctx context.Context) api.Plugin {
 				logging.FromContext(ctx).Fatalln(err)
 			}
 
-			build.OnLoad(api.OnLoadOptions{Filter: `\.scss`},
+			build.OnLoad(api.OnLoadOptions{
+				Filter: `\.scss`,
+			},
 				func(args api.OnLoadArgs) (api.OnLoadResult, error) {
 					content, err := os.ReadFile(args.Path)
 					if err != nil {

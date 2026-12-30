@@ -21,14 +21,22 @@ func TestPrettierInvocation(t *testing.T) {
 			dryRun := mode != "write"
 			fake := newFakeRuntime(func(runtime.Command) runtimetest.Reply {
 				if dryRun {
-					return runtimetest.Reply{Stdout: "file.js\n", ExitCode: 1}
+					return runtimetest.Reply{
+						Stdout:   "file.js\n",
+						ExitCode: 1,
+					}
 				}
-				return runtimetest.Reply{Stdout: "file.js 1ms\n"}
+				return runtimetest.Reply{
+					Stdout: "file.js 1ms\n",
+				}
 			})
 			root := t.TempDir()
 			ignorePath := filepath.Join(root, ".prettierignore")
 			require.NoError(t, os.WriteFile(ignorePath, []byte("user ignore rules"), 0o644))
-			config := ToolConfig{RootDir: root, SourceDirectories: []string{root}}
+			config := ToolConfig{
+				RootDir:           root,
+				SourceDirectories: []string{root},
+			}
 			var result validation.ToolReport
 			if mode == "check" {
 				result = runCheckTool(t, fake, Prettier{}, config)
@@ -64,15 +72,28 @@ func TestPrettierCheckOutcomes(t *testing.T) {
 		code         int
 		failed       bool
 	}{
-		{name: "clean"},
-		{name: "execution failure", output: "diagnostic", code: 2, failed: true},
+		{
+			name: "clean",
+		},
+		{
+			name:   "execution failure",
+			output: "diagnostic",
+			code:   2,
+			failed: true,
+		},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			fake := newFakeRuntime(func(runtime.Command) runtimetest.Reply {
-				return runtimetest.Reply{Stdout: scenario.output, ExitCode: scenario.code}
+				return runtimetest.Reply{
+					Stdout:   scenario.output,
+					ExitCode: scenario.code,
+				}
 			})
 			root := t.TempDir()
-			result := runCheckTool(t, fake, Prettier{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}})
+			result := runCheckTool(t, fake, Prettier{}, ToolConfig{
+				RootDir:           root,
+				SourceDirectories: []string{root},
+			})
 			assert.Equal(t, scenario.failed, len(result.Errors) > 0)
 			assert.Empty(t, result.Findings)
 			if scenario.failed {
@@ -95,14 +116,22 @@ func TestPHPStanInvocation(t *testing.T) {
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			fake := newFakeRuntime(func(runtime.Command) runtimetest.Reply {
-				return runtimetest.Reply{Stdout: scenario.stdout, Stderr: scenario.stderr, ExitCode: scenario.code}
+				return runtimetest.Reply{
+					Stdout:   scenario.stdout,
+					Stderr:   scenario.stderr,
+					ExitCode: scenario.code,
+				}
 			})
 			root := t.TempDir()
 			require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte("{}"), 0o644))
 			installedDir := filepath.Join(root, "vendor", "composer")
 			require.NoError(t, os.MkdirAll(installedDir, 0o755))
 			require.NoError(t, os.WriteFile(filepath.Join(installedDir, "installed.json"), []byte(`{"packages":[{"name":"shopware/core","version":"6.7.1.0"}]}`), 0o644))
-			result := runCheckTool(t, fake, PhpStan{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}, IsProject: true})
+			result := runCheckTool(t, fake, PhpStan{}, ToolConfig{
+				RootDir:           root,
+				SourceDirectories: []string{root},
+				IsProject:         true,
+			})
 			assert.Equal(t, scenario.failed, len(result.Errors) > 0)
 			assert.Equal(t, scenario.skipped, result.SkipReason != "")
 			assert.Len(t, result.Findings, scenario.findings)
@@ -119,7 +148,9 @@ func TestPHPStanExtensionBaseline(t *testing.T) {
 			fakeComposerInstall(t, command.Dir, "6.6.0.0")
 			return runtimetest.Reply{}
 		}
-		return runtimetest.Reply{Stdout: `{"files":{},"errors":[]}`}
+		return runtimetest.Reply{
+			Stdout: `{"files":{},"errors":[]}`,
+		}
 	})
 	require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"require":{"shopware/core":"^6.6"}}`), 0o644))
 	localVendor := filepath.Join(root, "vendor", "composer")
@@ -128,7 +159,11 @@ func TestPHPStanExtensionBaseline(t *testing.T) {
 	configFile := filepath.Join(root, "phpstan.neon.dist")
 	require.NoError(t, os.WriteFile(configFile, []byte("parameters:\n    level: 5\n"), 0o644))
 
-	result := runCheckTool(t, fake, PhpStan{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}, CheckAgainst: CheckAgainstLowest})
+	result := runCheckTool(t, fake, PhpStan{}, ToolConfig{
+		RootDir:           root,
+		SourceDirectories: []string{root},
+		CheckAgainst:      CheckAgainstLowest,
+	})
 
 	require.Empty(t, result.Errors)
 	assert.Equal(t, "Shopware 6.6.0.0 (lowest)", result.Note)
@@ -151,7 +186,9 @@ func TestPHPStanNextMajor(t *testing.T) {
 			fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 				if command.Name == "composer" {
 					if slices.Contains(command.Args, "--prefer-lowest") {
-						return runtimetest.Reply{ExitCode: 99}
+						return runtimetest.Reply{
+							ExitCode: 99,
+						}
 					}
 					fakeComposerInstall(t, command.Dir, "6.7.14.0")
 					return runtimetest.Reply{}
@@ -160,11 +197,15 @@ func TestPHPStanNextMajor(t *testing.T) {
 				for _, config := range options(command.Args, "--configuration") {
 					content, err := os.ReadFile(config)
 					if err != nil {
-						return runtimetest.Reply{ExitCode: 99}
+						return runtimetest.Reply{
+							ExitCode: 99,
+						}
 					}
 					includes = string(content)
 				}
-				return runtimetest.Reply{Stdout: `{"files":{},"errors":[]}`}
+				return runtimetest.Reply{
+					Stdout: `{"files":{},"errors":[]}`,
+				}
 			})
 			require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{}`), 0o644))
 			if isProject {
@@ -188,8 +229,11 @@ func TestPHPStanNextMajor(t *testing.T) {
 			}
 
 			result := runCheckTool(t, fake, PhpStan{}, ToolConfig{
-				RootDir: root, ToolDirectory: tools, SourceDirectories: []string{root}, CheckAgainst: CheckAgainstNextMajor,
-				IsProject: isProject,
+				RootDir:           root,
+				ToolDirectory:     tools,
+				SourceDirectories: []string{root},
+				CheckAgainst:      CheckAgainstNextMajor,
+				IsProject:         isProject,
 			})
 
 			if scenario == "missing ruleset" {
@@ -227,7 +271,9 @@ func TestPHPStanSkipsAnalysisAfterFailedDependencyRefresh(t *testing.T) {
 	root := t.TempDir()
 	fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 		if command.Name == "composer" {
-			return runtimetest.Reply{ExitCode: 1}
+			return runtimetest.Reply{
+				ExitCode: 1,
+			}
 		}
 		return runtimetest.Reply{}
 	})
@@ -237,7 +283,11 @@ func TestPHPStanSkipsAnalysisAfterFailedDependencyRefresh(t *testing.T) {
 	require.NoError(t, os.MkdirAll(cachedVendor, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(cachedVendor, "autoload.php"), nil, 0o644))
 
-	result := runCheckTool(t, fake, PhpStan{}, ToolConfig{RootDir: root, SourceDirectories: []string{root}, CheckAgainst: CheckAgainstLowest})
+	result := runCheckTool(t, fake, PhpStan{}, ToolConfig{
+		RootDir:           root,
+		SourceDirectories: []string{root},
+		CheckAgainst:      CheckAgainstLowest,
+	})
 
 	require.NotEmpty(t, result.Errors)
 	assert.Empty(t, result.Note)
@@ -264,11 +314,21 @@ func TestPHPCSFixerInvocation(t *testing.T) {
 			fixer := filepath.Join(tools, "php", "vendor", "bin", "php-cs-fixer")
 			fake := newFakeRuntime(func(command runtime.Command) runtimetest.Reply {
 				if command.Args[0] != fixer || slices.Contains(command.Args, "--dry-run") != scenario.dryRun {
-					return runtimetest.Reply{ExitCode: 99}
+					return runtimetest.Reply{
+						ExitCode: 99,
+					}
 				}
-				return runtimetest.Reply{Stdout: scenario.output, Stderr: scenario.stderr, ExitCode: scenario.code}
+				return runtimetest.Reply{
+					Stdout:   scenario.output,
+					Stderr:   scenario.stderr,
+					ExitCode: scenario.code,
+				}
 			})
-			config := ToolConfig{RootDir: root, ToolDirectory: tools, SourceDirectories: []string{root}}
+			config := ToolConfig{
+				RootDir:           root,
+				ToolDirectory:     tools,
+				SourceDirectories: []string{root},
+			}
 			result := runFormatTool(t, fake, PHPCSFixer{}, config, scenario.dryRun)
 			assert.Equal(t, scenario.failed, len(result.Errors) > 0)
 			assert.Len(t, result.Findings, scenario.findings)
@@ -297,13 +357,19 @@ func TestPHPToolsShareLowestDependenciesWithCustomConfigs(t *testing.T) {
 			fakeComposerInstall(t, command.Dir, "")
 			return runtimetest.Reply{}
 		}
-		return runtimetest.Reply{Stdout: `{"files":{},"totals":{"changed_files":0,"errors":0}}`}
+		return runtimetest.Reply{
+			Stdout: `{"files":{},"totals":{"changed_files":0,"errors":0}}`,
+		}
 	})
 	require.NoError(t, os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"autoload":{"psr-4":{"Acme\\":"src/"}}}`), 0o644))
 	for _, name := range []string{"rector.php", "phpstan.neon"} {
 		require.NoError(t, os.WriteFile(filepath.Join(root, name), nil, 0o644))
 	}
-	cfg := ToolConfig{RootDir: root, SourceDirectories: []string{root}, CheckAgainst: CheckAgainstLowest}
+	cfg := ToolConfig{
+		RootDir:           root,
+		SourceDirectories: []string{root},
+		CheckAgainst:      CheckAgainstLowest,
+	}
 	workDir := filepath.Join(root, "var/cache/shopware-cli/composer-lowest")
 	var previousManifest []byte
 	for _, name := range []string{"phpstan", "rector"} {

@@ -68,10 +68,22 @@ var projectExtensionOutdatedCmd = &cobra.Command{
 
 func projectExtensionOutdatedTable(extensions adminSdk.ExtensionList) *tui.Table {
 	result := tui.NewTable(
-		tui.TableColumn{Title: "Name", JSONKey: "name"},
-		tui.TableColumn{Title: "Current Version", JSONKey: "currentVersion"},
-		tui.TableColumn{Title: "Latest Version", JSONKey: "latestVersion"},
-		tui.TableColumn{Title: "Update Source", JSONKey: "updateSource"},
+		tui.TableColumn{
+			Title:   "Name",
+			JSONKey: "name",
+		},
+		tui.TableColumn{
+			Title:   "Current Version",
+			JSONKey: "currentVersion",
+		},
+		tui.TableColumn{
+			Title:   "Latest Version",
+			JSONKey: "latestVersion",
+		},
+		tui.TableColumn{
+			Title:   "Update Source",
+			JSONKey: "updateSource",
+		},
 	)
 	for _, extension := range extensions {
 		result.AddRowWithJSON(extension, extension.Name, extension.Version, extension.LatestVersion, extension.UpdateSource)

@@ -172,7 +172,10 @@ func mergeMap(dst, src map[string]any, currentPath string, overridePaths map[str
 		if srcAppend, ok := srcVal.(appendValue); ok {
 			switch d := dstVal.(type) {
 			case string:
-				dst[key] = localWhereAppend{base: d, condition: string(srcAppend)}
+				dst[key] = localWhereAppend{
+					base:      d,
+					condition: string(srcAppend),
+				}
 				continue
 			case appendValue:
 				dst[key] = appendValue("(" + string(d) + ") AND (" + string(srcAppend) + ")")
@@ -280,7 +283,11 @@ type localWhereAppend struct {
 type appendValue string
 
 func (v appendValue) MarshalYAML() (any, error) {
-	return &yaml.Node{Kind: yaml.ScalarNode, Tag: appendTag, Value: string(v)}, nil
+	return &yaml.Node{
+		Kind:  yaml.ScalarNode,
+		Tag:   appendTag,
+		Value: string(v),
+	}, nil
 }
 
 // takeAppendTags clears the !append tags below dump.where, so the node decodes

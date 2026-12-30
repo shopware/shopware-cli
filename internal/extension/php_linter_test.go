@@ -88,11 +88,29 @@ func TestRunValidationPHPVersion(t *testing.T) {
 		projectVersion   string
 		wantSyntaxError  bool
 	}{
-		{name: "Shopware minimum", wantSyntaxError: true},
-		{name: "project target", projectVersion: "8.2"},
-		{name: "extension target", extensionVersion: "8.2"},
-		{name: "lower extension override", extensionVersion: "7.4", projectVersion: "8.2", wantSyntaxError: true},
-		{name: "higher extension override", extensionVersion: "8.2", projectVersion: "7.4"},
+		{
+			name:            "Shopware minimum",
+			wantSyntaxError: true,
+		},
+		{
+			name:           "project target",
+			projectVersion: "8.2",
+		},
+		{
+			name:             "extension target",
+			extensionVersion: "8.2",
+		},
+		{
+			name:             "lower extension override",
+			extensionVersion: "7.4",
+			projectVersion:   "8.2",
+			wantSyntaxError:  true,
+		},
+		{
+			name:             "higher extension override",
+			extensionVersion: "8.2",
+			projectVersion:   "7.4",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()

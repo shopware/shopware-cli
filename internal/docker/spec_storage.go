@@ -46,6 +46,8 @@ func buildStorageInit(*Environment, service) composeService {
 			storageAccessKey, storageSecretKey,
 		)},
 		DependsOn: yamlMap[composeDependency]{}.
-			set(ServiceStorage, composeDependency{Condition: "service_healthy"}),
+			set(ServiceStorage, composeDependency{
+				Condition: "service_healthy",
+			}),
 	}
 }

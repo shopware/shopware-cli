@@ -39,7 +39,11 @@ func TestProjectLogsRejectsNegativeLines(t *testing.T) {
 	cmd := newLogsTestCmd(t)
 	require.NoError(t, cmd.Flags().Set("lines", "-5"))
 
-	fakeExec := &logsFakeExecutor{files: []executor.LogFile{{Name: "prod.log"}}}
+	fakeExec := &logsFakeExecutor{
+		files: []executor.LogFile{{
+			Name: "prod.log",
+		}},
+	}
 
 	err := runProjectLogs(cmd, nil, fakeExec)
 	require.Error(t, err)
@@ -53,7 +57,11 @@ func TestProjectLogsPassesValidLinesToGetLog(t *testing.T) {
 	cmd := newLogsTestCmd(t)
 	require.NoError(t, cmd.Flags().Set("lines", "50"))
 
-	fakeExec := &logsFakeExecutor{files: []executor.LogFile{{Name: "prod.log"}}}
+	fakeExec := &logsFakeExecutor{
+		files: []executor.LogFile{{
+			Name: "prod.log",
+		}},
+	}
 
 	require.NoError(t, runProjectLogs(cmd, nil, fakeExec))
 	require.True(t, fakeExec.getLogCalled)
@@ -67,7 +75,9 @@ func TestProjectLogsUsesExplicitFileWhenListingIsEmpty(t *testing.T) {
 	cmd := newLogsTestCmd(t)
 	require.NoError(t, cmd.Flags().Set("lines", "50"))
 
-	fakeExec := &logsFakeExecutor{files: nil}
+	fakeExec := &logsFakeExecutor{
+		files: nil,
+	}
 
 	require.NoError(t, runProjectLogs(cmd, []string{"custom.log"}, fakeExec))
 	require.True(t, fakeExec.getLogCalled)
@@ -79,7 +89,11 @@ func TestProjectLogsRejectsUnknownExplicitFile(t *testing.T) {
 	t.Parallel()
 
 	cmd := newLogsTestCmd(t)
-	fakeExec := &logsFakeExecutor{files: []executor.LogFile{{Name: "prod.log"}}}
+	fakeExec := &logsFakeExecutor{
+		files: []executor.LogFile{{
+			Name: "prod.log",
+		}},
+	}
 
 	err := runProjectLogs(cmd, []string{"custom.log"}, fakeExec)
 	require.EqualError(t, err, `log file "custom.log" not found, available: prod.log`)
@@ -120,8 +134,16 @@ func TestPrintLogFileListEmpty(t *testing.T) {
 
 func TestPrintLogFileListShowsAllFiles(t *testing.T) {
 	files := []executor.LogFile{
-		{Name: "a.log", Size: 2, ModTime: time.Unix(2000, 0)},
-		{Name: "b.log", Size: 2048, ModTime: time.Unix(1000, 0)},
+		{
+			Name:    "a.log",
+			Size:    2,
+			ModTime: time.Unix(2000, 0),
+		},
+		{
+			Name:    "b.log",
+			Size:    2048,
+			ModTime: time.Unix(1000, 0),
+		},
 	}
 
 	stdout, err := captureStdout(func() error {
@@ -155,19 +177,27 @@ func (f *logsFakeExecutor) GetLog(_ context.Context, file string, lines int, _ b
 }
 
 func (f *logsFakeExecutor) ConsoleCommand(ctx context.Context, _ ...string) *executor.Process {
-	return &executor.Process{Cmd: exec.CommandContext(ctx, "true")}
+	return &executor.Process{
+		Cmd: exec.CommandContext(ctx, "true"),
+	}
 }
 
 func (f *logsFakeExecutor) ComposerCommand(ctx context.Context, _ ...string) *executor.Process {
-	return &executor.Process{Cmd: exec.CommandContext(ctx, "true")}
+	return &executor.Process{
+		Cmd: exec.CommandContext(ctx, "true"),
+	}
 }
 
 func (f *logsFakeExecutor) PHPCommand(ctx context.Context, _ ...string) *executor.Process {
-	return &executor.Process{Cmd: exec.CommandContext(ctx, "true")}
+	return &executor.Process{
+		Cmd: exec.CommandContext(ctx, "true"),
+	}
 }
 
 func (f *logsFakeExecutor) NPMCommand(ctx context.Context, _ ...string) *executor.Process {
-	return &executor.Process{Cmd: exec.CommandContext(ctx, "true")}
+	return &executor.Process{
+		Cmd: exec.CommandContext(ctx, "true"),
+	}
 }
 
 func (f *logsFakeExecutor) NormalizePath(hostPath string) string { return hostPath }

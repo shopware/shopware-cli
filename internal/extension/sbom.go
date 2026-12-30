@@ -169,7 +169,9 @@ func GenerateSBOM(ctx context.Context, ext Extension, root string, opts SBOMOpti
 		toolVersion = "dev"
 	}
 
-	base, err := sbom.Generate(&composer.Lock{Packages: installed.packages}, sbom.Options{
+	base, err := sbom.Generate(&composer.Lock{
+		Packages: installed.packages,
+	}, sbom.Options{
 		ApplicationName:    rootName,
 		ApplicationVersion: rootVersion,
 		ToolGroup:          "shopware",
@@ -181,13 +183,17 @@ func GenerateSBOM(ctx context.Context, ext Extension, root string, opts SBOMOpti
 	}
 
 	bom := &ExtensionBOM{
-		BOM:      base,
-		Metadata: extensionBOMMetadata{Metadata: base.Metadata},
+		BOM: base,
+		Metadata: extensionBOMMetadata{
+			Metadata: base.Metadata,
+		},
 		// An extension without dependencies has an empty array, never null.
 		Components: make([]ExtensionComponent, 0, len(base.Components)),
 	}
 
-	rootComponent := ExtensionComponent{Component: *base.Metadata.Component}
+	rootComponent := ExtensionComponent{
+		Component: *base.Metadata.Component,
+	}
 	bom.Metadata.Component = &rootComponent
 
 	devSet := make(map[string]bool, len(installed.devPackages))
@@ -197,12 +203,17 @@ func GenerateSBOM(ctx context.Context, ext Extension, root string, opts SBOMOpti
 
 	bundledComposer := make(map[string]string, len(base.Components))
 	for _, component := range base.Components {
-		extComponent := ExtensionComponent{Component: component}
+		extComponent := ExtensionComponent{
+			Component: component,
+		}
 		name := strings.TrimPrefix(component.Group+"/"+component.Name, "/")
 		bundledComposer[name] = component.BOMRef
 
 		if devSet[name] {
-			extComponent.Properties = append(extComponent.Properties, sbomProperty{Name: "shopware-cli:composer:dev", Value: "true"})
+			extComponent.Properties = append(extComponent.Properties, sbomProperty{
+				Name:  "shopware-cli:composer:dev",
+				Value: "true",
+			})
 		}
 		bom.Components = append(bom.Components, extComponent)
 	}
@@ -277,7 +288,10 @@ func enrichRootComponent(component *ExtensionComponent, composerJSON composer.Js
 	}
 
 	if composerJSON.Homepage != "" {
-		component.ExternalReferences = append(component.ExternalReferences, sbom.ExternalReference{Type: "website", URL: composerJSON.Homepage})
+		component.ExternalReferences = append(component.ExternalReferences, sbom.ExternalReference{
+			Type: "website",
+			URL:  composerJSON.Homepage,
+		})
 	}
 }
 
@@ -335,7 +349,10 @@ func externalComposerComponents(composerJSON composer.Json, bundled map[string]s
 			},
 			IsExternal:   true,
 			VersionRange: composerConstraintToVers(constraint),
-			Properties:   []sbomProperty{{Name: sbomPropertyComposerConstraint, Value: constraint}},
+			Properties: []sbomProperty{{
+				Name:  sbomPropertyComposerConstraint,
+				Value: constraint,
+			}},
 		}
 
 		if name == "php" {
@@ -427,7 +444,10 @@ func readInstalledPackages(root string) (installedPackages, error) {
 	})
 	sort.Strings(installed.DevPackageNames)
 
-	return installedPackages{packages: installed.Packages, devPackages: installed.DevPackageNames}, nil
+	return installedPackages{
+		packages:    installed.Packages,
+		devPackages: installed.DevPackageNames,
+	}, nil
 }
 
 type npmLockPackage struct {
@@ -524,7 +544,10 @@ func bundledNpmComponents(ext Extension, root string) ([]ExtensionComponent, []s
 			}
 
 			if pkg.Resolved != "" {
-				component.ExternalReferences = append(component.ExternalReferences, sbom.ExternalReference{Type: "distribution", URL: pkg.Resolved})
+				component.ExternalReferences = append(component.ExternalReferences, sbom.ExternalReference{
+					Type: "distribution",
+					URL:  pkg.Resolved,
+				})
 			}
 
 			// The same package can be installed several times (nested node_modules,
@@ -622,7 +645,10 @@ func npmDependencies(components []ExtensionComponent, edges map[string]map[strin
 			dependsOn = append(dependsOn, target)
 		}
 		slices.Sort(dependsOn)
-		dependencies = append(dependencies, sbom.Dependency{Ref: component.BOMRef, DependsOn: dependsOn})
+		dependencies = append(dependencies, sbom.Dependency{
+			Ref:       component.BOMRef,
+			DependsOn: dependsOn,
+		})
 	}
 
 	return dependencies
@@ -692,7 +718,10 @@ func npmIntegrityToHash(integrity string) (sbom.Hash, bool) {
 		return sbom.Hash{}, false
 	}
 
-	hash := sbom.Hash{Alg: alg, Content: hex.EncodeToString(digest)}
+	hash := sbom.Hash{
+		Alg:     alg,
+		Content: hex.EncodeToString(digest),
+	}
 
 	return hash, isValidSBOMHash(hash)
 }
@@ -725,7 +754,10 @@ func linkRootDependencies(bom *ExtensionBOM, rootRef string, directRefs []string
 		}
 	}
 
-	bom.Dependencies = append([]sbom.Dependency{{Ref: rootRef, DependsOn: refs}}, bom.Dependencies...)
+	bom.Dependencies = append([]sbom.Dependency{{
+		Ref:       rootRef,
+		DependsOn: refs,
+	}}, bom.Dependencies...)
 }
 
 var (
@@ -747,11 +779,19 @@ func sbomLicense(license string) sbom.LicenseChoice {
 
 	if spdxLicenses != nil {
 		if entry, ok := spdxLicenses.GetLicenseByIdentifier(license); ok {
-			return sbom.LicenseChoice{License: sbom.License{ID: entry.Identifier}}
+			return sbom.LicenseChoice{
+				License: sbom.License{
+					ID: entry.Identifier,
+				},
+			}
 		}
 	}
 
-	return sbom.LicenseChoice{License: sbom.License{Name: license}}
+	return sbom.LicenseChoice{
+		License: sbom.License{
+			Name: license,
+		},
+	}
 }
 
 func splitComposerPackageName(name string) (string, string) {

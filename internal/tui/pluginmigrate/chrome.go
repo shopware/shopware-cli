@@ -29,27 +29,54 @@ func (m *Model) footerView(app.Context) string {
 	switch m.panel {
 	case panelWelcome:
 		hint = tui.ShortcutBar(
-			tui.Shortcut{Key: "←/→", Label: "Select"},
-			tui.Shortcut{Key: "enter", Label: "Confirm"},
+			tui.Shortcut{
+				Key:   "←/→",
+				Label: "Select",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Confirm",
+			},
 		)
 	case panelToken:
 		hint = tui.ShortcutBar(
-			tui.Shortcut{Key: "↑/↓", Label: "Focus"},
-			tui.Shortcut{Key: "enter", Label: "Confirm"},
-			tui.Shortcut{Key: "esc", Label: "Back"},
+			tui.Shortcut{
+				Key:   "↑/↓",
+				Label: "Focus",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Confirm",
+			},
+			tui.Shortcut{
+				Key:   "esc",
+				Label: "Back",
+			},
 		)
 	case panelReview:
 		hint = tui.ShortcutBar(
-			tui.Shortcut{Key: "←/→", Label: "Select"},
-			tui.Shortcut{Key: "enter", Label: "Confirm"},
-			tui.Shortcut{Key: "esc", Label: "Back"},
+			tui.Shortcut{
+				Key:   "←/→",
+				Label: "Select",
+			},
+			tui.Shortcut{
+				Key:   "enter",
+				Label: "Confirm",
+			},
+			tui.Shortcut{
+				Key:   "esc",
+				Label: "Back",
+			},
 		)
 	case panelRun:
 		if !m.run.finished {
 			exitLabel = "Cancel"
 		}
 	case panelDone:
-		hint = tui.ShortcutBar(tui.Shortcut{Key: "enter", Label: "Close"})
+		hint = tui.ShortcutBar(tui.Shortcut{
+			Key:   "enter",
+			Label: "Close",
+		})
 	}
 
 	return tui.PhaseFooter(hint, exitLabel)
@@ -114,7 +141,11 @@ func (m *Model) bodyWidth() int {
 
 // statusStrip renders a status row in the wizard's status slot.
 func (m *Model) statusStrip(variant tui.Variant, label, message string) string {
-	return tui.NewStatusStrip(tui.StatusStripOptions{Variant: variant, Label: label, Message: message}).Render()
+	return tui.NewStatusStrip(tui.StatusStripOptions{
+		Variant: variant,
+		Label:   label,
+		Message: message,
+	}).Render()
 }
 
 // summaryCounts describes the scan result, e.g.

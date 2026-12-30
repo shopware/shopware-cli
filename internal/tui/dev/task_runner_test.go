@@ -16,7 +16,9 @@ import (
 // and the command factories carry the right titles.
 
 func TestRunTask_EntersTaskPhase(t *testing.T) {
-	m := &Model{phase: phaseDashboard}
+	m := &Model{
+		phase: phaseDashboard,
+	}
 
 	cmd := m.runTask("Building...", func() (*exec.Cmd, error) { return nil, errors.New("not executed") })
 	assert.Equal(t, phaseTask, m.phase)
@@ -26,7 +28,10 @@ func TestRunTask_EntersTaskPhase(t *testing.T) {
 }
 
 func TestRunSelfCommand_ConstructsTaskWithoutExecuting(t *testing.T) {
-	m := &Model{projectRoot: t.TempDir(), dockerMode: true}
+	m := &Model{
+		projectRoot: t.TempDir(),
+		dockerMode:  true,
+	}
 
 	cmd := m.runSelfCommand("Building Administration...", "project", "admin-build")
 	assert.Equal(t, phaseTask, m.phase)
@@ -35,7 +40,9 @@ func TestRunSelfCommand_ConstructsTaskWithoutExecuting(t *testing.T) {
 }
 
 func TestRunAdminBuild_SetsExpectedTitleAndPhase(t *testing.T) {
-	m := &Model{projectRoot: t.TempDir()}
+	m := &Model{
+		projectRoot: t.TempDir(),
+	}
 	cmd := m.runAdminBuild()
 	assert.NotNil(t, cmd)
 	assert.Equal(t, phaseTask, m.phase)
@@ -43,7 +50,9 @@ func TestRunAdminBuild_SetsExpectedTitleAndPhase(t *testing.T) {
 }
 
 func TestRunStorefrontBuild_SetsExpectedTitleAndPhase(t *testing.T) {
-	m := &Model{projectRoot: t.TempDir()}
+	m := &Model{
+		projectRoot: t.TempDir(),
+	}
 	cmd := m.runStorefrontBuild()
 	assert.NotNil(t, cmd)
 	assert.Equal(t, phaseTask, m.phase)
@@ -51,9 +60,17 @@ func TestRunStorefrontBuild_SetsExpectedTitleAndPhase(t *testing.T) {
 }
 
 func TestTaskView_ShowsSpinnerWhileRunningNotAfterDone(t *testing.T) {
-	m := Model{width: 100, height: 30, phase: phaseTask}
+	m := Model{
+		width:  100,
+		height: 30,
+		phase:  phaseTask,
+	}
 	m.task = tui.NewTask("Building Administration...")
-	ctx := app.Context{Width: 100, Height: 30, MainHeight: 26}
+	ctx := app.Context{
+		Width:      100,
+		Height:     30,
+		MainHeight: 26,
+	}
 
 	running := m.View(ctx)
 	assert.Contains(t, running, "Building Administration...")

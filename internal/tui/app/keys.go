@@ -36,7 +36,9 @@ type KeyMap struct {
 
 // NewKeyMap creates a keymap.
 func NewKeyMap(bindings ...Binding) KeyMap {
-	return KeyMap{bindings: append([]Binding{}, bindings...)}
+	return KeyMap{
+		bindings: append([]Binding{}, bindings...),
+	}
 }
 
 // Bind appends bindings.
@@ -48,7 +50,12 @@ func (k *KeyMap) Bind(b ...Binding) {
 // shopware-cli TUIs contain type-to-filter inputs, so "q" stays a character.
 func DefaultQuitBindings() []Binding {
 	return []Binding{
-		{Keys: []string{"ctrl+c"}, Command: CmdQuit, Help: "quit", Global: true},
+		{
+			Keys:    []string{"ctrl+c"},
+			Command: CmdQuit,
+			Help:    "quit",
+			Global:  true,
+		},
 	}
 }
 
@@ -104,7 +111,9 @@ type CommandRegistry struct {
 
 // NewCommandRegistry creates an empty registry.
 func NewCommandRegistry() *CommandRegistry {
-	return &CommandRegistry{cmds: map[string]Command{}}
+	return &CommandRegistry{
+		cmds: map[string]Command{},
+	}
 }
 
 // Register adds or replaces a command. Re-registering a built-in (e.g.

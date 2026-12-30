@@ -39,7 +39,9 @@ func TestDeploymentPayloadLifecycle(t *testing.T) {
 		input.Deployment = input.Release
 		cmd, program := localDeploymentCommand(t, "deploy", input)
 		var stderr bytes.Buffer
-		output := &synchronizedWriter{output: &stderr}
+		output := &synchronizedWriter{
+			output: &stderr,
+		}
 		cmd.Stderr = output
 		stdin, err := cmd.StdinPipe()
 		require.NoError(t, err)
@@ -61,8 +63,12 @@ func TestDeploymentPayloadLifecycle(t *testing.T) {
 	rollout := func(release, reference string) Rollout {
 		t.Helper()
 		return deploy(sshRolloutInput{
-			Release: release, Reference: reference, SHA256: hex.EncodeToString(checksum[:]), Size: int64(len(archive)),
-			SharedFiles: []string{".env.local"}, SharedDirectories: []string{"files"},
+			Release:           release,
+			Reference:         reference,
+			SHA256:            hex.EncodeToString(checksum[:]),
+			Size:              int64(len(archive)),
+			SharedFiles:       []string{".env.local"},
+			SharedDirectories: []string{"files"},
 		})
 	}
 	active := func() string {
@@ -80,29 +86,46 @@ func TestDeploymentPayloadLifecycle(t *testing.T) {
 	assert.DirExists(t, filepath.Join(root, "shared", "files"))
 
 	var rollouts []Rollout
-	require.NoError(t, json.Unmarshal(runLocalDeploymentCommand(t, "list", sshDeploymentListInput{Root: root, Current: "current"}), &rollouts))
+	require.NoError(t, json.Unmarshal(runLocalDeploymentCommand(t, "list", sshDeploymentListInput{
+		Root:    root,
+		Current: "current",
+	}), &rollouts))
 	require.Len(t, rollouts, 2)
 	assert.Equal(t, "event-2", rollouts[0].Reference)
 	assert.True(t, rollouts[0].Active)
 	assert.False(t, rollouts[1].Active)
 
 	var candidates []sshCandidate
-	output := runLocalDeploymentCommand(t, "deploy", sshRolloutInput{Root: root, Action: sshDeploymentCandidates})
+	output := runLocalDeploymentCommand(t, "deploy", sshRolloutInput{
+		Root:   root,
+		Action: sshDeploymentCandidates,
+	})
 	require.NoError(t, json.Unmarshal(output, &candidates))
 	require.Len(t, candidates, 2)
 	assert.Equal(t, "two", candidates[0].Deployment.Reference)
 	assert.True(t, candidates[0].Active)
 	assert.Equal(t, hex.EncodeToString(checksum[:]), candidates[1].SHA256)
 
-	rollback := deploy(sshRolloutInput{Action: sshDeploymentActivate, Release: "one", Reference: "event-3"})
+	rollback := deploy(sshRolloutInput{
+		Action:    sshDeploymentActivate,
+		Release:   "one",
+		Reference: "event-3",
+	})
 	assert.Equal(t, "event-3", rollback.Reference)
 	assert.False(t, rollback.Unchanged)
 	assert.Equal(t, "releases/one", active())
-	repeated := deploy(sshRolloutInput{Action: sshDeploymentActivate, Release: "one", Reference: "event-4"})
+	repeated := deploy(sshRolloutInput{
+		Action:    sshDeploymentActivate,
+		Release:   "one",
+		Reference: "event-4",
+	})
 	assert.True(t, repeated.Unchanged)
 	assert.Equal(t, "event-3", repeated.Reference)
 
-	logs := runLocalDeploymentCommand(t, "logs", sshDeploymentLogsInput{Root: root, Release: "one"})
+	logs := runLocalDeploymentCommand(t, "logs", sshDeploymentLogsInput{
+		Root:    root,
+		Release: "one",
+	})
 	assert.Equal(t, "helper ran\n", string(logs))
 
 	var pruned DeploymentPruneResult
@@ -117,7 +140,9 @@ func TestDeploymentPayloadLifecycle(t *testing.T) {
 	pruned = DeploymentPruneResult{}
 	require.NoError(t, json.Unmarshal(output, &pruned))
 	assert.Empty(t, pruned.RecentDeployments)
-	assert.Equal(t, []Deployment{{Reference: "two"}}, pruned.Deployments)
+	assert.Equal(t, []Deployment{{
+		Reference: "two",
+	}}, pruned.Deployments)
 	assert.Empty(t, pruned.Artifacts, "the retained release still uses the artifact")
 	assert.NoDirExists(t, filepath.Join(root, "releases", "two"))
 	assert.DirExists(t, filepath.Join(root, "releases", "one"))
@@ -151,7 +176,11 @@ func deploymentTestArchive(t *testing.T, files map[string]string) []byte {
 	compressed := gzip.NewWriter(&buffer)
 	archive := tar.NewWriter(compressed)
 	for name, content := range files {
-		require.NoError(t, archive.WriteHeader(&tar.Header{Name: name, Mode: 0644, Size: int64(len(content))}))
+		require.NoError(t, archive.WriteHeader(&tar.Header{
+			Name: name,
+			Mode: 0644,
+			Size: int64(len(content)),
+		}))
 		_, err := archive.Write([]byte(content))
 		require.NoError(t, err)
 	}

@@ -48,7 +48,9 @@ func ParseComposerAudit(output []byte) (ComposerAudit, error) {
 		return ComposerAudit{}, fmt.Errorf("cannot parse composer audit output: %w", err)
 	}
 
-	audit := ComposerAudit{Advisories: map[string][]ComposerAdvisory{}}
+	audit := ComposerAudit{
+		Advisories: map[string][]ComposerAdvisory{},
+	}
 	if len(raw.Advisories) == 0 || strings.TrimSpace(string(raw.Advisories)) == "[]" {
 		return audit, nil
 	}

@@ -52,7 +52,10 @@ func (m *Model) viewWelcome() string {
 		b.WriteString("\n\n")
 		b.WriteString(tui.DimStyle.Render("Nothing to do here — `project upgrade` will be happy."))
 		b.WriteString("\n\n")
-		b.WriteString(tui.NewButtonRow(tui.ButtonRowOptions{Labels: []string{"Close"}, Active: 0}).Render())
+		b.WriteString(tui.NewButtonRow(tui.ButtonRowOptions{
+			Labels: []string{"Close"},
+			Active: 0,
+		}).Render())
 		return tui.RenderPhaseCardCowsay("Everything is Composer-managed. Nice!", b.String())
 	default:
 		b.WriteString(tui.BoldStyle.Render(fmt.Sprintf("Found %d extensions in custom/ that Composer does not manage:", len(m.scan))))
@@ -267,7 +270,10 @@ func (m *Model) viewReview() (title, status, body string) {
 	if m.plan.Actionable() {
 		b.WriteString(tui.ConfirmButtons("Apply", "Cancel", m.reviewApply))
 	} else {
-		b.WriteString(tui.NewButtonRow(tui.ButtonRowOptions{Labels: []string{"Close"}, Active: 0}).Render())
+		b.WriteString(tui.NewButtonRow(tui.ButtonRowOptions{
+			Labels: []string{"Close"},
+			Active: 0,
+		}).Render())
 	}
 
 	return title, status, b.String()
@@ -320,7 +326,10 @@ func (m *Model) updateRun(msg tea.Msg) (app.Content, tea.Cmd) {
 			m.run.cancel()
 		}
 		m.panel = panelDone
-		m.done = doneState{succeeded: m.run.succeeded, err: m.run.err}
+		m.done = doneState{
+			succeeded: m.run.succeeded,
+			err:       m.run.err,
+		}
 		return m, nil
 	}
 	return m, nil
@@ -334,7 +343,9 @@ func (m *Model) viewRun() (title, status, body string) {
 
 	items := make([]tui.StepItem, 0, len(migrate.RunSteps))
 	for _, step := range migrate.RunSteps {
-		item := tui.StepItem{Label: step.Label()}
+		item := tui.StepItem{
+			Label: step.Label(),
+		}
 		switch m.run.states[step] {
 		case migrate.StateRunning:
 			item.State = tui.StepStateActive
@@ -350,7 +361,9 @@ func (m *Model) viewRun() (title, status, body string) {
 	}
 
 	var b strings.Builder
-	b.WriteString(tui.NewStepList(tui.StepListOptions{Steps: items}).Render())
+	b.WriteString(tui.NewStepList(tui.StepListOptions{
+		Steps: items,
+	}).Render())
 	b.WriteString("\n")
 
 	visible := max(m.frameHeight()-len(migrate.RunSteps)-8, 3)
@@ -400,7 +413,10 @@ func (m *Model) viewDone() string {
 		b.WriteString(tui.DimStyle.Render("  3. `project upgrade` can now resolve every extension"))
 		b.WriteString("\n")
 		b.WriteString("\n")
-		b.WriteString(tui.NewButtonRow(tui.ButtonRowOptions{Labels: []string{"Close"}, Active: 0}).Render())
+		b.WriteString(tui.NewButtonRow(tui.ButtonRowOptions{
+			Labels: []string{"Close"},
+			Active: 0,
+		}).Render())
 		return tui.RenderPhaseCardCowsay("All plugins are Composer-managed now!", b.String())
 	}
 
@@ -412,6 +428,9 @@ func (m *Model) viewDone() string {
 		b.WriteString(failStyle.Render(tui.Truncate(m.done.err.Error(), tui.PhaseCardWidth-10)))
 		b.WriteString("\n\n")
 	}
-	b.WriteString(tui.NewButtonRow(tui.ButtonRowOptions{Labels: []string{"Close"}, Active: 0}).Render())
+	b.WriteString(tui.NewButtonRow(tui.ButtonRowOptions{
+		Labels: []string{"Close"},
+		Active: 0,
+	}).Render())
 	return tui.RenderPhaseCard(b.String())
 }

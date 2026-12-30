@@ -23,10 +23,19 @@ func TestToolExecutionPrioritizesCancellation(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/reported=%t", cause, alreadyReported), func(t *testing.T) {
 				execution := NewToolExecution(newTestExecutor(), nil)
 				failure := errors.New("subprocess killed")
-				detail := ToolError{Err: failure, Command: []string{"tool"}, Dir: "dir", Stdout: "out", Stderr: "err"}
+				detail := ToolError{
+					Err:     failure,
+					Command: []string{"tool"},
+					Dir:     "dir",
+					Stdout:  "out",
+					Stderr:  "err",
+				}
 				execution.Fail(&detail)
 				if alreadyReported {
-					execution.Fail(&ToolError{Err: fmt.Errorf("interrupted: %w", cause), Command: []string{"other"}})
+					execution.Fail(&ToolError{
+						Err:     fmt.Errorf("interrupted: %w", cause),
+						Command: []string{"other"},
+					})
 				}
 				result := execution.finalize(cause)
 				require.Len(t, result.Errors, 2)
@@ -46,7 +55,9 @@ func TestToolExecutionCollectsConcurrentFailures(t *testing.T) {
 	var group sync.WaitGroup
 	for range 3 {
 		group.Go(func() {
-			execution.Fail(&ToolError{Err: failure})
+			execution.Fail(&ToolError{
+				Err: failure,
+			})
 		})
 	}
 	group.Wait()
@@ -215,7 +226,11 @@ func TestToolExecutionRejectsUseAfterFinalization(t *testing.T) {
 		"empty findings": func(e *ToolExecution) { e.AddFindings() },
 		"changes":        func(e *ToolExecution) { e.AddChangedFiles("file.php") },
 		"empty changes":  func(e *ToolExecution) { e.AddChangedFiles() },
-		"failure":        func(e *ToolExecution) { e.Fail(&ToolError{Err: errors.New("failure")}) },
+		"failure": func(e *ToolExecution) {
+			e.Fail(&ToolError{
+				Err: errors.New("failure"),
+			})
+		},
 
 		"finalization": func(e *ToolExecution) { e.finalize(nil) },
 	} {

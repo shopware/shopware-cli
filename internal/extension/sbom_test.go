@@ -135,7 +135,9 @@ func TestGenerateSBOMForPlugin(t *testing.T) {
 	ext, err := GetExtensionByFolder(t.Context(), dir)
 	require.NoError(t, err)
 
-	bom, err := GenerateSBOM(t.Context(), ext, dir, SBOMOptions{ToolVersion: "1.0.0"})
+	bom, err := GenerateSBOM(t.Context(), ext, dir, SBOMOptions{
+		ToolVersion: "1.0.0",
+	})
 	require.NoError(t, err)
 
 	root := bom.Metadata.Component
@@ -154,22 +156,39 @@ func TestGenerateSBOMForPlugin(t *testing.T) {
 	assert.False(t, bundled.IsExternal)
 	assert.Equal(t, "2.1.4", bundled.Version)
 	// License expressions go into the name, valid digests stay.
-	assert.Equal(t, []sbom.LicenseChoice{{License: sbom.License{Name: "MIT OR Apache-2.0"}}}, bundled.Licenses)
-	assert.Equal(t, []sbom.Hash{{Alg: "SHA-1", Content: "0123456789abcdef0123456789abcdef01234567"}}, bundled.Hashes)
+	assert.Equal(t, []sbom.LicenseChoice{{
+		License: sbom.License{
+			Name: "MIT OR Apache-2.0",
+		},
+	}}, bundled.Licenses)
+	assert.Equal(t, []sbom.Hash{{
+		Alg:     "SHA-1",
+		Content: "0123456789abcdef0123456789abcdef01234567",
+	}}, bundled.Hashes)
 
 	// A lowercase license id is written canonically, a malformed shasum is dropped.
 	psrLog := findSBOMComponent(t, bom, "pkg:composer/psr/log@3.0.2")
-	assert.Equal(t, []sbom.LicenseChoice{{License: sbom.License{ID: "MIT"}}}, psrLog.Licenses)
+	assert.Equal(t, []sbom.LicenseChoice{{
+		License: sbom.License{
+			ID: "MIT",
+		},
+	}}, psrLog.Licenses)
 	assert.Empty(t, psrLog.Hashes)
 
 	dev := findSBOMComponent(t, bom, "pkg:composer/phpstan/phpstan@2.1.0")
-	assert.Equal(t, []sbomProperty{{Name: "shopware-cli:composer:dev", Value: "true"}}, dev.Properties)
+	assert.Equal(t, []sbomProperty{{
+		Name:  "shopware-cli:composer:dev",
+		Value: "true",
+	}}, dev.Properties)
 
 	core := findSBOMComponent(t, bom, "pkg:composer/shopware/core")
 	assert.True(t, core.IsExternal)
 	assert.Empty(t, core.Version)
 	assert.Equal(t, "vers:composer/>=6.6.5|<6.8.0", core.VersionRange)
-	assert.Equal(t, []sbomProperty{{Name: sbomPropertyComposerConstraint, Value: ">=6.6.5 <6.8.0"}}, core.Properties)
+	assert.Equal(t, []sbomProperty{{
+		Name:  sbomPropertyComposerConstraint,
+		Value: ">=6.6.5 <6.8.0",
+	}}, core.Properties)
 
 	storefront := findSBOMComponent(t, bom, "pkg:composer/shopware/storefront")
 	assert.Equal(t, "vers:composer/>=6.6.0|<6.7.0", storefront.VersionRange)
@@ -381,18 +400,42 @@ func TestNpmIntegrityToHash(t *testing.T) {
 
 func TestSBOMLicense(t *testing.T) {
 	cases := map[string]sbomLicenseExpectation{
-		"MIT":               {id: "MIT"},
-		"Apache-2.0":        {id: "Apache-2.0"},
-		"GPL-3.0-or-later":  {id: "GPL-3.0-or-later"},
-		"proprietary":       {name: "proprietary"},
-		"UNLICENSED":        {name: "UNLICENSED"},
-		"BSD":               {name: "BSD"},
-		"MIT OR Apache-2.0": {name: "MIT OR Apache-2.0"},
-		"LicenseRef-acme":   {name: "LicenseRef-acme"},
-		"mit":               {id: "MIT"},
-		"apache-2.0":        {id: "Apache-2.0"},
-		"NONE":              {name: "NONE"},
-		"NOASSERTION":       {name: "NOASSERTION"},
+		"MIT": {
+			id: "MIT",
+		},
+		"Apache-2.0": {
+			id: "Apache-2.0",
+		},
+		"GPL-3.0-or-later": {
+			id: "GPL-3.0-or-later",
+		},
+		"proprietary": {
+			name: "proprietary",
+		},
+		"UNLICENSED": {
+			name: "UNLICENSED",
+		},
+		"BSD": {
+			name: "BSD",
+		},
+		"MIT OR Apache-2.0": {
+			name: "MIT OR Apache-2.0",
+		},
+		"LicenseRef-acme": {
+			name: "LicenseRef-acme",
+		},
+		"mit": {
+			id: "MIT",
+		},
+		"apache-2.0": {
+			id: "Apache-2.0",
+		},
+		"NONE": {
+			name: "NONE",
+		},
+		"NOASSERTION": {
+			name: "NOASSERTION",
+		},
 	}
 
 	for license, expected := range cases {

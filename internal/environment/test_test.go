@@ -12,9 +12,15 @@ import (
 )
 
 func sshEnv() *shop.EnvironmentConfig {
-	return &shop.EnvironmentConfig{Type: "ssh", URL: "https://shop.example.com", SSH: &shop.EnvironmentSSHConfig{
-		Host: "shop.example.com", User: "deploy", Directory: "/srv/shop/current",
-	}}
+	return &shop.EnvironmentConfig{
+		Type: "ssh",
+		URL:  "https://shop.example.com",
+		SSH: &shop.EnvironmentSSHConfig{
+			Host:      "shop.example.com",
+			User:      "deploy",
+			Directory: "/srv/shop/current",
+		},
+	}
 }
 
 func probing(probe executor.SSHProbe) SSHProber {
@@ -30,7 +36,15 @@ func checkStates(result Result) map[string]CheckState {
 }
 
 func TestSSHEnvironment(t *testing.T) {
-	project := executor.SSHProbe{Connected: true, ParentDirectory: true, Directory: true, PHP: true, Console: true, Logs: true, DeploymentHelper: true}
+	project := executor.SSHProbe{
+		Connected:        true,
+		ParentDirectory:  true,
+		Directory:        true,
+		PHP:              true,
+		Console:          true,
+		Logs:             true,
+		DeploymentHelper: true,
+	}
 	without := func(change func(*executor.SSHProbe)) executor.SSHProbe {
 		probe := project
 		change(&probe)
@@ -44,44 +58,111 @@ func TestSSHEnvironment(t *testing.T) {
 		states         map[string]CheckState
 	}{
 		"complete project": {
-			probe: project, ready: true,
-			states: map[string]CheckState{CheckConnection: CheckOK, CheckConfiguration: CheckOK, CheckCapabilities: CheckOK},
+			probe: project,
+			ready: true,
+			states: map[string]CheckState{
+				CheckConnection:    CheckOK,
+				CheckConfiguration: CheckOK,
+				CheckCapabilities:  CheckOK,
+			},
 		},
 		"connection refused": {
-			probe: executor.SSHProbe{Error: "ssh: connect to host shop.example.com port 22: Connection refused"}, fix: SettingPort,
-			states: map[string]CheckState{CheckConnection: CheckFail, CheckConfiguration: CheckSkipped, CheckCapabilities: CheckSkipped},
+			probe: executor.SSHProbe{
+				Error: "ssh: connect to host shop.example.com port 22: Connection refused",
+			},
+			fix: SettingPort,
+			states: map[string]CheckState{
+				CheckConnection:    CheckFail,
+				CheckConfiguration: CheckSkipped,
+				CheckCapabilities:  CheckSkipped,
+			},
 		},
 		"unknown host": {
-			probe: executor.SSHProbe{Error: "ssh: Could not resolve hostname shop.example.com: nodename nor servname provided"}, fix: SettingHost,
-			states: map[string]CheckState{CheckConnection: CheckFail, CheckConfiguration: CheckSkipped, CheckCapabilities: CheckSkipped},
+			probe: executor.SSHProbe{
+				Error: "ssh: Could not resolve hostname shop.example.com: nodename nor servname provided",
+			},
+			fix: SettingHost,
+			states: map[string]CheckState{
+				CheckConnection:    CheckFail,
+				CheckConfiguration: CheckSkipped,
+				CheckCapabilities:  CheckSkipped,
+			},
 		},
 		"rejected key": {
-			probe: executor.SSHProbe{Error: "deploy@shop.example.com: Permission denied (publickey)."}, fix: SettingUser,
-			states: map[string]CheckState{CheckConnection: CheckFail, CheckConfiguration: CheckSkipped, CheckCapabilities: CheckSkipped},
+			probe: executor.SSHProbe{
+				Error: "deploy@shop.example.com: Permission denied (publickey).",
+			},
+			fix: SettingUser,
+			states: map[string]CheckState{
+				CheckConnection:    CheckFail,
+				CheckConfiguration: CheckSkipped,
+				CheckCapabilities:  CheckSkipped,
+			},
 		},
 		"directory and parent missing": {
-			probe: executor.SSHProbe{Connected: true}, fix: SettingDirectory,
-			states: map[string]CheckState{CheckConnection: CheckOK, CheckConfiguration: CheckFail, CheckCapabilities: CheckSkipped},
+			probe: executor.SSHProbe{
+				Connected: true,
+			},
+			fix: SettingDirectory,
+			states: map[string]CheckState{
+				CheckConnection:    CheckOK,
+				CheckConfiguration: CheckFail,
+				CheckCapabilities:  CheckSkipped,
+			},
 		},
 		"not deployed yet": {
-			probe: executor.SSHProbe{Connected: true, ParentDirectory: true, PHP: true}, ready: true, limited: true,
-			states: map[string]CheckState{CheckConnection: CheckOK, CheckConfiguration: CheckOK, CheckCapabilities: CheckWarn},
+			probe: executor.SSHProbe{
+				Connected:       true,
+				ParentDirectory: true,
+				PHP:             true,
+			},
+			ready:   true,
+			limited: true,
+			states: map[string]CheckState{
+				CheckConnection:    CheckOK,
+				CheckConfiguration: CheckOK,
+				CheckCapabilities:  CheckWarn,
+			},
 		},
 		"not deployed yet without php": {
-			probe: executor.SSHProbe{Connected: true, ParentDirectory: true}, fix: SettingPHPBinary,
-			states: map[string]CheckState{CheckConnection: CheckOK, CheckConfiguration: CheckOK, CheckCapabilities: CheckFail},
+			probe: executor.SSHProbe{
+				Connected:       true,
+				ParentDirectory: true,
+			},
+			fix: SettingPHPBinary,
+			states: map[string]CheckState{
+				CheckConnection:    CheckOK,
+				CheckConfiguration: CheckOK,
+				CheckCapabilities:  CheckFail,
+			},
 		},
 		"php missing": {
-			probe: without(func(p *executor.SSHProbe) { p.PHP = false }), fix: SettingPHPBinary,
-			states: map[string]CheckState{CheckConnection: CheckOK, CheckConfiguration: CheckOK, CheckCapabilities: CheckFail},
+			probe: without(func(p *executor.SSHProbe) { p.PHP = false }),
+			fix:   SettingPHPBinary,
+			states: map[string]CheckState{
+				CheckConnection:    CheckOK,
+				CheckConfiguration: CheckOK,
+				CheckCapabilities:  CheckFail,
+			},
 		},
 		"not a shopware project": {
-			probe: without(func(p *executor.SSHProbe) { p.Console = false }), fix: SettingDirectory,
-			states: map[string]CheckState{CheckConnection: CheckOK, CheckConfiguration: CheckFail, CheckCapabilities: CheckSkipped},
+			probe: without(func(p *executor.SSHProbe) { p.Console = false }),
+			fix:   SettingDirectory,
+			states: map[string]CheckState{
+				CheckConnection:    CheckOK,
+				CheckConfiguration: CheckFail,
+				CheckCapabilities:  CheckSkipped,
+			},
 		},
 		"deployment helper missing": {
-			probe: without(func(p *executor.SSHProbe) { p.DeploymentHelper = false }), ready: true, limited: true,
-			states: map[string]CheckState{CheckConnection: CheckOK, CheckConfiguration: CheckOK, CheckCapabilities: CheckWarn},
+			probe:   without(func(p *executor.SSHProbe) { p.DeploymentHelper = false }),
+			ready:   true,
+			limited: true,
+			states: map[string]CheckState{
+				CheckConnection:    CheckOK,
+				CheckConfiguration: CheckOK,
+				CheckCapabilities:  CheckWarn,
+			},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -100,13 +181,24 @@ func TestSSHEnvironment(t *testing.T) {
 
 func TestSSHEnvironmentListsAvailableCapabilities(t *testing.T) {
 	result := Test(t.Context(), "production", sshEnv(), probing(executor.SSHProbe{
-		Connected: true, ParentDirectory: true, Directory: true, PHP: true, Console: true, Logs: true, DeploymentHelper: true,
+		Connected:        true,
+		ParentDirectory:  true,
+		Directory:        true,
+		PHP:              true,
+		Console:          true,
+		Logs:             true,
+		DeploymentHelper: true,
 	}))
 	require.Len(t, result.Checks, 3)
 	assert.Equal(t, "dump, sql, console, logs", result.Checks[2].Summary)
 
 	result = Test(t.Context(), "production", sshEnv(), probing(executor.SSHProbe{
-		Connected: true, ParentDirectory: true, Directory: true, PHP: true, Console: true, Logs: true,
+		Connected:       true,
+		ParentDirectory: true,
+		Directory:       true,
+		PHP:             true,
+		Console:         true,
+		Logs:            true,
 	}))
 	assert.Equal(t, "console, logs only", result.Checks[2].Summary)
 }
@@ -125,15 +217,30 @@ func TestSSHEnvironmentWithoutHostIsNotProbed(t *testing.T) {
 }
 
 func TestSSHHostGroupNeedsEveryHost(t *testing.T) {
-	env := &shop.EnvironmentConfig{Type: "ssh", SSH: &shop.EnvironmentSSHConfig{
-		Directory:     "/srv/shop/current",
-		MigrationHost: "web1",
-		Hosts: map[string]*shop.EnvironmentSSHHostConfig{
-			"web1": {Host: "web1.example.com"},
-			"web2": {Host: "web2.example.com"},
+	env := &shop.EnvironmentConfig{
+		Type: "ssh",
+		SSH: &shop.EnvironmentSSHConfig{
+			Directory:     "/srv/shop/current",
+			MigrationHost: "web1",
+			Hosts: map[string]*shop.EnvironmentSSHHostConfig{
+				"web1": {
+					Host: "web1.example.com",
+				},
+				"web2": {
+					Host: "web2.example.com",
+				},
+			},
 		},
-	}}
-	project := executor.SSHProbe{Connected: true, ParentDirectory: true, Directory: true, PHP: true, Console: true, Logs: true, DeploymentHelper: true}
+	}
+	project := executor.SSHProbe{
+		Connected:        true,
+		ParentDirectory:  true,
+		Directory:        true,
+		PHP:              true,
+		Console:          true,
+		Logs:             true,
+		DeploymentHelper: true,
+	}
 
 	var probed []string
 	result := Test(t.Context(), "production", env, func(_ context.Context, cfg *shop.EnvironmentSSHConfig) executor.SSHProbe {
@@ -148,7 +255,9 @@ func TestSSHHostGroupNeedsEveryHost(t *testing.T) {
 
 	result = Test(t.Context(), "production", env, func(_ context.Context, cfg *shop.EnvironmentSSHConfig) executor.SSHProbe {
 		if cfg.Host == "web2.example.com" {
-			return executor.SSHProbe{Error: "ssh: connect to host web2.example.com port 22: Operation timed out"}
+			return executor.SSHProbe{
+				Error: "ssh: connect to host web2.example.com port 22: Operation timed out",
+			}
 		}
 		return project
 	})
@@ -157,20 +266,37 @@ func TestSSHHostGroupNeedsEveryHost(t *testing.T) {
 }
 
 func TestSSHHostGroupChecksDeployedHostsWhileOthersAwaitRollout(t *testing.T) {
-	env := &shop.EnvironmentConfig{Type: "ssh", SSH: &shop.EnvironmentSSHConfig{
-		Directory:     "/srv/shop/current",
-		MigrationHost: "web1",
-		Hosts: map[string]*shop.EnvironmentSSHHostConfig{
-			"web1": {Host: "web1.example.com"},
-			"web2": {Host: "web2.example.com"},
+	env := &shop.EnvironmentConfig{
+		Type: "ssh",
+		SSH: &shop.EnvironmentSSHConfig{
+			Directory:     "/srv/shop/current",
+			MigrationHost: "web1",
+			Hosts: map[string]*shop.EnvironmentSSHHostConfig{
+				"web1": {
+					Host: "web1.example.com",
+				},
+				"web2": {
+					Host: "web2.example.com",
+				},
+			},
 		},
-	}}
+	}
 	for _, tc := range []struct{ php, console bool }{{false, true}, {true, false}, {true, true}} {
 		result := Test(t.Context(), "production", env, func(_ context.Context, cfg *shop.EnvironmentSSHConfig) executor.SSHProbe {
 			if cfg.Host == "web1.example.com" {
-				return executor.SSHProbe{Connected: true, ParentDirectory: true, PHP: true}
+				return executor.SSHProbe{
+					Connected:       true,
+					ParentDirectory: true,
+					PHP:             true,
+				}
 			}
-			return executor.SSHProbe{Connected: true, ParentDirectory: true, Directory: true, PHP: tc.php, Console: tc.console}
+			return executor.SSHProbe{
+				Connected:       true,
+				ParentDirectory: true,
+				Directory:       true,
+				PHP:             tc.php,
+				Console:         tc.console,
+			}
 		})
 		assert.Equal(t, tc.php && tc.console, result.Ready)
 		assert.Equal(t, result.Ready, result.Limited)
@@ -189,8 +315,12 @@ func TestSSHEnvironmentRequiresBothLoginAndDeploymentPHP(t *testing.T) {
 		{false, false, true, true},
 	} {
 		result := Test(t.Context(), "production", env, probing(executor.SSHProbe{
-			Connected: true, ParentDirectory: true, Directory: tc.directory, PHP: tc.php, Console: tc.directory,
-			DeploymentPHP: tc.deploymentPHP,
+			Connected:       true,
+			ParentDirectory: true,
+			Directory:       tc.directory,
+			PHP:             tc.php,
+			Console:         tc.directory,
+			DeploymentPHP:   tc.deploymentPHP,
 		}))
 		assert.Equal(t, tc.ready, result.Ready, "%+v", tc)
 	}
@@ -202,11 +332,17 @@ func TestLocalEnvironmentNeedsURL(t *testing.T) {
 		return executor.SSHProbe{}
 	}
 
-	result := Test(t.Context(), "local", &shop.EnvironmentConfig{Type: "docker", URL: "http://localhost:8000"}, noProbe)
+	result := Test(t.Context(), "local", &shop.EnvironmentConfig{
+		Type: "docker",
+		URL:  "http://localhost:8000",
+	}, noProbe)
 	assert.True(t, result.Ready)
 	assert.Equal(t, "docker", result.Target)
 
-	result = Test(t.Context(), "local", &shop.EnvironmentConfig{Type: "symfony-cli", URL: "http://localhost:8000"}, noProbe)
+	result = Test(t.Context(), "local", &shop.EnvironmentConfig{
+		Type: "symfony-cli",
+		URL:  "http://localhost:8000",
+	}, noProbe)
 	assert.True(t, result.Ready)
 	assert.Equal(t, "symfony-cli", result.Target)
 
@@ -222,7 +358,10 @@ func TestUnsupportedEnvironmentTypeFailsConfiguration(t *testing.T) {
 		return executor.SSHProbe{}
 	}
 
-	result := Test(t.Context(), "staging", &shop.EnvironmentConfig{Type: "sssh", URL: "https://staging.example.com"}, noProbe)
+	result := Test(t.Context(), "staging", &shop.EnvironmentConfig{
+		Type: "sssh",
+		URL:  "https://staging.example.com",
+	}, noProbe)
 	assert.False(t, result.Ready)
 	assert.Equal(t, "unsupported type", result.Reason)
 	assert.Equal(t, map[string]CheckState{
@@ -233,13 +372,26 @@ func TestUnsupportedEnvironmentTypeFailsConfiguration(t *testing.T) {
 }
 
 func TestSingleEntrySSHHostsIsDeploymentsOnly(t *testing.T) {
-	env := &shop.EnvironmentConfig{Type: "ssh", SSH: &shop.EnvironmentSSHConfig{
-		Directory: "/srv/shop/current",
-		Hosts: map[string]*shop.EnvironmentSSHHostConfig{
-			"web1": {Host: "web1.example.com"},
+	env := &shop.EnvironmentConfig{
+		Type: "ssh",
+		SSH: &shop.EnvironmentSSHConfig{
+			Directory: "/srv/shop/current",
+			Hosts: map[string]*shop.EnvironmentSSHHostConfig{
+				"web1": {
+					Host: "web1.example.com",
+				},
+			},
 		},
-	}}
-	project := executor.SSHProbe{Connected: true, ParentDirectory: true, Directory: true, PHP: true, Console: true, Logs: true, DeploymentHelper: true}
+	}
+	project := executor.SSHProbe{
+		Connected:        true,
+		ParentDirectory:  true,
+		Directory:        true,
+		PHP:              true,
+		Console:          true,
+		Logs:             true,
+		DeploymentHelper: true,
+	}
 
 	result := Test(t.Context(), "production", env, probing(project))
 	assert.True(t, result.Ready)

@@ -67,29 +67,34 @@ func TestInputValidators(t *testing.T) {
 		invalid  []string
 	}{
 		{
-			name: "required", validate: ValidateRequired,
-			valid:   []string{"value", " value ", "pässword"},
-			invalid: []string{"", " ", "\t\r\n", "\u2003"},
+			name:     "required",
+			validate: ValidateRequired,
+			valid:    []string{"value", " value ", "pässword"},
+			invalid:  []string{"", " ", "\t\r\n", "\u2003"},
 		},
 		{
-			name: "single line", validate: ValidateSingleLine,
-			valid:   []string{"", " value ", "one\ttwo"},
-			invalid: []string{"one\ntwo", "one\rtwo", "one\x00two"},
+			name:     "single line",
+			validate: ValidateSingleLine,
+			valid:    []string{"", " value ", "one\ttwo"},
+			invalid:  []string{"one\ntwo", "one\rtwo", "one\x00two"},
 		},
 		{
-			name: "HTTP URL", validate: ValidateHTTPURL,
-			valid:   []string{"https://shop.example.com", "http://localhost:8000/path?key=value", "https://[::1]/"},
-			invalid: []string{"", " ", "shop.example.com", "//shop.example.com", "ftp://shop.example.com", "https:///path", "https://user:secret@shop.example.com", "https://shop.example.com\n", "https://shop.example.com\x00"},
+			name:     "HTTP URL",
+			validate: ValidateHTTPURL,
+			valid:    []string{"https://shop.example.com", "http://localhost:8000/path?key=value", "https://[::1]/"},
+			invalid:  []string{"", " ", "shop.example.com", "//shop.example.com", "ftp://shop.example.com", "https:///path", "https://user:secret@shop.example.com", "https://shop.example.com\n", "https://shop.example.com\x00"},
 		},
 		{
-			name: "email", validate: ValidateEmail,
-			valid:   []string{"admin@example.com", "user+tag@example.com"},
-			invalid: []string{"", " ", "admin", "Admin <admin@example.com>", "admin@example.com,other@example.com", " admin@example.com", "admin@example.com\r\n", "admin\x00@example.com"},
+			name:     "email",
+			validate: ValidateEmail,
+			valid:    []string{"admin@example.com", "user+tag@example.com"},
+			invalid:  []string{"", " ", "admin", "Admin <admin@example.com>", "admin@example.com,other@example.com", " admin@example.com", "admin@example.com\r\n", "admin\x00@example.com"},
 		},
 		{
-			name: "port", validate: ValidatePort,
-			valid:   []string{"1", "3306", "65535"},
-			invalid: []string{"", "0", "-1", "65536", "3306.0", " 3306", "mysql", "99999999999999999999999999"},
+			name:     "port",
+			validate: ValidatePort,
+			valid:    []string{"1", "3306", "65535"},
+			invalid:  []string{"", "0", "-1", "65536", "3306.0", " 3306", "mysql", "99999999999999999999999999"},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

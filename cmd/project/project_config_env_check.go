@@ -86,7 +86,9 @@ func runEnvironmentTests(cmd *cobra.Command, configPath string, names []string) 
 			return ctx.Err()
 		})
 		if err != nil {
-			return executor.SSHProbe{Error: err.Error()}
+			return executor.SSHProbe{
+				Error: err.Error(),
+			}
 		}
 		return result
 	}

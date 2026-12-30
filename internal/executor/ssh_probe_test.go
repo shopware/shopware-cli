@@ -19,15 +19,31 @@ import (
 func TestParseSSHProbe(t *testing.T) {
 	assert.Equal(t, SSHProbe{}, parseSSHProbe("Welcome to the server\n"))
 	assert.Equal(t,
-		SSHProbe{Connected: true, ParentDirectory: true},
+		SSHProbe{
+			Connected:       true,
+			ParentDirectory: true,
+		},
 		parseSSHProbe("motd banner\nconnected\nparent-directory\n"))
 	assert.Equal(t,
-		SSHProbe{Connected: true, ParentDirectory: true, Directory: true, PHP: true, Console: true, Logs: true, DeploymentHelper: true},
+		SSHProbe{
+			Connected:        true,
+			ParentDirectory:  true,
+			Directory:        true,
+			PHP:              true,
+			Console:          true,
+			Logs:             true,
+			DeploymentHelper: true,
+		},
 		parseSSHProbe("connected\r\nparent-directory\ndirectory\nphp\nconsole\nlogs\ndeployment-helper\n"))
 }
 
 func TestSSHProbeScriptQuotesConfiguredValues(t *testing.T) {
-	e := &SSHExecutor{host: "shop.example.com", directory: "/srv/my shop/current", phpBinary: "/opt/php 8.3/bin/php", phpArgs: []string{"-d", "memory_limit=512M"}}
+	e := &SSHExecutor{
+		host:      "shop.example.com",
+		directory: "/srv/my shop/current",
+		phpBinary: "/opt/php 8.3/bin/php",
+		phpArgs:   []string{"-d", "memory_limit=512M"},
+	}
 
 	script := e.probeScript("deploy")
 
@@ -57,7 +73,12 @@ func fakeSSH(t *testing.T, script string) string {
 func TestProbeSSHReportsWhatTheRemoteHostHas(t *testing.T) {
 	args := fakeSSH(t, "printf 'connected\\nparent-directory\\ndirectory\\nphp\\nconsole\\n'")
 
-	probe := ProbeSSH(t.Context(), &shop.EnvironmentSSHConfig{Host: "shop.example.com", User: "deploy", Port: 2222, Directory: "/srv/shop/current"})
+	probe := ProbeSSH(t.Context(), &shop.EnvironmentSSHConfig{
+		Host:      "shop.example.com",
+		User:      "deploy",
+		Port:      2222,
+		Directory: "/srv/shop/current",
+	})
 
 	assert.True(t, probe.Connected)
 	assert.True(t, probe.Console)
@@ -89,7 +110,10 @@ func TestProbeSSHChecksDeploymentPHPBeforeTheFirstRollout(t *testing.T) {
 func TestProbeSSHKeepsTheClientErrorWhenUnreachable(t *testing.T) {
 	fakeSSH(t, "echo 'ssh: connect to host shop.example.com port 22: Connection refused' >&2\nexit 255")
 
-	probe := ProbeSSH(t.Context(), &shop.EnvironmentSSHConfig{Host: "shop.example.com", Directory: "/srv/shop/current"})
+	probe := ProbeSSH(t.Context(), &shop.EnvironmentSSHConfig{
+		Host:      "shop.example.com",
+		Directory: "/srv/shop/current",
+	})
 
 	assert.False(t, probe.Connected)
 	assert.Equal(t, "ssh: connect to host shop.example.com port 22: Connection refused", probe.Error)
@@ -98,7 +122,10 @@ func TestProbeSSHKeepsTheClientErrorWhenUnreachable(t *testing.T) {
 func TestProbeSSHRejectsFailedCommandAfterPartialOutput(t *testing.T) {
 	fakeSSH(t, "printf 'connected\\nparent-directory\\n'\necho 'Connection to shop.example.com closed by remote host.' >&2\nexit 255")
 
-	probe := ProbeSSH(t.Context(), &shop.EnvironmentSSHConfig{Host: "shop.example.com", Directory: "/srv/shop/current"})
+	probe := ProbeSSH(t.Context(), &shop.EnvironmentSSHConfig{
+		Host:      "shop.example.com",
+		Directory: "/srv/shop/current",
+	})
 
 	assert.False(t, probe.Connected)
 	assert.False(t, probe.ParentDirectory)
@@ -112,7 +139,10 @@ func TestProbeSSHTimesOutAfterConnectedOutput(t *testing.T) {
 
 	fakeSSH(t, "printf 'connected\\n'\nexec sleep 5")
 
-	probe := ProbeSSH(t.Context(), &shop.EnvironmentSSHConfig{Host: "shop.example.com", Directory: "/srv/shop/current"})
+	probe := ProbeSSH(t.Context(), &shop.EnvironmentSSHConfig{
+		Host:      "shop.example.com",
+		Directory: "/srv/shop/current",
+	})
 
 	assert.False(t, probe.Connected)
 	assert.Contains(t, probe.Error, "timed out")
@@ -127,7 +157,10 @@ func TestProbeSSHRespectsCallerCancellation(t *testing.T) {
 		cancel()
 	}()
 
-	probe := ProbeSSH(ctx, &shop.EnvironmentSSHConfig{Host: "shop.example.com", Directory: "/srv/shop/current"})
+	probe := ProbeSSH(ctx, &shop.EnvironmentSSHConfig{
+		Host:      "shop.example.com",
+		Directory: "/srv/shop/current",
+	})
 
 	assert.False(t, probe.Connected)
 	assert.NotEmpty(t, probe.Error)
@@ -142,7 +175,10 @@ func TestProbeSSHStopsChildOnTimeout(t *testing.T) {
 	t.Cleanup(func() { sshProbeTimeout = prev })
 	// A child keeping the output pipe open would otherwise stall until WaitDelay.
 	fakeSSH(t, "echo connected\nsleep 3 &\nwait")
-	probe := ProbeSSH(t.Context(), &shop.EnvironmentSSHConfig{Host: "shop.example.com", Directory: "/srv/shop"})
+	probe := ProbeSSH(t.Context(), &shop.EnvironmentSSHConfig{
+		Host:      "shop.example.com",
+		Directory: "/srv/shop",
+	})
 	assert.Contains(t, probe.Error, "timed out")
 	assert.Less(t, probe.Duration, time.Second)
 }
@@ -155,11 +191,28 @@ exec sh -c "$1"`)
 	for name, tc := range map[string]struct {
 		directory, loginPHP, projectPHP, wantPHP bool
 	}{
-		"project only":                     {directory: true, projectPHP: true, wantPHP: true},
-		"login only":                       {directory: true, loginPHP: true},
-		"both":                             {directory: true, loginPHP: true, projectPHP: true, wantPHP: true},
-		"neither":                          {directory: true},
-		"before first rollout":             {loginPHP: true, wantPHP: true},
+		"project only": {
+			directory:  true,
+			projectPHP: true,
+			wantPHP:    true,
+		},
+		"login only": {
+			directory: true,
+			loginPHP:  true,
+		},
+		"both": {
+			directory:  true,
+			loginPHP:   true,
+			projectPHP: true,
+			wantPHP:    true,
+		},
+		"neither": {
+			directory: true,
+		},
+		"before first rollout": {
+			loginPHP: true,
+			wantPHP:  true,
+		},
 		"before first rollout without PHP": {},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -43,8 +43,13 @@ func alreadyExistsError() error {
 func TestGitHubActionsCacheSetIgnoresAlreadyExists(t *testing.T) {
 	t.Parallel()
 
-	client := &fakeActionsCacheClient{saveErr: alreadyExistsError()}
-	cache := &GitHubActionsCache{client: client, prefix: "sw-cli"}
+	client := &fakeActionsCacheClient{
+		saveErr: alreadyExistsError(),
+	}
+	cache := &GitHubActionsCache{
+		client: client,
+		prefix: "sw-cli",
+	}
 
 	err := cache.Set(t.Context(), "some-key", strings.NewReader("content"))
 
@@ -55,8 +60,13 @@ func TestGitHubActionsCacheSetIgnoresAlreadyExists(t *testing.T) {
 func TestGitHubActionsCacheSetReturnsOtherErrors(t *testing.T) {
 	t.Parallel()
 
-	client := &fakeActionsCacheClient{saveErr: assert.AnError}
-	cache := &GitHubActionsCache{client: client, prefix: "sw-cli"}
+	client := &fakeActionsCacheClient{
+		saveErr: assert.AnError,
+	}
+	cache := &GitHubActionsCache{
+		client: client,
+		prefix: "sw-cli",
+	}
 
 	err := cache.Set(t.Context(), "some-key", strings.NewReader("content"))
 
@@ -70,8 +80,13 @@ func TestGitHubActionsCacheStoreFolderCacheIgnoresAlreadyExists(t *testing.T) {
 	folder := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(folder, "app.js"), []byte("console.log(1)"), 0o644))
 
-	client := &fakeActionsCacheClient{saveErr: alreadyExistsError()}
-	cache := &GitHubActionsCache{client: client, prefix: "sw-cli"}
+	client := &fakeActionsCacheClient{
+		saveErr: alreadyExistsError(),
+	}
+	cache := &GitHubActionsCache{
+		client: client,
+		prefix: "sw-cli",
+	}
 
 	err := cache.StoreFolderCache(t.Context(), "sw-cli-6.7.0.0-abc", folder)
 
@@ -85,8 +100,13 @@ func TestGitHubActionsCacheStoreFolderCacheReturnsOtherErrors(t *testing.T) {
 	folder := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(folder, "app.js"), []byte("console.log(1)"), 0o644))
 
-	client := &fakeActionsCacheClient{saveErr: assert.AnError}
-	cache := &GitHubActionsCache{client: client, prefix: "sw-cli"}
+	client := &fakeActionsCacheClient{
+		saveErr: assert.AnError,
+	}
+	cache := &GitHubActionsCache{
+		client: client,
+		prefix: "sw-cli",
+	}
 
 	err := cache.StoreFolderCache(t.Context(), "sw-cli-6.7.0.0-abc", folder)
 

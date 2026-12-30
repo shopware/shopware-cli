@@ -14,7 +14,9 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("without audit", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0"})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version: "6.4.18.0",
+		})
 		assert.NoError(t, err)
 		assert.Contains(t, jsonStr, `"sort-packages": true`)
 		assert.NotContains(t, jsonStr, `"audit": {`)
@@ -27,7 +29,10 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("with audit disabled", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0", NoAudit: true})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version: "6.4.18.0",
+			NoAudit: true,
+		})
 		assert.NoError(t, err)
 		assert.Contains(t, jsonStr, `"sort-packages": true`)
 		assert.Contains(t, jsonStr, `"audit": {`)
@@ -40,7 +45,9 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("contains shopware conflicts repository", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0"})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version: "6.4.18.0",
+		})
 		assert.NoError(t, err)
 
 		var data struct {
@@ -63,7 +70,10 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("with elasticsearch", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0", UseElasticsearch: true})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version:          "6.4.18.0",
+			UseElasticsearch: true,
+		})
 		assert.NoError(t, err)
 		assert.Contains(t, jsonStr, `"shopware/elasticsearch"`)
 
@@ -75,7 +85,10 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("without elasticsearch", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0", UseElasticsearch: false})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version:          "6.4.18.0",
+			UseElasticsearch: false,
+		})
 		assert.NoError(t, err)
 		assert.NotContains(t, jsonStr, `"shopware/elasticsearch"`)
 
@@ -87,7 +100,10 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("with shopware paas deployment", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0", DeploymentMethod: DeploymentShopwarePaaS})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version:          "6.4.18.0",
+			DeploymentMethod: DeploymentShopwarePaaS,
+		})
 		assert.NoError(t, err)
 		assert.Contains(t, jsonStr, `"shopware/k8s-meta": "*"`)
 		assert.NotContains(t, jsonStr, `"shopware/paas-meta"`)
@@ -103,7 +119,10 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("with platformsh deployment", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0", DeploymentMethod: DeploymentPlatformSH})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version:          "6.4.18.0",
+			DeploymentMethod: DeploymentPlatformSH,
+		})
 		assert.NoError(t, err)
 		assert.Contains(t, jsonStr, `"shopware/paas-meta": "*"`)
 		assert.NotContains(t, jsonStr, `"shopware/k8s-meta"`)
@@ -118,7 +137,10 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("with deployer deployment", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0", DeploymentMethod: DeploymentDeployer})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version:          "6.4.18.0",
+			DeploymentMethod: DeploymentDeployer,
+		})
 		assert.NoError(t, err)
 		assert.Contains(t, jsonStr, `"deployer/deployer": "*"`)
 		assert.NotContains(t, jsonStr, `"shopware/paas-meta"`)
@@ -134,7 +156,10 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("with amqp", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0", UseAMQP: true})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version: "6.4.18.0",
+			UseAMQP: true,
+		})
 		assert.NoError(t, err)
 		assert.Contains(t, jsonStr, `"symfony/amqp-messenger": "*"`)
 
@@ -146,7 +171,10 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("without amqp", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0", UseAMQP: false})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version: "6.4.18.0",
+			UseAMQP: false,
+		})
 		assert.NoError(t, err)
 		assert.NotContains(t, jsonStr, `"symfony/amqp-messenger"`)
 
@@ -158,7 +186,9 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("allow-plugins includes php-http/discovery", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0"})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version: "6.4.18.0",
+		})
 		assert.NoError(t, err)
 
 		var data struct {
@@ -175,7 +205,9 @@ func TestGenerateComposerJson(t *testing.T) {
 	t.Run("require includes symfony/runtime", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.4.18.0"})
+		jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+			Version: "6.4.18.0",
+		})
 		assert.NoError(t, err)
 
 		var data struct {
@@ -192,20 +224,44 @@ func TestGenerateComposerJson(t *testing.T) {
 			version string
 			want    bool
 		}{
-			{version: "6.4.18.0", want: false},
-			{version: "6.4.19.0", want: false},
-			{version: "6.5.7.0", want: false},
-			{version: "6.5.8.0", want: true},
-			{version: "6.5.8.0-rc1", want: true},
-			{version: "6.6.0.0", want: true},
-			{version: "6.7.0.0-rc2", want: true},
+			{
+				version: "6.4.18.0",
+				want:    false,
+			},
+			{
+				version: "6.4.19.0",
+				want:    false,
+			},
+			{
+				version: "6.5.7.0",
+				want:    false,
+			},
+			{
+				version: "6.5.8.0",
+				want:    true,
+			},
+			{
+				version: "6.5.8.0-rc1",
+				want:    true,
+			},
+			{
+				version: "6.6.0.0",
+				want:    true,
+			},
+			{
+				version: "6.7.0.0-rc2",
+				want:    true,
+			},
 		}
 
 		for _, test := range tests {
 			t.Run(test.version, func(t *testing.T) {
 				t.Parallel()
 				ctx := t.Context()
-				jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: test.version, RC: strings.Contains(test.version, "rc")})
+				jsonStr, err := GenerateComposerJson(ctx, ComposerJsonOptions{
+					Version: test.version,
+					RC:      strings.Contains(test.version, "rc"),
+				})
 				assert.NoError(t, err)
 
 				var data struct {

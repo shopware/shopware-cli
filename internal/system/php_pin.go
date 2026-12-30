@@ -82,5 +82,8 @@ func ResolvePinnedPHPBinary(ctx context.Context, pin string) (string, error) {
 		return installation.Binary, nil
 	}
 
-	return "", &PHPVersionNotFoundError{Pin: PHPVersionPin(pin), Installations: installations}
+	return "", &PHPVersionNotFoundError{
+		Pin:           PHPVersionPin(pin),
+		Installations: installations,
+	}
 }

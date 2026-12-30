@@ -75,7 +75,9 @@ type LineWriter struct {
 
 // NewLineWriter creates a line writer that calls emit for every full line.
 func NewLineWriter(emit func(string)) *LineWriter {
-	return &LineWriter{emit: emit}
+	return &LineWriter{
+		emit: emit,
+	}
 }
 
 // Write implements io.Writer.

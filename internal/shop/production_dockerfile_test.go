@@ -9,7 +9,8 @@ import (
 
 func TestProductionDockerfile(t *testing.T) {
 	data, err := ProductionDockerfile(ProductionDockerfileOptions{
-		PHPVersion: "8.4", WithDevDependencies: true,
+		PHPVersion:          "8.4",
+		WithDevDependencies: true,
 	})
 	require.NoError(t, err)
 	text := string(data)
@@ -25,9 +26,13 @@ func TestProductionDockerfile(t *testing.T) {
 	assert.NotContains(t, text, "project_config")
 	assert.NotContains(t, text, "SHOPWARE_CLI_CONFIG_HASH")
 
-	data, err = ProductionDockerfile(ProductionDockerfileOptions{PHPVersion: "8.3"})
+	data, err = ProductionDockerfile(ProductionDockerfileOptions{
+		PHPVersion: "8.3",
+	})
 	require.NoError(t, err)
 	assert.NotContains(t, string(data), "--with-dev-dependencies")
-	_, err = ProductionDockerfile(ProductionDockerfileOptions{PHPVersion: "8.3\nRUN false"})
+	_, err = ProductionDockerfile(ProductionDockerfileOptions{
+		PHPVersion: "8.3\nRUN false",
+	})
 	require.Error(t, err)
 }

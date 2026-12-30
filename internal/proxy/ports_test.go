@@ -22,7 +22,12 @@ func writeMinimalComposeProject(t *testing.T, dir string) {
 
 func webConflict() []docker.PortConflict {
 	return []docker.PortConflict{
-		{Service: docker.ServiceWeb, Endpoint: docker.PortHTTP, Label: "Shop (Caddy)", HostPort: 8000},
+		{
+			Service:  docker.ServiceWeb,
+			Endpoint: docker.PortHTTP,
+			Label:    "Shop (Caddy)",
+			HostPort: 8000,
+		},
 	}
 }
 
@@ -57,7 +62,9 @@ func TestApplyRandomPorts_FallbackProxyKeepsFixedPorts(t *testing.T) {
 	dir := t.TempDir()
 	writeMinimalComposeProject(t, dir)
 	configPath := filepath.Join(dir, ".shopware-project.yml")
-	cfg := &shop.Config{URL: "http://myshop." + DefaultDomain}
+	cfg := &shop.Config{
+		URL: "http://myshop." + DefaultDomain,
+	}
 
 	_, overrides, err := ApplyRandomPorts(t.Context(), dir, configPath, cfg, true, webConflict())
 	require.NoError(t, err)
@@ -102,7 +109,9 @@ func TestApplyRandomPorts_RestoresComposeWhenOverrideWriteFails(t *testing.T) {
 func TestNewEnvironment_ModeFollowsConfigUnlessFallback(t *testing.T) {
 	dir := t.TempDir()
 	writeMinimalComposeProject(t, dir)
-	cfg := &shop.Config{URL: "http://myshop." + DefaultDomain}
+	cfg := &shop.Config{
+		URL: "http://myshop." + DefaultDomain,
+	}
 
 	proxied, err := NewEnvironment(dir, cfg, false)
 	require.NoError(t, err)
@@ -116,7 +125,9 @@ func TestNewEnvironment_ModeFollowsConfigUnlessFallback(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, plain.ProxyHost(), "a fallback forces fixed-port mode")
 
-	portBased, err := NewEnvironment(dir, &shop.Config{URL: "http://127.0.0.1:8000"}, false)
+	portBased, err := NewEnvironment(dir, &shop.Config{
+		URL: "http://127.0.0.1:8000",
+	}, false)
 	require.NoError(t, err)
 	assert.Empty(t, portBased.ProxyHost())
 

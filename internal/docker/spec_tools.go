@@ -10,7 +10,9 @@ func buildAdminer(*Environment, service) composeService {
 		// Long form with the default condition; equivalent to the short
 		// "depends_on: [database]" the generator used to emit.
 		DependsOn: yamlMap[composeDependency]{}.
-			set(ServiceDatabase, composeDependency{Condition: "service_started"}),
+			set(ServiceDatabase, composeDependency{
+				Condition: "service_started",
+			}),
 	}
 }
 
@@ -38,5 +40,7 @@ func buildBlackfire(e *Environment, _ service) composeService {
 
 // buildTideways builds the Tideways daemon the PHP extension reports to.
 func buildTideways(*Environment, service) composeService {
-	return composeService{Image: "ghcr.io/tideways/daemon"}
+	return composeService{
+		Image: "ghcr.io/tideways/daemon",
+	}
 }

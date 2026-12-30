@@ -72,7 +72,9 @@ func Parse(data []byte) (*Document, error) {
 
 func parseElement(decoder *xml.Decoder, start xml.StartElement, namespaces map[string]string) (*Element, error) {
 	start, namespaces = normalizeStartElement(start, namespaces)
-	element := &Element{start: start}
+	element := &Element{
+		start: start,
+	}
 
 	for {
 		tok, err := decoder.Token()
@@ -141,7 +143,12 @@ func (e *Element) SetAttr(name, value string) {
 			return
 		}
 	}
-	e.start.Attr = append(e.start.Attr, xml.Attr{Name: xml.Name{Local: name}, Value: value})
+	e.start.Attr = append(e.start.Attr, xml.Attr{
+		Name: xml.Name{
+			Local: name,
+		},
+		Value: value,
+	})
 }
 
 func (e *Element) Text() string {
@@ -202,13 +209,25 @@ func (e *Element) EnsurePath(path string) *Element {
 }
 
 func (e *Element) AppendChild(name string) *Element {
-	child := &Element{start: xml.StartElement{Name: xml.Name{Local: name}}}
+	child := &Element{
+		start: xml.StartElement{
+			Name: xml.Name{
+				Local: name,
+			},
+		},
+	}
 	e.children = append(e.children, elementNode(child))
 	return child
 }
 
 func (e *Element) AppendChildInOrder(name string, order []string) *Element {
-	child := &Element{start: xml.StartElement{Name: xml.Name{Local: name}}}
+	child := &Element{
+		start: xml.StartElement{
+			Name: xml.Name{
+				Local: name,
+			},
+		},
+	}
 	index := e.insertIndex(name, order)
 	e.children = append(e.children, node{})
 	copy(e.children[index+1:], e.children[index:])
@@ -348,15 +367,23 @@ func encodeElement(encoder *xml.Encoder, element *Element) error {
 		}
 	}
 
-	return encoder.EncodeToken(xml.EndElement{Name: element.start.Name})
+	return encoder.EncodeToken(xml.EndElement{
+		Name: element.start.Name,
+	})
 }
 
 func elementNode(element *Element) node {
-	return node{kind: nodeElement, element: element}
+	return node{
+		kind:    nodeElement,
+		element: element,
+	}
 }
 
 func tokenNode(tok xml.Token) node {
-	return node{kind: nodeToken, token: tok}
+	return node{
+		kind:  nodeToken,
+		token: tok,
+	}
 }
 
 func splitPath(path string) []string {
@@ -419,20 +446,28 @@ func nameForMarshal(name xml.Name, namespaces map[string]string) xml.Name {
 		return name
 	}
 	if prefix, ok := namespaces[name.Space]; ok && prefix != "" {
-		return xml.Name{Local: prefix + ":" + name.Local}
+		return xml.Name{
+			Local: prefix + ":" + name.Local,
+		}
 	}
-	return xml.Name{Local: name.Local}
+	return xml.Name{
+		Local: name.Local,
+	}
 }
 
 func attrNameForMarshal(name xml.Name, namespaces map[string]string) xml.Name {
 	if name.Space == "xmlns" {
-		return xml.Name{Local: "xmlns:" + name.Local}
+		return xml.Name{
+			Local: "xmlns:" + name.Local,
+		}
 	}
 	if name.Space == "" {
 		return name
 	}
 	if prefix, ok := namespaces[name.Space]; ok && prefix != "" {
-		return xml.Name{Local: prefix + ":" + name.Local}
+		return xml.Name{
+			Local: prefix + ":" + name.Local,
+		}
 	}
 	return name
 }
@@ -455,7 +490,10 @@ func cloneToken(tok xml.Token) (xml.Token, bool) {
 		if t.Target == "xml" {
 			return nil, false
 		}
-		return xml.ProcInst{Target: t.Target, Inst: append([]byte(nil), t.Inst...)}, true
+		return xml.ProcInst{
+			Target: t.Target,
+			Inst:   append([]byte(nil), t.Inst...),
+		}, true
 	case xml.Directive:
 		return xml.Directive(append([]byte(nil), t...)), true
 	default:

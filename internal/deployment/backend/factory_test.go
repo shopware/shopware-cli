@@ -14,20 +14,33 @@ import (
 func TestNewBackend(t *testing.T) {
 	for _, kind := range []string{"", "local", "docker", "unknown"} {
 		t.Run(kind, func(t *testing.T) {
-			_, err := New(t.TempDir(), "", &shop.Config{}, &shop.EnvironmentConfig{Type: kind})
+			_, err := New(t.TempDir(), "", &shop.Config{}, &shop.EnvironmentConfig{
+				Type: kind,
+			})
 			require.ErrorIs(t, err, deployment.ErrNotSupported)
 		})
 	}
 	_, err := New(t.TempDir(), "", &shop.Config{}, nil)
 	require.ErrorIs(t, err, deployment.ErrNotSupported)
 	for _, config := range []*shop.EnvironmentSSHConfig{
-		nil, {}, {Host: "example.invalid"}, {Directory: "/srv/shop"},
+		nil, {}, {
+			Host: "example.invalid",
+		}, {
+			Directory: "/srv/shop",
+		},
 	} {
-		_, err := New(t.TempDir(), "", &shop.Config{}, &shop.EnvironmentConfig{Type: "ssh", SSH: config})
+		_, err := New(t.TempDir(), "", &shop.Config{}, &shop.EnvironmentConfig{
+			Type: "ssh",
+			SSH:  config,
+		})
 		require.Error(t, err)
 	}
 	backend, err := New(t.TempDir(), "", &shop.Config{}, &shop.EnvironmentConfig{
-		Type: "ssh", SSH: &shop.EnvironmentSSHConfig{Host: "example.invalid", Directory: "/srv/shop"},
+		Type: "ssh",
+		SSH: &shop.EnvironmentSSHConfig{
+			Host:      "example.invalid",
+			Directory: "/srv/shop",
+		},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "ssh", backend.Type())

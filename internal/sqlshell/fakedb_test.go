@@ -57,7 +57,9 @@ func (*fakeDBConn) QueryContext(ctx context.Context, query string, _ []driver.Na
 		return nil, fmt.Errorf("unexpected query: %s", query)
 	}
 
-	return &fakeDriverRows{table: table.(fakeTable)}, nil
+	return &fakeDriverRows{
+		table: table.(fakeTable),
+	}, nil
 }
 
 func (*fakeDBConn) ExecContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Result, error) {

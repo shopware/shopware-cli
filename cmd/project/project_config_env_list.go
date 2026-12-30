@@ -47,11 +47,26 @@ reports failures in the status column. Use "env test" for a failing exit code.`,
 
 func writeEnvironmentList(w io.Writer, format tui.TableFormat, overviews []environment.Overview) error {
 	table := tui.NewTable(
-		tui.TableColumn{Title: "Environment", JSONKey: "name"},
-		tui.TableColumn{Title: "Type", JSONKey: "type"},
-		tui.TableColumn{Title: "Status", JSONKey: "status"},
-		tui.TableColumn{Title: "Last test", JSONKey: "last_test"},
-		tui.TableColumn{Title: "Target", JSONKey: "target"},
+		tui.TableColumn{
+			Title:   "Environment",
+			JSONKey: "name",
+		},
+		tui.TableColumn{
+			Title:   "Type",
+			JSONKey: "type",
+		},
+		tui.TableColumn{
+			Title:   "Status",
+			JSONKey: "status",
+		},
+		tui.TableColumn{
+			Title:   "Last test",
+			JSONKey: "last_test",
+		},
+		tui.TableColumn{
+			Title:   "Target",
+			JSONKey: "target",
+		},
 	)
 	for _, overview := range overviews {
 		status := "not_ready"

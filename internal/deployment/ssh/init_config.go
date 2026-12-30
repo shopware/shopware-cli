@@ -13,7 +13,10 @@ import (
 
 // prepareInitializationConfig validates scripted input without logging secret values.
 func prepareInitializationConfig(input deployment.InitializationConfig) (deployment.InitializationConfig, error) {
-	config := deployment.InitializationConfig{RuntimeValues: maps.Clone(input.RuntimeValues), InstallValues: maps.Clone(input.InstallValues)}
+	config := deployment.InitializationConfig{
+		RuntimeValues: maps.Clone(input.RuntimeValues),
+		InstallValues: maps.Clone(input.InstallValues),
+	}
 	if config.RuntimeValues == nil {
 		config.RuntimeValues = make(map[string]string)
 	}

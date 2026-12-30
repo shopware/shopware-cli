@@ -71,7 +71,10 @@ func (p PHPCSFixer) Format(ctx context.Context, config ToolConfig, execution *To
 		}
 		if diagnostics := phpCsFixerDiagnostics(string(stderr), runErr); diagnostics != "" {
 			execution.AddFindings(validation.CheckResult{
-				Path: directory, Message: diagnostics, Severity: validation.SeverityError, Identifier: "php-cs-fixer/error",
+				Path:       directory,
+				Message:    diagnostics,
+				Severity:   validation.SeverityError,
+				Identifier: "php-cs-fixer/error",
 			})
 		}
 		var parsed PhpCsFixerOutput
@@ -98,9 +101,11 @@ func (p PHPCSFixer) Format(ctx context.Context, config ToolConfig, execution *To
 			}
 			for _, fixer := range file.AppliedFixers {
 				execution.AddFindings(validation.CheckResult{
-					Path: validation.NormalizeSourcePath(file.Name, config.RootDir), Line: 1,
-					Message:  "Formatting violations found. Run format without dry-run to resolve them.",
-					Severity: validation.SeverityError, Identifier: "php-cs-fixer/" + fixer,
+					Path:       validation.NormalizeSourcePath(file.Name, config.RootDir),
+					Line:       1,
+					Message:    "Formatting violations found. Run format without dry-run to resolve them.",
+					Severity:   validation.SeverityError,
+					Identifier: "php-cs-fixer/" + fixer,
 				})
 			}
 		}
@@ -109,7 +114,9 @@ func (p PHPCSFixer) Format(ctx context.Context, config ToolConfig, execution *To
 		}
 	})
 	if !dryRun {
-		return ToolSummary{ChangeAction: ChangeActionFormatted}
+		return ToolSummary{
+			ChangeAction: ChangeActionFormatted,
+		}
 	}
 	return ToolSummary{}
 }

@@ -31,7 +31,9 @@ func (f *activationFakeBackend) ActivateDeployment(_ context.Context, artifact d
 }
 
 func TestProjectDeploymentRollback(t *testing.T) {
-	artifact := deployment.Deployment{Reference: "remote-only-build"}
+	artifact := deployment.Deployment{
+		Reference: "remote-only-build",
+	}
 	for _, tc := range []struct {
 		name, reference, wantErr string
 		unchanged                bool
@@ -50,8 +52,11 @@ func TestProjectDeploymentRollback(t *testing.T) {
 			cmd.SetOut(&output)
 			cmd.SetErr(&logs)
 			backend := &activationFakeBackend{
-				result: deployment.Rollout{Reference: tc.reference, Unchanged: tc.unchanged},
-				err:    tc.err,
+				result: deployment.Rollout{
+					Reference: tc.reference,
+					Unchanged: tc.unchanged,
+				},
+				err: tc.err,
 			}
 			err := runProjectDeploymentRollback(cmd, backend, artifact)
 			assert.Equal(t, artifact, backend.received)
@@ -73,7 +78,13 @@ func TestProjectDeploymentRollback(t *testing.T) {
 	cmd.SetContext(system.WithInteraction(t.Context(), false))
 	require.ErrorIs(t, runProjectDeploymentRollback(cmd, deploymentTestBackend{}, artifact), deployment.ErrNotSupported)
 	expected := errors.New("output closed")
-	cmd.SetOut(deploymentErrorWriter{err: expected})
+	cmd.SetOut(deploymentErrorWriter{
+		err: expected,
+	})
 	cmd.SetErr(io.Discard)
-	require.ErrorIs(t, runProjectDeploymentRollback(cmd, &activationFakeBackend{result: deployment.Rollout{Reference: "id"}}, artifact), expected)
+	require.ErrorIs(t, runProjectDeploymentRollback(cmd, &activationFakeBackend{
+		result: deployment.Rollout{
+			Reference: "id",
+		},
+	}, artifact), expected)
 }

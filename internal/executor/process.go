@@ -78,5 +78,7 @@ func (p *Process) StderrPipe() (io.ReadCloser, error) {
 }
 
 func newProcess(cmd *exec.Cmd) *Process {
-	return &Process{Cmd: cmd}
+	return &Process{
+		Cmd: cmd,
+	}
 }

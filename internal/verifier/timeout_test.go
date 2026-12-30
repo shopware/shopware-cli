@@ -27,17 +27,65 @@ func TestResolveQATimeout(t *testing.T) {
 		want            time.Duration
 		invalid         bool
 	}{
-		{name: "default", want: 0},
-		{name: "environment", env: "2m", want: 2 * time.Minute},
-		{name: "compound flag", flag: "1h30m", env: "0", set: true, want: 90 * time.Minute},
-		{name: "environment zero", env: "0"},
-		{name: "invalid flag", flag: "bad", set: true, invalid: true},
-		{name: "flag precedence", flag: "0", env: "invalid", set: true},
-		{name: "explicit default overrides environment", flag: DefaultQATimeout.String(), env: "2m", set: true, want: DefaultQATimeout},
-		{name: "negative", env: "-1s", invalid: true},
-		{name: "invalid", env: "no", invalid: true},
-		{name: "overflow", env: "999999999999999999999h", invalid: true},
-		{name: "empty explicit", set: true, invalid: true},
+		{
+			name: "default",
+			want: 0,
+		},
+		{
+			name: "environment",
+			env:  "2m",
+			want: 2 * time.Minute,
+		},
+		{
+			name: "compound flag",
+			flag: "1h30m",
+			env:  "0",
+			set:  true,
+			want: 90 * time.Minute,
+		},
+		{
+			name: "environment zero",
+			env:  "0",
+		},
+		{
+			name:    "invalid flag",
+			flag:    "bad",
+			set:     true,
+			invalid: true,
+		},
+		{
+			name: "flag precedence",
+			flag: "0",
+			env:  "invalid",
+			set:  true,
+		},
+		{
+			name: "explicit default overrides environment",
+			flag: DefaultQATimeout.String(),
+			env:  "2m",
+			set:  true,
+			want: DefaultQATimeout,
+		},
+		{
+			name:    "negative",
+			env:     "-1s",
+			invalid: true,
+		},
+		{
+			name:    "invalid",
+			env:     "no",
+			invalid: true,
+		},
+		{
+			name:    "overflow",
+			env:     "999999999999999999999h",
+			invalid: true,
+		},
+		{
+			name:    "empty explicit",
+			set:     true,
+			invalid: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -76,18 +124,28 @@ func TestQATimeoutKeepsCompletedToolResults(t *testing.T) {
 	defer stop()
 	ctx, cancel := context.WithCancelCause(parent)
 	defer cancel(nil)
-	finished := &finishSignalWriter{done: make(chan struct{})}
+	finished := &finishSignalWriter{
+		done: make(chan struct{}),
+	}
 	running := make(chan struct{})
 	done := make(chan []validation.ToolReport, 1)
 	go func() {
-		done <- RunTools(ctx, newTestExecutor(), ToolList[Tool]{testTool{name: "completed"}, testTool{name: "running"}}, nil, ToolConfig{}, &Progress{output: finished}, func(tool Tool, execution *ToolExecution) ToolSummary {
+		done <- RunTools(ctx, newTestExecutor(), ToolList[Tool]{testTool{
+			name: "completed",
+		}, testTool{
+			name: "running",
+		}}, nil, ToolConfig{}, &Progress{
+			output: finished,
+		}, func(tool Tool, execution *ToolExecution) ToolSummary {
 			if tool.Name() == "completed" {
 				select {
 				case <-running:
 				case <-ctx.Done():
 					return ToolSummary{}
 				}
-				execution.AddFindings(validation.CheckResult{Message: "finding"})
+				execution.AddFindings(validation.CheckResult{
+					Message: "finding",
+				})
 				finished.mu.Lock()
 				finished.armed = true
 				finished.mu.Unlock()
@@ -138,13 +196,41 @@ func TestQAPhaseErrorTelemetryPhase(t *testing.T) {
 		want  string
 		label string
 	}{
-		{phase: QAPhaseExtensionDiscovery, want: "extension_discovery", label: "extension discovery"},
-		{phase: QAPhaseProjectDiscovery, want: "project_discovery", label: "project discovery"},
-		{phase: QAPhaseConfigurationDiscovery, want: "configuration_discovery", label: "configuration discovery"},
-		{phase: QAPhaseArchiveExtraction, want: "archive_extraction", label: "archive extraction"},
-		{phase: QAPhaseToolSetup, want: "tool_setup", label: "tool setup"},
-		{phase: QAPhaseSetupAndDiscovery, want: "tool_setup_and_configuration_discovery", label: "tool setup and configuration discovery"},
-		{phase: QAPhaseExecution, want: "execution", label: "execution"},
+		{
+			phase: QAPhaseExtensionDiscovery,
+			want:  "extension_discovery",
+			label: "extension discovery",
+		},
+		{
+			phase: QAPhaseProjectDiscovery,
+			want:  "project_discovery",
+			label: "project discovery",
+		},
+		{
+			phase: QAPhaseConfigurationDiscovery,
+			want:  "configuration_discovery",
+			label: "configuration discovery",
+		},
+		{
+			phase: QAPhaseArchiveExtraction,
+			want:  "archive_extraction",
+			label: "archive extraction",
+		},
+		{
+			phase: QAPhaseToolSetup,
+			want:  "tool_setup",
+			label: "tool setup",
+		},
+		{
+			phase: QAPhaseSetupAndDiscovery,
+			want:  "tool_setup_and_configuration_discovery",
+			label: "tool setup and configuration discovery",
+		},
+		{
+			phase: QAPhaseExecution,
+			want:  "execution",
+			label: "execution",
+		},
 	} {
 		t.Run(tt.phase, func(t *testing.T) {
 			err := QAPhaseError(ctx, tt.phase, nil)
@@ -249,7 +335,14 @@ func TestEnsureQATimeoutResult(t *testing.T) {
 		ctx, cancel, err := WithQATimeout(t.Context(), "1ms", true)
 		require.NoError(t, err)
 		<-ctx.Done()
-		reports := []validation.ToolReport{{ToolResult: validation.ToolResult{Name: "completed"}, Findings: []validation.CheckResult{{Message: "retained"}}}}
+		reports := []validation.ToolReport{{
+			ToolResult: validation.ToolResult{
+				Name: "completed",
+			},
+			Findings: []validation.CheckResult{{
+				Message: "retained",
+			}},
+		}}
 		cancel()
 		reports = EnsureQATimeoutResult(ctx, reports)
 		require.Len(t, reports, 2)
@@ -284,13 +377,19 @@ func TestQATimeoutReportsInterruptedToolAndPartialChanges(t *testing.T) {
 	ctx, cancel, err := WithQATimeout(t.Context(), "500ms", true)
 	require.NoError(t, err)
 	defer cancel()
-	reports := RunTools(ctx, newTestExecutor(), ToolList[Tool]{testTool{name: "running"}}, nil, ToolConfig{RootDir: root}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
+	reports := RunTools(ctx, newTestExecutor(), ToolList[Tool]{testTool{
+		name: "running",
+	}}, nil, ToolConfig{
+		RootDir: root,
+	}, nil, func(_ Tool, execution *ToolExecution) ToolSummary {
 		writeErr = os.WriteFile(changed, []byte("edited"), 0o600)
 		if writeErr != nil {
 			return ToolSummary{}
 		}
 		execution.AddChangedFiles(changed)
-		execution.AddFindings(validation.CheckResult{Message: "retained finding"})
+		execution.AddFindings(validation.CheckResult{
+			Message: "retained finding",
+		})
 		subprocess := execution.Run(ctx, OperationFix, execution.Runner().Command("sh", "-c", "exec sleep 30"))
 		if subprocess.Err != nil {
 			execution.Fail(subprocess.ToolError(subprocess.Err))

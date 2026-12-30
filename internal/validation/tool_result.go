@@ -61,7 +61,10 @@ func (e ToolError) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Message string `json:"message"`
 		fields
-	}{Message: e.Error(), fields: fields(e)})
+	}{
+		Message: e.Error(),
+		fields:  fields(e),
+	})
 }
 
 // ToolReport combines a summary with findings collected by the runner.

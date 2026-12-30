@@ -78,7 +78,9 @@ func (c *EnvironmentSSHConfig) ResolveHosts() ([]SSHHost, string, error) {
 		if err := validateSSHMember(member); err != nil {
 			return nil, "", err
 		}
-		return []SSHHost{{Config: member}}, "", nil
+		return []SSHHost{{
+			Config: member,
+		}}, "", nil
 	}
 	names := make([]string, 0, len(c.Hosts))
 	for name := range c.Hosts {
@@ -178,7 +180,10 @@ func (c *EnvironmentSSHConfig) ResolveHosts() ([]SSHHost, string, error) {
 			return nil, "", fmt.Errorf("ssh.hosts.%s and ssh.hosts.%s target the same host, user, port and directory", previous, name)
 		}
 		seen[key] = name
-		hosts = append(hosts, SSHHost{Name: name, Config: resolved})
+		hosts = append(hosts, SSHHost{
+			Name:   name,
+			Config: resolved,
+		})
 	}
 	return hosts, primary, nil
 }

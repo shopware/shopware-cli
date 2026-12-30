@@ -40,14 +40,20 @@ func TestPruneConfirmedPlan(t *testing.T) {
 			}
 			// Legacy metadata has no deactivation time. A fresh active link
 			// protects the previous release until its worker grace period ends.
-			recent, err := run(DeploymentPruneOptions{DryRun: true})
+			recent, err := run(DeploymentPruneOptions{
+				DryRun: true,
+			})
 			require.NoError(t, err)
 			require.Equal(t, []string{"B"}, recent.RecentDeployments)
 			require.Empty(t, recent.Deployments)
 			require.NoError(t, exec.CommandContext(t.Context(), "touch", "-h", "-t", "202001010000", filepath.Join(root, "current")).Run())
-			preview, err := run(DeploymentPruneOptions{DryRun: true})
+			preview, err := run(DeploymentPruneOptions{
+				DryRun: true,
+			})
 			require.NoError(t, err)
-			require.Equal(t, []Deployment{{Reference: "B"}}, preview.Deployments)
+			require.Equal(t, []Deployment{{
+				Reference: "B",
+			}}, preview.Deployments)
 			switch change {
 			case "activation":
 				require.NoError(t, os.Remove(filepath.Join(root, "current")))
@@ -57,7 +63,9 @@ func TestPruneConfirmedPlan(t *testing.T) {
 			case "empty preview":
 				preview = DeploymentPruneResult{}
 			}
-			result, err := run(DeploymentPruneOptions{ExpectedPlan: &preview})
+			result, err := run(DeploymentPruneOptions{
+				ExpectedPlan: &preview,
+			})
 			if change == "unchanged" {
 				require.NoError(t, err)
 				assert.Equal(t, preview.Deployments, result.Deployments)

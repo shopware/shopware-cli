@@ -71,7 +71,9 @@ func loadSetupHealth(parent context.Context, projectRoot string, exec executor.E
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(parent, setupHealthTimeout)
 		defer cancel()
-		return setupHealthLoadedMsg{checks: collectSetupHealth(ctx, projectRoot, exec)}
+		return setupHealthLoadedMsg{
+			checks: collectSetupHealth(ctx, projectRoot, exec),
+		}
 	}
 }
 

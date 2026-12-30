@@ -93,7 +93,9 @@ func NewShopClient(ctx context.Context, config *Config) (*adminSdk.Client, error
 			InsecureSkipVerify: AdminAPIDisableSSLCheck(config), // nolint:gosec
 		},
 	}
-	client := &http.Client{Transport: tr}
+	client := &http.Client{
+		Transport: tr,
+	}
 
 	creds, err := newShopCredentials(config)
 	if err != nil {

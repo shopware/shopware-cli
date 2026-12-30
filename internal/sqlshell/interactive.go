@@ -58,7 +58,10 @@ func newInteractiveModel(ctx context.Context, db Conn, format Format) *interacti
 					}
 				}
 
-				return resultMsg{output: strings.TrimRight(out.String(), "\n"), quit: quit}
+				return resultMsg{
+					output: strings.TrimRight(out.String(), "\n"),
+					quit:   quit,
+				}
 			}
 		},
 		input:     input,

@@ -82,7 +82,10 @@ func ProbeSSH(ctx context.Context, cfg *shop.EnvironmentSSHConfig) SSHProbe {
 				msg = err.Error()
 			}
 		}
-		return SSHProbe{Duration: duration, Error: msg}
+		return SSHProbe{
+			Duration: duration,
+			Error:    msg,
+		}
 	}
 
 	probe := parseSSHProbe(stdout.String())

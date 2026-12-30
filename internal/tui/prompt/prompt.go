@@ -69,7 +69,13 @@ func New(opts Options) *Overlay {
 		opts.ID = "confirm"
 	}
 	if len(opts.Choices) == 0 {
-		opts.Choices = []Choice{{ID: "yes", Label: "Yes"}, {ID: "no", Label: "No"}}
+		opts.Choices = []Choice{{
+			ID:    "yes",
+			Label: "Yes",
+		}, {
+			ID:    "no",
+			Label: "No",
+		}}
 	}
 	if opts.MaxWidth <= 0 {
 		opts.MaxWidth = 70
@@ -117,16 +123,25 @@ func (o *Overlay) Update(msg tea.Msg) (app.Overlay, tea.Cmd) {
 	case tui.KeyShiftTab, "backtab":
 		o.selected = (o.selected - 1 + count) % count
 	case tui.KeyEsc:
-		return nil, app.Emit(ResultMsg{ID: o.id})
+		return nil, app.Emit(ResultMsg{
+			ID: o.id,
+		})
 	case tui.KeyEnter:
-		return nil, app.Emit(ResultMsg{ID: o.id, Choice: o.choices[o.selected].ID})
+		return nil, app.Emit(ResultMsg{
+			ID:     o.id,
+			Choice: o.choices[o.selected].ID,
+		})
 	}
 	return o, nil
 }
 
 // View implements app.Overlay.
 func (o *Overlay) View(width, height int) string {
-	modal := tui.NewModal(tui.ModalOptions{MaxWidth: o.maxWidth, AreaWidth: width, AreaHeight: height})
+	modal := tui.NewModal(tui.ModalOptions{
+		MaxWidth:   o.maxWidth,
+		AreaWidth:  width,
+		AreaHeight: height,
+	})
 
 	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(tui.BrandColor)
 	if o.danger {
@@ -153,9 +168,18 @@ func (o *Overlay) View(width, height int) string {
 	}).Render())
 	b.WriteString("\n\n")
 	b.WriteString(tui.ShortcutBar(
-		tui.Shortcut{Key: "←/→", Label: "Select"},
-		tui.Shortcut{Key: "enter", Label: "Confirm"},
-		tui.Shortcut{Key: "esc", Label: "Cancel"},
+		tui.Shortcut{
+			Key:   "←/→",
+			Label: "Select",
+		},
+		tui.Shortcut{
+			Key:   "enter",
+			Label: "Confirm",
+		},
+		tui.Shortcut{
+			Key:   "esc",
+			Label: "Cancel",
+		},
 	))
 
 	return modal.Render(b.String())

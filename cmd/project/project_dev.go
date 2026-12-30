@@ -186,7 +186,9 @@ var projectDevStopCmd = &cobra.Command{
 
 		removeVolumes, _ := cmd.Flags().GetBool("remove-data")
 
-		return env.stop(cmd, executor.StopOptions{RemoveVolumes: removeVolumes})
+		return env.stop(cmd, executor.StopOptions{
+			RemoveVolumes: removeVolumes,
+		})
 	},
 }
 
@@ -207,7 +209,10 @@ var projectDevStatusCmd = &cobra.Command{
 }
 
 func runMigrationWizardTUI(ctx context.Context, projectRoot string, cfg *shop.Config) error {
-	envCfg := &shop.EnvironmentConfig{Type: "docker", URL: shop.DefaultShopURL}
+	envCfg := &shop.EnvironmentConfig{
+		Type: "docker",
+		URL:  shop.DefaultShopURL,
+	}
 	exec, err := executor.New(projectRoot, envCfg, cfg)
 	if err != nil {
 		return err

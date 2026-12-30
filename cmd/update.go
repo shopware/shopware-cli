@@ -35,12 +35,17 @@ func startUpdateCheck(ctx context.Context, args []string) (*update.CheckHandle, 
 		if !update.ShouldCheckForUpdate(cliversion.Version, args) {
 			err = update.ErrNoUpdateAvailable
 		} else {
-			releaseInfo, err = update.CheckForUpdate(updateCtx, cliversion.Version, &http.Client{Timeout: 5 * time.Second})
+			releaseInfo, err = update.CheckForUpdate(updateCtx, cliversion.Version, &http.Client{
+				Timeout: 5 * time.Second,
+			})
 		}
 		if err != nil && !errors.Is(err, update.ErrNoUpdateAvailable) {
 			logging.FromContext(ctx).Debugf("Checking for shopware cli update failed: %v", err)
 		}
-		handle.Complete(update.CheckResult{Release: releaseInfo, Err: err})
+		handle.Complete(update.CheckResult{
+			Release: releaseInfo,
+			Err:     err,
+		})
 	}()
 
 	return handle, cancel

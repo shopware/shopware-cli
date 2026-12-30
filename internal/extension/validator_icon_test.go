@@ -31,7 +31,10 @@ func TestValidateExtensionIconDimensions(t *testing.T) {
 			require.NoError(t, createTestImageWithSize(iconPath, tt.width, tt.height))
 
 			check := &testCheck{}
-			validateExtensionIcon(&mockExtension{path: dir, iconPath: iconPath}, check)
+			validateExtensionIcon(&mockExtension{
+				path:     dir,
+				iconPath: iconPath,
+			}, check)
 
 			if tt.invalid {
 				if assert.Len(t, check.Results, 1) {

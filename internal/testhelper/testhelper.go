@@ -67,7 +67,10 @@ type Project struct {
 // NewProject creates an empty project in a fresh temp directory.
 func NewProject(tb testing.TB) *Project {
 	tb.Helper()
-	return &Project{TB: tb, Root: tb.TempDir()}
+	return &Project{
+		TB:   tb,
+		Root: tb.TempDir(),
+	}
 }
 
 // Dir creates an empty directory at the slash-separated path relative to the

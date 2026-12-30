@@ -128,9 +128,21 @@ func TestShopwareProjectScaffold(t *testing.T) {
 			useDocker bool
 			enabled   bool
 		}{
-			{version: "6.7.12.1", useDocker: true, enabled: false},
-			{version: "6.6.3.1", useDocker: true, enabled: true},
-			{version: "6.7.12.1", useDocker: false, enabled: true},
+			{
+				version:   "6.7.12.1",
+				useDocker: true,
+				enabled:   false,
+			},
+			{
+				version:   "6.6.3.1",
+				useDocker: true,
+				enabled:   true,
+			},
+			{
+				version:   "6.7.12.1",
+				useDocker: false,
+				enabled:   true,
+			},
 		}
 		for _, tt := range tests {
 			projectFolder := t.TempDir()
@@ -353,7 +365,10 @@ func TestSetupDeployment(t *testing.T) {
 		t.Parallel()
 		tmpDir := t.TempDir()
 
-		require.NoError(t, ShopwareProjectScaffold{ProjectFolder: tmpDir, DeploymentMethod: DeploymentNone}.setupDeployment(t.Context()))
+		require.NoError(t, ShopwareProjectScaffold{
+			ProjectFolder:    tmpDir,
+			DeploymentMethod: DeploymentNone,
+		}.setupDeployment(t.Context()))
 
 		entries, err := os.ReadDir(tmpDir)
 		require.NoError(t, err)
@@ -364,7 +379,10 @@ func TestSetupDeployment(t *testing.T) {
 		t.Parallel()
 		tmpDir := t.TempDir()
 
-		require.NoError(t, ShopwareProjectScaffold{ProjectFolder: tmpDir, DeploymentMethod: DeploymentDeployer}.setupDeployment(t.Context()))
+		require.NoError(t, ShopwareProjectScaffold{
+			ProjectFolder:    tmpDir,
+			DeploymentMethod: DeploymentDeployer,
+		}.setupDeployment(t.Context()))
 
 		assert.FileExists(t, filepath.Join(tmpDir, "deploy.php"))
 		assert.Equal(t, deployerTemplate, readScaffoldFile(t, tmpDir, "deploy.php"))
@@ -374,7 +392,10 @@ func TestSetupDeployment(t *testing.T) {
 		t.Parallel()
 		tmpDir := t.TempDir()
 
-		require.NoError(t, ShopwareProjectScaffold{ProjectFolder: tmpDir, DeploymentMethod: DeploymentShopwarePaaS}.setupDeployment(t.Context()))
+		require.NoError(t, ShopwareProjectScaffold{
+			ProjectFolder:    tmpDir,
+			DeploymentMethod: DeploymentShopwarePaaS,
+		}.setupDeployment(t.Context()))
 
 		content := readScaffoldFile(t, tmpDir, "application.yaml")
 		assert.Contains(t, content, "php:")
@@ -385,7 +406,11 @@ func TestSetupDeployment(t *testing.T) {
 		t.Parallel()
 		tmpDir := t.TempDir()
 
-		scaffold := ShopwareProjectScaffold{ProjectFolder: tmpDir, DeploymentMethod: DeploymentContainer, PHPVersion: "8.3"}
+		scaffold := ShopwareProjectScaffold{
+			ProjectFolder:    tmpDir,
+			DeploymentMethod: DeploymentContainer,
+			PHPVersion:       "8.3",
+		}
 		require.NoError(t, scaffold.setupDeployment(t.Context()))
 
 		dockerfile := readScaffoldFile(t, tmpDir, "Dockerfile")
@@ -405,7 +430,10 @@ func TestSetupDeployment(t *testing.T) {
 		t.Parallel()
 		tmpDir := t.TempDir()
 
-		require.NoError(t, ShopwareProjectScaffold{ProjectFolder: tmpDir, DeploymentMethod: DeploymentPlatformSH}.setupDeployment(t.Context()))
+		require.NoError(t, ShopwareProjectScaffold{
+			ProjectFolder:    tmpDir,
+			DeploymentMethod: DeploymentPlatformSH,
+		}.setupDeployment(t.Context()))
 
 		entries, err := os.ReadDir(tmpDir)
 		require.NoError(t, err)

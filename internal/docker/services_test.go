@@ -16,12 +16,20 @@ func TestRoutedSubdomains(t *testing.T) {
 		[]string{"", subdomainAdminWatch, subdomainStorefrontWatch, "adminer", "mailer"},
 		base.RoutedSubdomains())
 
-	full := &Environment{features: features{AMQP: true, Elasticsearch: true, S3: true}}
+	full := &Environment{
+		features: features{
+			AMQP:          true,
+			Elasticsearch: true,
+			S3:            true,
+		},
+	}
 	assert.Equal(t,
 		[]string{"", subdomainAdminWatch, subdomainStorefrontWatch, "adminer", "mailer", "queue", "search", "s3", "storage"},
 		full.RoutedSubdomains())
 
-	vite := &Environment{storefrontUsesVite: true}
+	vite := &Environment{
+		storefrontUsesVite: true,
+	}
 	assert.Equal(t,
 		[]string{"", subdomainAdminWatch, subdomainStorefrontWatch, "adminer", "mailer"},
 		vite.RoutedSubdomains())
@@ -35,7 +43,9 @@ func TestServiceSubdomains(t *testing.T) {
 
 	// The web hostnames are stable across legacy and Vite watcher modes.
 	assert.Equal(t, []string{"", subdomainAdminWatch, subdomainStorefrontWatch}, serviceSubdomains(*webService, &Environment{}))
-	assert.Equal(t, []string{"", subdomainAdminWatch, subdomainStorefrontWatch}, serviceSubdomains(*webService, &Environment{storefrontUsesVite: true}))
+	assert.Equal(t, []string{"", subdomainAdminWatch, subdomainStorefrontWatch}, serviceSubdomains(*webService, &Environment{
+		storefrontUsesVite: true,
+	}))
 	// Endpoint-derived: only endpoints with a subdomain are routed.
 	assert.Equal(t, []string{"mailer"}, serviceSubdomains(*byName(ServiceMailer), &Environment{}))
 	assert.Equal(t, []string{"s3", "storage"}, serviceSubdomains(*byName(ServiceStorage), &Environment{}))
@@ -48,7 +58,11 @@ func TestRoutes(t *testing.T) {
 	plain := &Environment{}
 	assert.Empty(t, plain.routes(*byName(ServiceMailer)), "nothing is routed in fixed-port mode")
 
-	proxied := &Environment{proxy: &Proxy{Hostname: "my-shop.shopware.local"}}
+	proxied := &Environment{
+		proxy: &Proxy{
+			Hostname: "my-shop.shopware.local",
+		},
+	}
 	assert.Len(t, proxied.routes(*byName(ServiceMailer)), 1)
 	assert.Empty(t, proxied.routes(*byName(ServiceDatabase)), "the database has no proxy route in either mode")
 }
@@ -58,8 +72,12 @@ func TestPortBindings(t *testing.T) {
 
 	mailer := *byName(ServiceMailer)
 	assert.Equal(t, []string{"1025:1025", "8025:8025"}, portBindings(mailer, nil))
-	assert.Equal(t, []string{"1025:1025", "18025:8025"}, portBindings(mailer, Ports{PortHTTP: 18025}))
-	assert.Equal(t, []string{"8025:8025"}, portBindings(mailer, Ports{PortSMTP: PortDisabled}))
+	assert.Equal(t, []string{"1025:1025", "18025:8025"}, portBindings(mailer, Ports{
+		PortHTTP: 18025,
+	}))
+	assert.Equal(t, []string{"8025:8025"}, portBindings(mailer, Ports{
+		PortSMTP: PortDisabled,
+	}))
 
 	// Nameless endpoints are never published by the generator.
 	assert.Empty(t, portBindings(*byName(ServiceCache), nil))
@@ -68,13 +86,19 @@ func TestPortBindings(t *testing.T) {
 	// port until pinned.
 	database := *byName(ServiceDatabase)
 	assert.Equal(t, []string{"127.0.0.1::3306"}, portBindings(database, nil))
-	assert.Equal(t, []string{"127.0.0.1:3307:3306"}, portBindings(database, Ports{PortMySQL: 3307}))
-	assert.Empty(t, portBindings(database, Ports{PortMySQL: PortDisabled}))
+	assert.Equal(t, []string{"127.0.0.1:3307:3306"}, portBindings(database, Ports{
+		PortMySQL: 3307,
+	}))
+	assert.Empty(t, portBindings(database, Ports{
+		PortMySQL: PortDisabled,
+	}))
 
 	// The queue broker and the search node are published on loopback only, so
 	// they are reachable from the host but not from the network.
 	assert.Equal(t, []string{"127.0.0.1:15672:15672", "127.0.0.1:5672:5672"}, portBindings(*byName(ServiceQueue), nil))
-	assert.Equal(t, []string{"127.0.0.1:19200:9200"}, portBindings(*byName(ServiceSearch), Ports{PortHTTP: 19200}))
+	assert.Equal(t, []string{"127.0.0.1:19200:9200"}, portBindings(*byName(ServiceSearch), Ports{
+		PortHTTP: 19200,
+	}))
 }
 
 func TestStorefrontViteEndpointDoesNotMutateCatalog(t *testing.T) {
@@ -84,7 +108,9 @@ func TestStorefrontViteEndpointDoesNotMutateCatalog(t *testing.T) {
 	require.NotNil(t, webCatalogService)
 	catalogEndpoints := slices.Clone(webCatalogService.Endpoints)
 
-	vite := &Environment{storefrontUsesVite: true}
+	vite := &Environment{
+		storefrontUsesVite: true,
+	}
 	services := vite.activeServices()
 	web := serviceByName(services, ServiceWeb)
 	require.Equal(t, ServiceWeb, web.Name)

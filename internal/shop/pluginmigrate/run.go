@@ -90,17 +90,28 @@ func (m *PluginMigrator) Run(ctx context.Context, plan Plan, token string) <-cha
 		defer func() { _ = os.RemoveAll(m.backupDir()) }()
 
 		if err := m.backup(); err != nil {
-			events <- StepEvent{Step: StepFinished, State: StateFail, Err: fmt.Errorf("backup project files: %w", err)}
+			events <- StepEvent{
+				Step:  StepFinished,
+				State: StateFail,
+				Err:   fmt.Errorf("backup project files: %w", err),
+			}
 			return
 		}
 
 		if err := m.runSteps(ctx, plan, token, func(ev StepEvent) { events <- ev }); err != nil {
 			m.restore(func(ev StepEvent) { events <- ev })
-			events <- StepEvent{Step: StepFinished, State: StateFail, Err: err}
+			events <- StepEvent{
+				Step:  StepFinished,
+				State: StateFail,
+				Err:   err,
+			}
 			return
 		}
 
-		events <- StepEvent{Step: StepFinished, State: StateOK}
+		events <- StepEvent{
+			Step:  StepFinished,
+			State: StateOK,
+		}
 	}()
 
 	return events
@@ -140,19 +151,37 @@ func (m *PluginMigrator) runSteps(ctx context.Context, plan Plan, token string, 
 			return err
 		}
 
-		emit(StepEvent{Step: step.id, State: StateRunning})
+		emit(StepEvent{
+			Step:  step.id,
+			State: StateRunning,
+		})
 		line := func(l string) {
-			emit(StepEvent{Step: step.id, State: StateRunning, Line: l})
+			emit(StepEvent{
+				Step:  step.id,
+				State: StateRunning,
+				Line:  l,
+			})
 		}
 
 		err := step.run(ctx, line)
 		switch {
 		case err == nil:
-			emit(StepEvent{Step: step.id, State: StateOK})
+			emit(StepEvent{
+				Step:  step.id,
+				State: StateOK,
+			})
 		case step.nonFatal && ctx.Err() == nil:
-			emit(StepEvent{Step: step.id, State: StateWarn, Err: err})
+			emit(StepEvent{
+				Step:  step.id,
+				State: StateWarn,
+				Err:   err,
+			})
 		default:
-			emit(StepEvent{Step: step.id, State: StateFail, Err: err})
+			emit(StepEvent{
+				Step:  step.id,
+				State: StateFail,
+				Err:   err,
+			})
 			return fmt.Errorf("%s: %w", step.id.Label(), err)
 		}
 	}
@@ -258,9 +287,17 @@ func (m *PluginMigrator) restore(emit func(StepEvent)) {
 		if err != nil {
 			if os.IsNotExist(err) {
 				if removeErr := os.Remove(target); removeErr == nil {
-					emit(StepEvent{Step: StepFinished, State: StateRunning, Line: "Removed newly created " + name + "."})
+					emit(StepEvent{
+						Step:  StepFinished,
+						State: StateRunning,
+						Line:  "Removed newly created " + name + ".",
+					})
 				} else if !os.IsNotExist(removeErr) {
-					emit(StepEvent{Step: StepFinished, State: StateRunning, Line: "Could not remove newly created " + name + ": " + removeErr.Error()})
+					emit(StepEvent{
+						Step:  StepFinished,
+						State: StateRunning,
+						Line:  "Could not remove newly created " + name + ": " + removeErr.Error(),
+					})
 				}
 			}
 			continue
@@ -276,9 +313,17 @@ func (m *PluginMigrator) restore(emit func(StepEvent)) {
 			mode = 0o600
 		}
 		if err := os.WriteFile(target, content, mode); err != nil {
-			emit(StepEvent{Step: StepFinished, State: StateRunning, Line: "Could not restore " + name + ": " + err.Error()})
+			emit(StepEvent{
+				Step:  StepFinished,
+				State: StateRunning,
+				Line:  "Could not restore " + name + ": " + err.Error(),
+			})
 			continue
 		}
-		emit(StepEvent{Step: StepFinished, State: StateRunning, Line: "Restored " + name + " from backup."})
+		emit(StepEvent{
+			Step:  StepFinished,
+			State: StateRunning,
+			Line:  "Restored " + name + " from backup.",
+		})
 	}
 }

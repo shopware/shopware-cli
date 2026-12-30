@@ -75,16 +75,20 @@ func (pc *ProjectConfig) resolveWriteTarget(environment string, segments []strin
 	pkg := segments[0]
 
 	if environment != BaseEnvironment && pc.hasEnvironmentDir(environment) {
-		return writeTarget{file: &ConfigFile{
-			Path:        filepath.Join(pc.packagesDir, environment, pkg+".yaml"),
-			Environment: environment,
-		}}
+		return writeTarget{
+			file: &ConfigFile{
+				Path:        filepath.Join(pc.packagesDir, environment, pkg+".yaml"),
+				Environment: environment,
+			},
+		}
 	}
 
-	return writeTarget{file: &ConfigFile{
-		Path:        filepath.Join(pc.packagesDir, pkg+".yaml"),
-		Environment: BaseEnvironment,
-	}}
+	return writeTarget{
+		file: &ConfigFile{
+			Path:        filepath.Join(pc.packagesDir, pkg+".yaml"),
+			Environment: BaseEnvironment,
+		},
+	}
 }
 
 // fileDefiningPath returns the highest-precedence loaded file (for the base or
@@ -111,7 +115,10 @@ func (pc *ProjectConfig) fileDefiningPath(environment string, segments []string)
 				whenEnv = environment
 			}
 
-			best = writeTarget{file: file, whenEnv: whenEnv}
+			best = writeTarget{
+				file:    file,
+				whenEnv: whenEnv,
+			}
 			bestDepth = depth
 			found = true
 		}

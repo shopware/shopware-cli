@@ -36,7 +36,9 @@ type StepList struct {
 
 // NewStepList creates a step list.
 func NewStepList(opts StepListOptions) StepList {
-	return StepList{opts: opts}
+	return StepList{
+		opts: opts,
+	}
 }
 
 // Render implements the component contract.

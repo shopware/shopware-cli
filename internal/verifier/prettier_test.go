@@ -68,22 +68,36 @@ func TestPrettierParse(t *testing.T) {
 			name:   "list-different output",
 			output: "src/example.js\nsrc/my extension/plugin.js\n",
 			want: []PrettierOutputFile{
-				{Path: "src/example.js"},
-				{Path: "src/my extension/plugin.js"},
+				{
+					Path: "src/example.js",
+				},
+				{
+					Path: "src/my extension/plugin.js",
+				},
 			},
 		},
 		{
 			name:   "write output",
 			output: "src/example.js 42ms\nsrc/my extension/plugin.js 18ms (unchanged)\n",
 			want: []PrettierOutputFile{
-				{Path: "src/example.js", Time: 42},
-				{Path: "src/my extension/plugin.js", Time: 18, Unchanged: true},
+				{
+					Path: "src/example.js",
+					Time: 42,
+				},
+				{
+					Path:      "src/my extension/plugin.js",
+					Time:      18,
+					Unchanged: true,
+				},
 			},
 		},
 		{
 			name:   "blank lines and surrounding whitespace",
 			output: "\n\n src/example.js 0ms \n\n",
-			want:   []PrettierOutputFile{{Path: "src/example.js", Time: 0}},
+			want: []PrettierOutputFile{{
+				Path: "src/example.js",
+				Time: 0,
+			}},
 		},
 		{
 			name:    "invalid processing time",

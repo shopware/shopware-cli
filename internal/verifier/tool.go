@@ -252,7 +252,10 @@ func SelectTools[T Tool](all ToolList[T], only, exclude, kind string, excludeFor
 func skippedTools[T Tool](all, requested, selected ToolList[T], excludeFormatters bool) []ToolResult {
 	results := make([]ToolResult, 0, len(all))
 	for _, tool := range all {
-		result := ToolResult{Name: tool.Name(), SkipReason: "not selected by --only"}
+		result := ToolResult{
+			Name:       tool.Name(),
+			SkipReason: "not selected by --only",
+		}
 		switch {
 		case slices.ContainsFunc(selected, func(candidate T) bool { return candidate.Name() == tool.Name() }):
 			if _, formatter := any(tool).(FormatTool); !excludeFormatters || !formatter {

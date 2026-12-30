@@ -78,7 +78,10 @@ func (c *Command) Start(ctx context.Context, options Options) (*Process, error) 
 		return nil, err
 	}
 
-	return &Process{process: started, capture: output}, nil
+	return &Process{
+		process: started,
+		capture: output,
+	}, nil
 }
 
 // Process is a started command. It adds captured output to the runtime's
@@ -99,7 +102,9 @@ type Process struct {
 // writer but no result.
 func (p *Process) Wait() (Result, error) {
 	outcome, err := p.process.Wait()
-	result := Result{Result: outcome}
+	result := Result{
+		Result: outcome,
+	}
 
 	if p.capture != nil {
 		var limitErr error
@@ -109,7 +114,10 @@ func (p *Process) Wait() (Result, error) {
 	}
 
 	if err == nil && result.ExitCode != 0 {
-		err = &runtime.ExitError{Code: result.ExitCode, Signal: result.Signal}
+		err = &runtime.ExitError{
+			Code:   result.ExitCode,
+			Signal: result.Signal,
+		}
 	}
 
 	return result, err
@@ -135,7 +143,14 @@ func (p *Process) Kill(ctx context.Context) error {
 func (c *Command) Run(ctx context.Context, options Options) (Result, error) {
 	process, err := c.Start(ctx, options)
 	if err != nil {
-		return Result{Result: runtime.Result{ExitCode: -1}, Output: CapturedOutput{Mode: options.Capture}}, err
+		return Result{
+			Result: runtime.Result{
+				ExitCode: -1,
+			},
+			Output: CapturedOutput{
+				Mode: options.Capture,
+			},
+		}, err
 	}
 
 	return process.Wait()

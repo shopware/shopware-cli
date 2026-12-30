@@ -80,10 +80,31 @@ func TestDockerRunCommandExit(t *testing.T) {
 		wantCleanup    bool
 		wantCleanupErr bool
 	}{
-		{name: "successful run", runExit: "0"},
-		{name: "failed client", runExit: "1", wantErr: true, wantCleanup: true},
-		{name: "already removed container", runExit: "1", cleanup: "missing", wantErr: true, wantCleanup: true},
-		{name: "cleanup failure", runExit: "1", cleanup: "failed", wantErr: true, wantCleanup: true, wantCleanupErr: true},
+		{
+			name:    "successful run",
+			runExit: "0",
+		},
+		{
+			name:        "failed client",
+			runExit:     "1",
+			wantErr:     true,
+			wantCleanup: true,
+		},
+		{
+			name:        "already removed container",
+			runExit:     "1",
+			cleanup:     "missing",
+			wantErr:     true,
+			wantCleanup: true,
+		},
+		{
+			name:           "cleanup failure",
+			runExit:        "1",
+			cleanup:        "failed",
+			wantErr:        true,
+			wantCleanup:    true,
+			wantCleanupErr: true,
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

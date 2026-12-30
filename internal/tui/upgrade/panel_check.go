@@ -53,14 +53,24 @@ func (s checkState) versionRows() []versionRow {
 	if s.catalog != nil {
 		if s.catalog.Recommended >= 0 && s.catalog.Recommended < len(s.catalog.Options) {
 			opt := &s.catalog.Options[s.catalog.Recommended]
-			rows = append(rows, versionRow{option: opt, label: opt.Version.String(), hint: "recommended"})
+			rows = append(rows, versionRow{
+				option: opt,
+				label:  opt.Version.String(),
+				hint:   "recommended",
+			})
 		}
 		if s.catalog.LatestPatch >= 0 && s.catalog.LatestPatch < len(s.catalog.Options) && s.catalog.LatestPatch != s.catalog.Recommended {
 			opt := &s.catalog.Options[s.catalog.LatestPatch]
-			rows = append(rows, versionRow{option: opt, label: opt.Version.String(), hint: opt.Tag})
+			rows = append(rows, versionRow{
+				option: opt,
+				label:  opt.Version.String(),
+				hint:   opt.Tag,
+			})
 		}
 	}
-	rows = append(rows, versionRow{label: "Choose another supported version…"})
+	rows = append(rows, versionRow{
+		label: "Choose another supported version…",
+	})
 	return rows
 }
 
@@ -213,7 +223,10 @@ func (m *Model) viewCheckLeft() string {
 	labelWidth := 38
 	for _, check := range m.check.readiness.Checks {
 		b.WriteString(tui.NewCheckRow(tui.CheckRowOptions{
-			State: dotState(check.State), Label: check.Label, Value: tui.BoldStyle.Render(check.Value), LabelWidth: labelWidth,
+			State:      dotState(check.State),
+			Label:      check.Label,
+			Value:      tui.BoldStyle.Render(check.Value),
+			LabelWidth: labelWidth,
 		}).Render())
 		b.WriteString("\n")
 		if check.Detail != "" && check.State != backend.StateOK {

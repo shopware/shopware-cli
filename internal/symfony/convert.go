@@ -1182,11 +1182,17 @@ func serviceString(value string) *yaml.Node {
 }
 
 func newMapping() *yaml.Node {
-	return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	return &yaml.Node{
+		Kind: yaml.MappingNode,
+		Tag:  "!!map",
+	}
 }
 
 func newSequence() *yaml.Node {
-	return &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	return &yaml.Node{
+		Kind: yaml.SequenceNode,
+		Tag:  "!!seq",
+	}
 }
 
 func newString(value string) *yaml.Node {
@@ -1203,11 +1209,19 @@ func newString(value string) *yaml.Node {
 }
 
 func newNull(representation string) *yaml.Node {
-	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null", Value: representation}
+	return &yaml.Node{
+		Kind:  yaml.ScalarNode,
+		Tag:   "!!null",
+		Value: representation,
+	}
 }
 
 func taggedScalar(tag string, value string) *yaml.Node {
-	return &yaml.Node{Kind: yaml.ScalarNode, Tag: tag, Value: value}
+	return &yaml.Node{
+		Kind:  yaml.ScalarNode,
+		Tag:   tag,
+		Value: value,
+	}
 }
 
 func scalarValue(value any) *yaml.Node {

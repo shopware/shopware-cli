@@ -302,7 +302,10 @@ func (f *ConfigFile) orderedEntries() ([]configEntry, error) {
 			return nil, err
 		}
 
-		entries = append(entries, configEntry{key: root.Content[i].Value, value: value})
+		entries = append(entries, configEntry{
+			key:   root.Content[i].Value,
+			value: value,
+		})
 	}
 
 	return entries, nil
@@ -330,7 +333,10 @@ func parseConfigFile(path, environment string) (*ConfigFile, error) {
 		return nil, err
 	}
 
-	file := &ConfigFile{Path: path, Environment: environment}
+	file := &ConfigFile{
+		Path:        path,
+		Environment: environment,
+	}
 
 	if len(strings.TrimSpace(string(content))) == 0 {
 		return file, nil

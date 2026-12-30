@@ -20,7 +20,9 @@ type CheckRow struct {
 
 // NewCheckRow creates a check row.
 func NewCheckRow(opts CheckRowOptions) CheckRow {
-	return CheckRow{opts: opts}
+	return CheckRow{
+		opts: opts,
+	}
 }
 
 // Render implements the component contract.

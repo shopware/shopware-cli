@@ -84,11 +84,26 @@ func IncludeExtension(extension Extension, pluginOnly, appOnly bool) bool {
 
 func ExtensionsTable(extensions []Extension) *tui.Table {
 	result := tui.NewTable(
-		tui.TableColumn{Title: "Name", JSONKey: "name"},
-		tui.TableColumn{Title: "Type", JSONKey: "type"},
-		tui.TableColumn{Title: "Compatible with latest version", JSONKey: "compatibleWithLatestVersion"},
-		tui.TableColumn{Title: "Status", JSONKey: "status"},
-		tui.TableColumn{Title: "Producer", JSONKey: "producer"},
+		tui.TableColumn{
+			Title:   "Name",
+			JSONKey: "name",
+		},
+		tui.TableColumn{
+			Title:   "Type",
+			JSONKey: "type",
+		},
+		tui.TableColumn{
+			Title:   "Compatible with latest version",
+			JSONKey: "compatibleWithLatestVersion",
+		},
+		tui.TableColumn{
+			Title:   "Status",
+			JSONKey: "status",
+		},
+		tui.TableColumn{
+			Title:   "Producer",
+			JSONKey: "producer",
+		},
 	)
 
 	for _, extension := range extensions {

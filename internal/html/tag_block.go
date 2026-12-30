@@ -16,7 +16,9 @@ func parseBlockTag(p *parser, openTok token) (Node, error) {
 	if openTok.Type != tokTwigStmtOpen {
 		return nil, errAt(p.source, p.filename, openTok.Pos, "expected open delimiter for block tag")
 	}
-	openTrim := TwigTrim{Left: openTok.TrimLeft}
+	openTrim := TwigTrim{
+		Left: openTok.TrimLeft,
+	}
 	p.advance() // {%
 	identTok := p.advance()
 	if identTok.Type != tokTwigIdent || identTok.Lit(p.source) != "block" {
@@ -72,7 +74,9 @@ func (p *parser) consumeEndTag(name string) (TwigTrim, error) {
 	if openTok.Type != tokTwigStmtOpen {
 		return TwigTrim{}, errAt(p.source, p.filename, openTok.Pos, "expected '{%%' for end tag '%s'", name)
 	}
-	trim := TwigTrim{Left: openTok.TrimLeft}
+	trim := TwigTrim{
+		Left: openTok.TrimLeft,
+	}
 	p.advance()
 	identTok := p.advance()
 	if identTok.Type != tokTwigIdent || identTok.Lit(p.source) != name {

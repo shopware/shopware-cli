@@ -52,9 +52,18 @@ var projectExtensionListCmd = &cobra.Command{
 
 func projectExtensionListTable(extensions adminSdk.ExtensionList) *tui.Table {
 	result := tui.NewTable(
-		tui.TableColumn{Title: "Name", JSONKey: "name"},
-		tui.TableColumn{Title: "Version", JSONKey: "version"},
-		tui.TableColumn{Title: "Status", JSONKey: "status"},
+		tui.TableColumn{
+			Title:   "Name",
+			JSONKey: "name",
+		},
+		tui.TableColumn{
+			Title:   "Version",
+			JSONKey: "version",
+		},
+		tui.TableColumn{
+			Title:   "Status",
+			JSONKey: "status",
+		},
 	)
 	for _, extension := range extensions {
 		result.AddRowWithJSON(extension, extension.Name, extension.Version, extension.Status())

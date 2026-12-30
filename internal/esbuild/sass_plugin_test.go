@@ -14,11 +14,31 @@ func TestScssImporterCanonicalizeURL(t *testing.T) {
 		url      string
 		expected string
 	}{
-		{name: "variables", url: "~scss/variables", expected: InternalVariablesScssPath},
-		{name: "variables with extension", url: "~scss/variables.scss", expected: InternalVariablesScssPath},
-		{name: "mixins", url: "~scss/mixins", expected: InternalMixinsScssPath},
-		{name: "mixins with extension", url: "~scss/mixins.scss", expected: InternalMixinsScssPath},
-		{name: "unknown import", url: "./custom.scss", expected: ""},
+		{
+			name:     "variables",
+			url:      "~scss/variables",
+			expected: InternalVariablesScssPath,
+		},
+		{
+			name:     "variables with extension",
+			url:      "~scss/variables.scss",
+			expected: InternalVariablesScssPath,
+		},
+		{
+			name:     "mixins",
+			url:      "~scss/mixins",
+			expected: InternalMixinsScssPath,
+		},
+		{
+			name:     "mixins with extension",
+			url:      "~scss/mixins.scss",
+			expected: InternalMixinsScssPath,
+		},
+		{
+			name:     "unknown import",
+			url:      "./custom.scss",
+			expected: "",
+		},
 	}
 
 	for _, test := range tests {
@@ -37,9 +57,21 @@ func TestScssImporterLoad(t *testing.T) {
 		canonicalURL     string
 		expectedContents string
 	}{
-		{name: "variables", canonicalURL: InternalVariablesScssPath, expectedContents: string(scssVariables)},
-		{name: "mixins", canonicalURL: InternalMixinsScssPath, expectedContents: string(scssMixins)},
-		{name: "unknown import", canonicalURL: "file://custom.scss", expectedContents: ""},
+		{
+			name:             "variables",
+			canonicalURL:     InternalVariablesScssPath,
+			expectedContents: string(scssVariables),
+		},
+		{
+			name:             "mixins",
+			canonicalURL:     InternalMixinsScssPath,
+			expectedContents: string(scssMixins),
+		},
+		{
+			name:             "unknown import",
+			canonicalURL:     "file://custom.scss",
+			expectedContents: "",
+		},
 	}
 
 	for _, test := range tests {

@@ -29,7 +29,9 @@ type Shortcuts struct {
 
 // NewShortcuts creates a shortcut bar.
 func NewShortcuts(opts ShortcutsOptions) Shortcuts {
-	return Shortcuts{opts: opts}
+	return Shortcuts{
+		opts: opts,
+	}
 }
 
 // Render implements the component contract.
@@ -74,17 +76,25 @@ func (s Shortcuts) badge(item Shortcut) string {
 
 // ShortcutBadge renders a single keyboard shortcut as a styled badge.
 func ShortcutBadge(key, label string) string {
-	return Shortcuts{}.badge(Shortcut{Key: key, Label: label})
+	return Shortcuts{}.badge(Shortcut{
+		Key:   key,
+		Label: label,
+	})
 }
 
 // ShortcutBar joins multiple shortcuts into a horizontal bar separated by dividers.
 func ShortcutBar(shortcuts ...Shortcut) string {
-	return NewShortcuts(ShortcutsOptions{Items: shortcuts}).Render()
+	return NewShortcuts(ShortcutsOptions{
+		Items: shortcuts,
+	}).Render()
 }
 
 // ShortcutBarFit renders a shortcut bar that stays on a single row within
 // maxWidth: it falls back to narrower separators when the default bar is too
 // wide and truncates with an ellipsis as a last resort.
 func ShortcutBarFit(maxWidth int, shortcuts ...Shortcut) string {
-	return NewShortcuts(ShortcutsOptions{Items: shortcuts, MaxWidth: maxWidth}).Render()
+	return NewShortcuts(ShortcutsOptions{
+		Items:    shortcuts,
+		MaxWidth: maxWidth,
+	}).Render()
 }

@@ -59,7 +59,10 @@ type scriptedClient struct {
 func newScriptedClient(t *testing.T, files map[string]string) scriptedClient {
 	t.Helper()
 
-	client := scriptedClient{t: t, dir: t.TempDir()}
+	client := scriptedClient{
+		t:   t,
+		dir: t.TempDir(),
+	}
 	require.NoError(t, os.WriteFile(client.binary(), []byte(clientScript), 0o700))
 	for name, content := range files {
 		require.NoError(t, os.WriteFile(filepath.Join(client.dir, name), []byte(content), 0o600))
@@ -97,11 +100,17 @@ func (c scriptedClient) removals() []string {
 
 func TestClientProcessReceivesEnvironmentOnlyThroughInput(t *testing.T) {
 	client := newScriptedClient(t, map[string]string{"inspect.out": "exited|5|\n"})
-	containers := docker.New(local.New(), docker.Options{Binary: client.binary(), Image: "tools:1"})
+	containers := docker.New(local.New(), docker.Options{
+		Binary: client.binary(),
+		Image:  "tools:1",
+	})
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 
-	process, err := containers.Start(ctx, runtime.Command{Name: "tool", Env: map[string]string{"TOKEN": "secret value"}}, runtime.Options{})
+	process, err := containers.Start(ctx, runtime.Command{
+		Name: "tool",
+		Env:  map[string]string{"TOKEN": "secret value"},
+	}, runtime.Options{})
 	require.NoError(t, err)
 	result, err := process.Wait()
 
@@ -114,12 +123,21 @@ func TestClientProcessReceivesEnvironmentOnlyThroughInput(t *testing.T) {
 
 func TestClientProcessIsEndedAndContainerRemovedOnCancellation(t *testing.T) {
 	client := newScriptedClient(t, map[string]string{"start.block": ""})
-	containers := docker.New(local.New(), docker.Options{Binary: client.binary(), Image: "tools:1"})
+	containers := docker.New(local.New(), docker.Options{
+		Binary: client.binary(),
+		Image:  "tools:1",
+	})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	started := &lineSignal{line: make(chan string, 1)}
+	started := &lineSignal{
+		line: make(chan string, 1),
+	}
 
-	process, err := containers.Start(ctx, runtime.Command{Name: "tool"}, runtime.Options{Stdout: started})
+	process, err := containers.Start(ctx, runtime.Command{
+		Name: "tool",
+	}, runtime.Options{
+		Stdout: started,
+	})
 	require.NoError(t, err)
 	select {
 	case <-started.line:
@@ -138,13 +156,20 @@ func TestClientProcessIsEndedAndContainerRemovedOnCancellation(t *testing.T) {
 
 func TestClientProcessUsesTheCallersStreams(t *testing.T) {
 	client := newScriptedClient(t, map[string]string{"start.echo": "", "inspect.out": "exited|0|\n"})
-	containers := docker.New(local.New(), docker.Options{Binary: client.binary(), Image: "tools:1"})
+	containers := docker.New(local.New(), docker.Options{
+		Binary: client.binary(),
+		Image:  "tools:1",
+	})
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	var stdout, stderr bytes.Buffer
 
-	process, err := containers.Start(ctx, runtime.Command{Name: "tool"}, runtime.Options{
-		Stdin: strings.NewReader("input\n"), Stdout: &stdout, Stderr: &stderr,
+	process, err := containers.Start(ctx, runtime.Command{
+		Name: "tool",
+	}, runtime.Options{
+		Stdin:  strings.NewReader("input\n"),
+		Stdout: &stdout,
+		Stderr: &stderr,
 	})
 	require.NoError(t, err)
 	_, err = process.Wait()

@@ -29,13 +29,29 @@ func stubDiscovery(t *testing.T, installations []system.PHPInstallation) {
 
 func TestResolveLocalPHPExplicitVersion(t *testing.T) {
 	stubDiscovery(t, []system.PHPInstallation{
-		{Binary: "/php84", Version: "8.4.2", Source: system.PHPSourcePath, Default: true},
-		{Binary: "/php83-new", Version: "8.3.33", Source: "homebrew"},
-		{Binary: "/php83-old", Version: "8.3.7", Source: "homebrew"},
+		{
+			Binary:  "/php84",
+			Version: "8.4.2",
+			Source:  system.PHPSourcePath,
+			Default: true,
+		},
+		{
+			Binary:  "/php83-new",
+			Version: "8.3.33",
+			Source:  "homebrew",
+		},
+		{
+			Binary:  "/php83-old",
+			Version: "8.3.7",
+			Source:  "homebrew",
+		},
 	})
 
 	explicit := func(phpVersion string) createOptions {
-		return createOptions{phpVersion: phpVersion, phpVersionExplicit: true}
+		return createOptions{
+			phpVersion:         phpVersion,
+			phpVersionExplicit: true,
+		}
 	}
 
 	t.Run("resolves the newest patch release of the requested version", func(t *testing.T) {
@@ -75,12 +91,25 @@ func TestResolveLocalPHPExplicitVersion(t *testing.T) {
 // confirmed.
 func TestResolveLocalPHPKeepsInteractiveSelection(t *testing.T) {
 	stubDiscovery(t, []system.PHPInstallation{
-		{Binary: "/usr/bin/php", Version: "8.4.2", Source: system.PHPSourcePath, Default: true},
-		{Binary: "/opt/php83", Version: "8.3.7", Source: "homebrew"},
+		{
+			Binary:  "/usr/bin/php",
+			Version: "8.4.2",
+			Source:  system.PHPSourcePath,
+			Default: true,
+		},
+		{
+			Binary:  "/opt/php83",
+			Version: "8.3.7",
+			Source:  "homebrew",
+		},
 	})
 
 	t.Run("a selection made in the form survives", func(t *testing.T) {
-		opts := createOptions{interactive: true, phpBinary: "/opt/php83", phpVersion: "8.3"}
+		opts := createOptions{
+			interactive: true,
+			phpBinary:   "/opt/php83",
+			phpVersion:  "8.3",
+		}
 		err := resolveLocalPHP(t.Context(), &opts, shop.NewPHPConstraint(">=8.2"))
 		assert.NoError(t, err)
 		assert.Equal(t, "/opt/php83", opts.phpBinary)
@@ -88,7 +117,9 @@ func TestResolveLocalPHPKeepsInteractiveSelection(t *testing.T) {
 	})
 
 	t.Run("an empty selection is still filled in", func(t *testing.T) {
-		opts := createOptions{interactive: true}
+		opts := createOptions{
+			interactive: true,
+		}
 		err := resolveLocalPHP(t.Context(), &opts, shop.NewPHPConstraint(">=8.2"))
 		assert.NoError(t, err)
 		assert.Equal(t, "/usr/bin/php", opts.phpBinary)
@@ -97,13 +128,21 @@ func TestResolveLocalPHPKeepsInteractiveSelection(t *testing.T) {
 
 func TestResolveLocalPHPRejectsUnusablePHPBinaryEnv(t *testing.T) {
 	stubDiscovery(t, []system.PHPInstallation{
-		{Binary: "/usr/bin/php", Version: "8.4.2", Source: system.PHPSourcePath, Default: true},
+		{
+			Binary:  "/usr/bin/php",
+			Version: "8.4.2",
+			Source:  system.PHPSourcePath,
+			Default: true,
+		},
 	})
 
 	// Stub what the real helper returns, wrapping included.
 	original := unusablePHPBinaryEnv
 	unusablePHPBinaryEnv = func(context.Context) error {
-		return fmt.Errorf("cannot use configured PHP_BINARY: %w", &system.PHPBinaryError{Path: "php8.2", Reason: "is not an executable file"})
+		return fmt.Errorf("cannot use configured PHP_BINARY: %w", &system.PHPBinaryError{
+			Path:   "php8.2",
+			Reason: "is not an executable file",
+		})
 	}
 	t.Cleanup(func() { unusablePHPBinaryEnv = original })
 
@@ -117,8 +156,17 @@ func TestResolveLocalPHPRejectsUnusablePHPBinaryEnv(t *testing.T) {
 func TestResolveLocalPHPNonInteractiveFallback(t *testing.T) {
 	t.Run("prefers compatible PHP_BINARY over newer PATH candidate", func(t *testing.T) {
 		stubDiscovery(t, []system.PHPInstallation{
-			{Binary: "/env/php", Version: "8.3.1", Source: system.PHPSourceEnv},
-			{Binary: "/usr/bin/php", Version: "8.4.2", Source: system.PHPSourcePath, Default: true},
+			{
+				Binary:  "/env/php",
+				Version: "8.3.1",
+				Source:  system.PHPSourceEnv,
+			},
+			{
+				Binary:  "/usr/bin/php",
+				Version: "8.4.2",
+				Source:  system.PHPSourcePath,
+				Default: true,
+			},
 		})
 
 		opts := createOptions{}
@@ -129,8 +177,17 @@ func TestResolveLocalPHPNonInteractiveFallback(t *testing.T) {
 
 	t.Run("falls back to PATH when PHP_BINARY is incompatible", func(t *testing.T) {
 		stubDiscovery(t, []system.PHPInstallation{
-			{Binary: "/env/php", Version: "8.1.0", Source: system.PHPSourceEnv},
-			{Binary: "/usr/bin/php", Version: "8.3.2", Source: system.PHPSourcePath, Default: true},
+			{
+				Binary:  "/env/php",
+				Version: "8.1.0",
+				Source:  system.PHPSourceEnv,
+			},
+			{
+				Binary:  "/usr/bin/php",
+				Version: "8.3.2",
+				Source:  system.PHPSourcePath,
+				Default: true,
+			},
 		})
 
 		opts := createOptions{}
@@ -141,8 +198,17 @@ func TestResolveLocalPHPNonInteractiveFallback(t *testing.T) {
 
 	t.Run("fails with flag hint when only other sources are compatible", func(t *testing.T) {
 		stubDiscovery(t, []system.PHPInstallation{
-			{Binary: "/usr/bin/php", Version: "8.1.0", Source: system.PHPSourcePath, Default: true},
-			{Binary: "/opt/homebrew/opt/php@8.3/bin/php", Version: "8.3.2", Source: "homebrew"},
+			{
+				Binary:  "/usr/bin/php",
+				Version: "8.1.0",
+				Source:  system.PHPSourcePath,
+				Default: true,
+			},
+			{
+				Binary:  "/opt/homebrew/opt/php@8.3/bin/php",
+				Version: "8.3.2",
+				Source:  "homebrew",
+			},
 		})
 
 		opts := createOptions{}
@@ -154,7 +220,12 @@ func TestResolveLocalPHPNonInteractiveFallback(t *testing.T) {
 
 	t.Run("leaves selection empty when nothing is compatible", func(t *testing.T) {
 		stubDiscovery(t, []system.PHPInstallation{
-			{Binary: "/usr/bin/php", Version: "8.1.0", Source: system.PHPSourcePath, Default: true},
+			{
+				Binary:  "/usr/bin/php",
+				Version: "8.1.0",
+				Source:  system.PHPSourcePath,
+				Default: true,
+			},
 		})
 
 		opts := createOptions{}
@@ -175,8 +246,14 @@ func TestResolveLocalPHPNonInteractiveFallback(t *testing.T) {
 
 func TestCompatiblePHPFor(t *testing.T) {
 	releases := []repository.Version{
-		{Version: "v6.6.0.0", Require: map[string]string{"php": "~8.2.0 || ~8.3.0"}},
-		{Version: "v6.7.0.0", Require: map[string]string{"php": "~8.3.0 || ~8.4.0"}},
+		{
+			Version: "v6.6.0.0",
+			Require: map[string]string{"php": "~8.2.0 || ~8.3.0"},
+		},
+		{
+			Version: "v6.7.0.0",
+			Require: map[string]string{"php": "~8.3.0 || ~8.4.0"},
+		},
 	}
 	filteredVersions := []*version.Version{
 		version.Must(version.NewVersion("6.7.0.0")),
@@ -184,9 +261,22 @@ func TestCompatiblePHPFor(t *testing.T) {
 	}
 
 	stubDiscovery(t, []system.PHPInstallation{
-		{Binary: "/php84", Version: "8.4.1", Source: system.PHPSourcePath, Default: true},
-		{Binary: "/php83", Version: "8.3.2", Source: "homebrew"},
-		{Binary: "/php82", Version: "8.2.9", Source: "homebrew"},
+		{
+			Binary:  "/php84",
+			Version: "8.4.1",
+			Source:  system.PHPSourcePath,
+			Default: true,
+		},
+		{
+			Binary:  "/php83",
+			Version: "8.3.2",
+			Source:  "homebrew",
+		},
+		{
+			Binary:  "/php82",
+			Version: "8.2.9",
+			Source:  "homebrew",
+		},
 	})
 
 	binaries := func(installations []system.PHPInstallation) []string {
@@ -214,7 +304,10 @@ func TestCompatiblePHPFor(t *testing.T) {
 
 	t.Run("filters by the constraint of the trunk dev branch", func(t *testing.T) {
 		releasesWithTrunk := append(slices.Clone(releases),
-			repository.Version{Version: "dev-trunk", Require: map[string]string{"php": "~8.3.0 || ~8.4.0"}})
+			repository.Version{
+				Version: "dev-trunk",
+				Require: map[string]string{"php": "~8.3.0 || ~8.4.0"},
+			})
 		got := compatiblePHPFor(t.Context(), releasesWithTrunk, shop.VersionTrunk, filteredVersions)
 		assert.Equal(t, []string{"/php84", "/php83"}, binaries(got))
 	})
@@ -251,8 +344,14 @@ func TestHighestOrEmpty(t *testing.T) {
 
 func TestPHPConstraintForDockerImages(t *testing.T) {
 	releases := []repository.Version{
-		{Version: "v6.6.0.0", Require: map[string]string{"php": "~8.2.0 || ~8.3.0"}},
-		{Version: "v6.7.0.0", Require: map[string]string{"php": "~8.3.0 || ~8.4.0"}},
+		{
+			Version: "v6.6.0.0",
+			Require: map[string]string{"php": "~8.2.0 || ~8.3.0"},
+		},
+		{
+			Version: "v6.7.0.0",
+			Require: map[string]string{"php": "~8.3.0 || ~8.4.0"},
+		},
 	}
 	filteredVersions := []*version.Version{
 		version.Must(version.NewVersion("6.7.0.0")),
@@ -269,7 +368,10 @@ func TestPHPConstraintForDockerImages(t *testing.T) {
 	// The trunk dev branch uses its own constraint when the release list carries
 	// dev metadata, and imposes none otherwise.
 	releasesWithTrunk := append(slices.Clone(releases),
-		repository.Version{Version: "dev-trunk", Require: map[string]string{"php": "~8.4.0 || ~8.5.0"}})
+		repository.Version{
+			Version: "dev-trunk",
+			Require: map[string]string{"php": "~8.4.0 || ~8.5.0"},
+		})
 	assert.Equal(t, []string{"8.4", "8.5"},
 		phpConstraintFor(releasesWithTrunk, shop.VersionTrunk, filteredVersions).SupportedVersions())
 	assert.Equal(t, shop.SupportedPHPVersions,
@@ -280,13 +382,25 @@ func TestPHPConstraintForDockerImages(t *testing.T) {
 // navigation, so deciding visibility from its options hides the group forever.
 func TestPHPSelectionVisibilityDoesNotDependOnOptionsFunc(t *testing.T) {
 	releases := []repository.Version{
-		{Version: "v6.6.0.0", Require: map[string]string{"php": ">=8.2"}},
+		{
+			Version: "v6.6.0.0",
+			Require: map[string]string{"php": ">=8.2"},
+		},
 	}
 	filteredVersions := []*version.Version{version.Must(version.NewVersion("6.6.0.0"))}
 
 	stubDiscovery(t, []system.PHPInstallation{
-		{Binary: "/php83", Version: "8.3.2", Source: system.PHPSourcePath, Default: true},
-		{Binary: "/php82", Version: "8.2.9", Source: "homebrew"},
+		{
+			Binary:  "/php83",
+			Version: "8.3.2",
+			Source:  system.PHPSourcePath,
+			Default: true,
+		},
+		{
+			Binary:  "/php82",
+			Version: "8.2.9",
+			Source:  "homebrew",
+		},
 	})
 
 	// Mirrors what the form does before any field is initialized.
@@ -296,8 +410,15 @@ func TestPHPSelectionVisibilityDoesNotDependOnOptionsFunc(t *testing.T) {
 
 func TestPHPInstallationOptions(t *testing.T) {
 	options := phpInstallationOptions([]system.PHPInstallation{
-		{Binary: "/php83", Version: "8.3.2", Source: "homebrew"},
-		{Binary: "/php82", Version: "8.2.9"},
+		{
+			Binary:  "/php83",
+			Version: "8.3.2",
+			Source:  "homebrew",
+		},
+		{
+			Binary:  "/php82",
+			Version: "8.2.9",
+		},
 	})
 
 	assert.Len(t, options, 2)
@@ -310,7 +431,10 @@ func TestPHPInstallationOptions(t *testing.T) {
 
 func TestSetPHPRecordsPortableVersion(t *testing.T) {
 	opts := createOptions{}
-	opts.setPHP(system.PHPInstallation{Binary: "/opt/homebrew/Cellar/php@8.3/8.3.33/bin/php", Version: "8.3.33"})
+	opts.setPHP(system.PHPInstallation{
+		Binary:  "/opt/homebrew/Cellar/php@8.3/8.3.33/bin/php",
+		Version: "8.3.33",
+	})
 
 	// Only the major.minor version reaches the config.
 	assert.Equal(t, "/opt/homebrew/Cellar/php@8.3/8.3.33/bin/php", opts.phpBinary)
@@ -323,7 +447,11 @@ func TestSetPHPRecordsPortableVersion(t *testing.T) {
 
 // An explicit --php-version still applies to Docker: it selects the image tag.
 func TestClearPHPKeepsExplicitlyRequestedVersion(t *testing.T) {
-	opts := createOptions{phpVersion: "8.3", phpVersionExplicit: true, phpBinary: "/php83"}
+	opts := createOptions{
+		phpVersion:         "8.3",
+		phpVersionExplicit: true,
+		phpBinary:          "/php83",
+	}
 
 	opts.clearPHP()
 	assert.Empty(t, opts.phpBinary)
@@ -332,7 +460,10 @@ func TestClearPHPKeepsExplicitlyRequestedVersion(t *testing.T) {
 
 func TestValidateAndPreflightDockerAcceptsRequestedPHPVersion(t *testing.T) {
 	releases := []repository.Version{
-		{Version: "v6.7.0.0", Require: map[string]string{"php": "~8.3.0 || ~8.4.0"}},
+		{
+			Version: "v6.7.0.0",
+			Require: map[string]string{"php": "~8.3.0 || ~8.4.0"},
+		},
 	}
 	filteredVersions := []*version.Version{version.Must(version.NewVersion("6.7.0.0"))}
 
@@ -342,9 +473,13 @@ func TestValidateAndPreflightDockerAcceptsRequestedPHPVersion(t *testing.T) {
 	t.Run("a version the Shopware release does not support is rejected", func(t *testing.T) {
 		stubDiscovery(t, nil)
 		opts := createOptions{
-			projectFolder: "my-shop",
-			useDocker:     true, phpVersion: "8.2", phpVersionExplicit: true,
-			selectedVersion: "6.7.0.0", selectedDeployment: shop.DeploymentNone, selectedCI: shop.CINone,
+			projectFolder:      "my-shop",
+			useDocker:          true,
+			phpVersion:         "8.2",
+			phpVersionExplicit: true,
+			selectedVersion:    "6.7.0.0",
+			selectedDeployment: shop.DeploymentNone,
+			selectedCI:         shop.CINone,
 		}
 
 		_, _, err := validateAndPreflight(t.Context(), &opts, releases, filteredVersions)

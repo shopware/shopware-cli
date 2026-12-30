@@ -47,12 +47,17 @@ func TestStorefrontThemeDumpArgs(t *testing.T) {
 		},
 		{
 			name: "non-interactive with a selected theme",
-			opts: StorefrontWatcherOptions{ThemeID: "theme-id"},
+			opts: StorefrontWatcherOptions{
+				ThemeID: "theme-id",
+			},
 			want: []string{"theme:dump", "theme-id"},
 		},
 		{
 			name: "non-interactive with a selected theme and domain",
-			opts: StorefrontWatcherOptions{ThemeID: "theme-id", DomainURL: "https://example.com"},
+			opts: StorefrontWatcherOptions{
+				ThemeID:   "theme-id",
+				DomainURL: "https://example.com",
+			},
 			want: []string{"theme:dump", "theme-id", "https://example.com"},
 		},
 	}
@@ -79,14 +84,46 @@ func TestStorefrontUsesVite(t *testing.T) {
 		pkg     string
 		want    bool
 	}{
-		{name: "both prerequisites", version: "6.7.17.0", pkg: `{"scripts":{"dev:server":"vite --host"}}`, want: true},
-		{name: "newer version", version: "6.8.0.0", pkg: `{"scripts":{"dev:server":"vite"}}`, want: true},
-		{name: "older version with script", version: "6.7.16.0", pkg: `{"scripts":{"dev:server":"vite"}}`},
-		{name: "current version without script", version: "6.7.17.0", pkg: `{"scripts":{"hot-proxy":"node ./build/start-hot-reload.js"}}`},
-		{name: "empty script", version: "6.7.17.0", pkg: `{"scripts":{"dev:server":""}}`},
-		{name: "missing package", version: "6.7.17.0"},
-		{name: "invalid package", version: "6.7.17.0", pkg: `{`},
-		{name: "missing lock", pkg: `{"scripts":{"dev:server":"vite"}}`},
+		{
+			name:    "both prerequisites",
+			version: "6.7.17.0",
+			pkg:     `{"scripts":{"dev:server":"vite --host"}}`,
+			want:    true,
+		},
+		{
+			name:    "newer version",
+			version: "6.8.0.0",
+			pkg:     `{"scripts":{"dev:server":"vite"}}`,
+			want:    true,
+		},
+		{
+			name:    "older version with script",
+			version: "6.7.16.0",
+			pkg:     `{"scripts":{"dev:server":"vite"}}`,
+		},
+		{
+			name:    "current version without script",
+			version: "6.7.17.0",
+			pkg:     `{"scripts":{"hot-proxy":"node ./build/start-hot-reload.js"}}`,
+		},
+		{
+			name:    "empty script",
+			version: "6.7.17.0",
+			pkg:     `{"scripts":{"dev:server":""}}`,
+		},
+		{
+			name:    "missing package",
+			version: "6.7.17.0",
+		},
+		{
+			name:    "invalid package",
+			version: "6.7.17.0",
+			pkg:     `{`,
+		},
+		{
+			name: "missing lock",
+			pkg:  `{"scripts":{"dev:server":"vite"}}`,
+		},
 	}
 
 	for _, tt := range tests {
@@ -114,8 +151,10 @@ func TestStorefrontViteEnv(t *testing.T) {
 		want         map[string]string
 	}{
 		{
-			name:         "local",
-			opts:         StorefrontWatcherOptions{VitePublicPort: 15180},
+			name: "local",
+			opts: StorefrontWatcherOptions{
+				VitePublicPort: 15180,
+			},
 			executorType: executor.TypeLocal,
 			want: map[string]string{
 				"STOREFRONT_VITE_HOST":   "127.0.0.1",
@@ -133,8 +172,10 @@ func TestStorefrontViteEnv(t *testing.T) {
 			},
 		},
 		{
-			name:         "docker with remapped host port",
-			opts:         StorefrontWatcherOptions{VitePublicPort: 15180},
+			name: "docker with remapped host port",
+			opts: StorefrontWatcherOptions{
+				VitePublicPort: 15180,
+			},
 			executorType: executor.TypeDocker,
 			want: map[string]string{
 				"STOREFRONT_VITE_HOST":   "0.0.0.0",
@@ -143,8 +184,11 @@ func TestStorefrontViteEnv(t *testing.T) {
 			},
 		},
 		{
-			name:         "proxy",
-			opts:         StorefrontWatcherOptions{ProxyHostname: "storefront-watch.shop.example.test", VitePublicPort: 15180},
+			name: "proxy",
+			opts: StorefrontWatcherOptions{
+				ProxyHostname:  "storefront-watch.shop.example.test",
+				VitePublicPort: 15180,
+			},
 			executorType: executor.TypeDocker,
 			want: map[string]string{
 				"STOREFRONT_VITE_HOST":                   "0.0.0.0",
@@ -163,8 +207,12 @@ func TestStorefrontViteEnv(t *testing.T) {
 }
 
 func TestRunStorefrontThemeDumpAttachesInput(t *testing.T) {
-	process := &executor.Process{Cmd: exec.CommandContext(t.Context(), os.Args[0], "-test.run=^$")}
-	exec := &storefrontWatchExecutor{process: process}
+	process := &executor.Process{
+		Cmd: exec.CommandContext(t.Context(), os.Args[0], "-test.run=^$"),
+	}
+	exec := &storefrontWatchExecutor{
+		process: process,
+	}
 	in := strings.NewReader("selected theme\n")
 	var out bytes.Buffer
 
@@ -178,8 +226,14 @@ func TestRunStorefrontThemeDumpAttachesInput(t *testing.T) {
 func TestPickSalesChannelWithoutInteraction(t *testing.T) {
 	ctx := system.WithInteraction(t.Context(), false)
 	channels := []adminSdk.SalesChannel{
-		{Id: "a1", Name: "Storefront"},
-		{Id: "b2", Name: "Outlet"},
+		{
+			Id:   "a1",
+			Name: "Storefront",
+		},
+		{
+			Id:   "b2",
+			Name: "Outlet",
+		},
 	}
 
 	_, err := pickSalesChannel(ctx, channels, "")

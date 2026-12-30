@@ -21,7 +21,9 @@ import (
 func TestNewLocalExecutor(t *testing.T) {
 	t.Setenv("SHOPWARE_CLI_NO_SYMFONY_CLI", "1")
 
-	cfg := &shop.EnvironmentConfig{Type: "local"}
+	cfg := &shop.EnvironmentConfig{
+		Type: "local",
+	}
 
 	exec, err := New("/project", cfg, &shop.Config{})
 	assert.NoError(t, err)
@@ -31,7 +33,9 @@ func TestNewLocalExecutor(t *testing.T) {
 func TestNewLocalExecutorEmptyType(t *testing.T) {
 	t.Setenv("SHOPWARE_CLI_NO_SYMFONY_CLI", "1")
 
-	cfg := &shop.EnvironmentConfig{Type: ""}
+	cfg := &shop.EnvironmentConfig{
+		Type: "",
+	}
 
 	exec, err := New("/project", cfg, &shop.Config{})
 	assert.NoError(t, err)
@@ -39,7 +43,9 @@ func TestNewLocalExecutorEmptyType(t *testing.T) {
 }
 
 func TestNewDockerExecutor(t *testing.T) {
-	cfg := &shop.EnvironmentConfig{Type: "docker"}
+	cfg := &shop.EnvironmentConfig{
+		Type: "docker",
+	}
 
 	exec, err := New("/project", cfg, &shop.Config{})
 	assert.NoError(t, err)
@@ -47,7 +53,9 @@ func TestNewDockerExecutor(t *testing.T) {
 }
 
 func TestNewUnsupportedType(t *testing.T) {
-	cfg := &shop.EnvironmentConfig{Type: "unknown"}
+	cfg := &shop.EnvironmentConfig{
+		Type: "unknown",
+	}
 
 	_, err := New("/project", cfg, &shop.Config{})
 	assert.Error(t, err)
@@ -56,7 +64,9 @@ func TestNewUnsupportedType(t *testing.T) {
 
 func TestLocalExecutorConsoleCommand(t *testing.T) {
 	t.Setenv("PHP_BINARY", "")
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.ConsoleCommand(t.Context(), "cache:clear")
 	assert.Equal(t, []string{"php", "bin/console", "cache:clear"}, p.Cmd.Args)
@@ -66,7 +76,9 @@ func TestLocalExecutorConsoleCommand(t *testing.T) {
 func TestLocalExecutorComposerCommand(t *testing.T) {
 	t.Setenv("PHP_BINARY", "")
 	stubComposer(t, "/usr/local/bin/composer", false, nil)
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.ComposerCommand(t.Context(), "install")
 	assert.Equal(t, []string{"composer", "install"}, p.Cmd.Args)
@@ -75,7 +87,9 @@ func TestLocalExecutorComposerCommand(t *testing.T) {
 
 func TestLocalExecutorPHPCommand(t *testing.T) {
 	t.Setenv("PHP_BINARY", "")
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.PHPCommand(t.Context(), "-v")
 	assert.Equal(t, []string{"php", "-v"}, p.Cmd.Args)
@@ -123,7 +137,12 @@ func stubPinnedPHP(t *testing.T, binary string, err error) {
 func TestLocalExecutorUsesProjectPHPVersion(t *testing.T) {
 	t.Setenv("PHP_BINARY", "")
 	stubPinnedPHP(t, "/opt/homebrew/opt/php@8.3/bin/php", nil)
-	exec := &LocalExecutor{projectRoot: "/project", shopCfg: &shop.Config{PHPVersion: "8.3"}}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+		shopCfg: &shop.Config{
+			PHPVersion: "8.3",
+		},
+	}
 
 	p := exec.ConsoleCommand(t.Context(), "cache:clear")
 	assert.Equal(t, []string{"/opt/homebrew/opt/php@8.3/bin/php", "bin/console", "cache:clear"}, p.Cmd.Args)
@@ -135,7 +154,12 @@ func TestLocalExecutorUsesProjectPHPVersion(t *testing.T) {
 func TestLocalExecutorPHPBinaryEnvOverridesProjectPHPVersion(t *testing.T) {
 	t.Setenv("PHP_BINARY", "/env/php")
 	stubPinnedPHP(t, "/opt/homebrew/opt/php@8.3/bin/php", nil)
-	exec := &LocalExecutor{projectRoot: "/project", shopCfg: &shop.Config{PHPVersion: "8.3"}}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+		shopCfg: &shop.Config{
+			PHPVersion: "8.3",
+		},
+	}
 
 	p := exec.ConsoleCommand(t.Context(), "cache:clear")
 	assert.Equal(t, []string{"/env/php", "bin/console", "cache:clear"}, p.Cmd.Args)
@@ -146,9 +170,16 @@ func TestLocalExecutorPHPBinaryEnvOverridesProjectPHPVersion(t *testing.T) {
 
 func TestLocalExecutorReportsUnresolvablePHPVersion(t *testing.T) {
 	t.Setenv("PHP_BINARY", "")
-	notFound := &system.PHPVersionNotFoundError{Pin: "8.3"}
+	notFound := &system.PHPVersionNotFoundError{
+		Pin: "8.3",
+	}
 	stubPinnedPHP(t, "", notFound)
-	exec := &LocalExecutor{projectRoot: "/project", shopCfg: &shop.Config{PHPVersion: "8.3"}}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+		shopCfg: &shop.Config{
+			PHPVersion: "8.3",
+		},
+	}
 
 	// The error is carried by the command so it surfaces when it runs.
 	for name, p := range map[string]*Process{
@@ -167,7 +198,10 @@ func TestLocalExecutorFallsBackToPHPBinaryEnv(t *testing.T) {
 	dir := t.TempDir()
 	writeFakePHPBinary(t, filepath.Join(dir, "php"), "8.3.19")
 	t.Setenv("PHP_BINARY", filepath.Join(dir, "php"))
-	exec := &LocalExecutor{projectRoot: "/project", shopCfg: &shop.Config{}}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+		shopCfg:     &shop.Config{},
+	}
 
 	p := exec.PHPCommand(t.Context(), "-v")
 	resolved, err := filepath.EvalSymlinks(filepath.Join(dir, "php"))
@@ -177,7 +211,10 @@ func TestLocalExecutorFallsBackToPHPBinaryEnv(t *testing.T) {
 
 func TestLocalExecutorRejectsUnusablePHPBinaryEnv(t *testing.T) {
 	t.Setenv("PHP_BINARY", "/does/not/exist/php")
-	exec := &LocalExecutor{projectRoot: "/project", shopCfg: &shop.Config{}}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+		shopCfg:     &shop.Config{},
+	}
 
 	p := exec.PHPCommand(t.Context(), "-v")
 	assert.ErrorContains(t, p.Cmd.Err, "cannot use configured PHP_BINARY")
@@ -192,7 +229,12 @@ func TestLocalExecutorComposerRunsThroughSelectedPHP(t *testing.T) {
 	t.Setenv("PHP_BINARY", "")
 
 	stubPinnedPHP(t, "/custom/php", nil)
-	exec := &LocalExecutor{projectRoot: "/project", shopCfg: &shop.Config{PHPVersion: "8.3"}}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+		shopCfg: &shop.Config{
+			PHPVersion: "8.3",
+		},
+	}
 
 	p := exec.ComposerCommand(t.Context(), "install")
 	assert.Equal(t, []string{"/custom/php", composerPath, "install"}, p.Cmd.Args)
@@ -204,14 +246,21 @@ func TestLocalExecutorComposerUsesDownloadedPharWithoutComposerInPath(t *testing
 
 	t.Run("with pinned php", func(t *testing.T) {
 		stubPinnedPHP(t, "/custom/php", nil)
-		exec := &LocalExecutor{projectRoot: "/project", shopCfg: &shop.Config{PHPVersion: "8.3"}}
+		exec := &LocalExecutor{
+			projectRoot: "/project",
+			shopCfg: &shop.Config{
+				PHPVersion: "8.3",
+			},
+		}
 
 		p := exec.ComposerCommand(t.Context(), "install")
 		assert.Equal(t, []string{"/custom/php", "/cache/shopware-cli/composer.phar", "install"}, p.Cmd.Args)
 	})
 
 	t.Run("with default php", func(t *testing.T) {
-		exec := &LocalExecutor{projectRoot: "/project"}
+		exec := &LocalExecutor{
+			projectRoot: "/project",
+		}
 
 		p := exec.ComposerCommand(t.Context(), "install")
 		assert.Equal(t, []string{"php", "/cache/shopware-cli/composer.phar", "install"}, p.Cmd.Args)
@@ -222,7 +271,9 @@ func TestLocalExecutorComposerReportsFailedDownload(t *testing.T) {
 	t.Setenv("PHP_BINARY", "")
 	downloadErr := errors.New("cannot download composer: connection refused")
 	stubComposer(t, "", false, downloadErr)
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.ComposerCommand(t.Context(), "install")
 	assert.ErrorIs(t, p.Cmd.Err, downloadErr)
@@ -230,7 +281,10 @@ func TestLocalExecutorComposerReportsFailedDownload(t *testing.T) {
 }
 
 func TestSymfonyCLIExecutorConsoleCommand(t *testing.T) {
-	exec := &SymfonyCLIExecutor{BinaryPath: "/usr/local/bin/symfony", projectRoot: "/project"}
+	exec := &SymfonyCLIExecutor{
+		BinaryPath:  "/usr/local/bin/symfony",
+		projectRoot: "/project",
+	}
 
 	p := exec.ConsoleCommand(t.Context(), "cache:clear")
 	assert.Equal(t, []string{"/usr/local/bin/symfony", "php", "bin/console", "cache:clear"}, p.Cmd.Args)
@@ -238,21 +292,29 @@ func TestSymfonyCLIExecutorConsoleCommand(t *testing.T) {
 }
 
 func TestSymfonyCLIExecutorComposerCommand(t *testing.T) {
-	exec := &SymfonyCLIExecutor{BinaryPath: "/usr/local/bin/symfony", projectRoot: "/project"}
+	exec := &SymfonyCLIExecutor{
+		BinaryPath:  "/usr/local/bin/symfony",
+		projectRoot: "/project",
+	}
 
 	p := exec.ComposerCommand(t.Context(), "install")
 	assert.Equal(t, []string{"/usr/local/bin/symfony", "composer", "install"}, p.Cmd.Args)
 }
 
 func TestSymfonyCLIExecutorPHPCommand(t *testing.T) {
-	exec := &SymfonyCLIExecutor{BinaryPath: "/usr/local/bin/symfony", projectRoot: "/project"}
+	exec := &SymfonyCLIExecutor{
+		BinaryPath:  "/usr/local/bin/symfony",
+		projectRoot: "/project",
+	}
 
 	p := exec.PHPCommand(t.Context(), "-v")
 	assert.Equal(t, []string{"/usr/local/bin/symfony", "php", "-v"}, p.Cmd.Args)
 }
 
 func TestDockerExecutorConsoleCommand(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.ConsoleCommand(t.Context(), "cache:clear")
 	assert.Contains(t, p.Cmd.Path, "docker")
@@ -268,7 +330,9 @@ func TestDockerExecutorConsoleCommand(t *testing.T) {
 }
 
 func TestDockerExecutorComposerCommand(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.ComposerCommand(t.Context(), "install", "--no-interaction")
 	assert.Contains(t, p.Cmd.Path, "docker")
@@ -281,7 +345,9 @@ func TestDockerExecutorComposerCommand(t *testing.T) {
 }
 
 func TestDockerExecutorPHPCommand(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.PHPCommand(t.Context(), "-v")
 	assert.Contains(t, p.Cmd.Path, "docker")
@@ -303,7 +369,10 @@ func composeProjectArgIndex(args []string) int {
 }
 
 func TestDockerExecutorPinsComposeProjectName(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/project", composeProjectName: "sw-shop-abc123"}
+	exec := &DockerExecutor{
+		projectRoot:        "/project",
+		composeProjectName: "sw-shop-abc123",
+	}
 
 	for _, p := range []*Process{
 		exec.ConsoleCommand(t.Context(), "cache:clear"),
@@ -330,7 +399,9 @@ func TestDockerExecutorPinsComposeProjectName(t *testing.T) {
 }
 
 func TestDockerExecutorWithoutComposeProjectName(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.PHPCommand(t.Context(), "-v")
 	assert.Equal(t, -1, composeProjectArgIndex(p.Cmd.Args), "no -p flag without a configured project name")
@@ -342,7 +413,9 @@ func TestNewDockerExecutorReadsComposeProjectName(t *testing.T) {
 
 	t.Run("snapshots the .env value at construction", func(t *testing.T) {
 		t.Setenv(envfile.ComposeProjectNameEnvKey, "")
-		exec, err := New(dir, &shop.EnvironmentConfig{Type: "docker"}, &shop.Config{})
+		exec, err := New(dir, &shop.EnvironmentConfig{
+			Type: "docker",
+		}, &shop.Config{})
 		require.NoError(t, err)
 
 		// A later .env rewrite (e.g. a Flex recipe reset mid-upgrade) must not
@@ -357,7 +430,9 @@ func TestNewDockerExecutorReadsComposeProjectName(t *testing.T) {
 
 	t.Run("a process-level COMPOSE_PROJECT_NAME stays authoritative", func(t *testing.T) {
 		t.Setenv(envfile.ComposeProjectNameEnvKey, "from-shell")
-		exec, err := New(dir, &shop.EnvironmentConfig{Type: "docker"}, &shop.Config{})
+		exec, err := New(dir, &shop.EnvironmentConfig{
+			Type: "docker",
+		}, &shop.Config{})
 		require.NoError(t, err)
 
 		p := exec.PHPCommand(t.Context(), "-v")
@@ -378,7 +453,9 @@ func TestConsoleCommandNameWithAllowBinCI(t *testing.T) {
 }
 
 func TestLocalExecutorWithEnv(t *testing.T) {
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 	withEnv := exec.WithEnv(map[string]string{
 		"INSTALL_LOCALE":   "de-DE",
 		"INSTALL_CURRENCY": "EUR",
@@ -390,7 +467,9 @@ func TestLocalExecutorWithEnv(t *testing.T) {
 }
 
 func TestLocalExecutorWithoutEnv(t *testing.T) {
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.PHPCommand(t.Context(), "-v")
 	assert.NotNil(t, p.Cmd.Env)
@@ -398,7 +477,9 @@ func TestLocalExecutorWithoutEnv(t *testing.T) {
 }
 
 func TestDockerExecutorWithEnv(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/project",
+	}
 	withEnv := exec.WithEnv(map[string]string{
 		"INSTALL_LOCALE": "en-GB",
 	})
@@ -409,7 +490,10 @@ func TestDockerExecutorWithEnv(t *testing.T) {
 }
 
 func TestSymfonyCLIExecutorWithEnv(t *testing.T) {
-	exec := &SymfonyCLIExecutor{BinaryPath: "/usr/local/bin/symfony", projectRoot: "/project"}
+	exec := &SymfonyCLIExecutor{
+		BinaryPath:  "/usr/local/bin/symfony",
+		projectRoot: "/project",
+	}
 	withEnv := exec.WithEnv(map[string]string{
 		"INSTALL_LOCALE": "de-DE",
 	})
@@ -419,7 +503,9 @@ func TestSymfonyCLIExecutorWithEnv(t *testing.T) {
 }
 
 func TestLocalExecutorNPMCommand(t *testing.T) {
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.NPMCommand(t.Context(), "run", "dev")
 	assert.Equal(t, []string{"npm", "run", "dev"}, p.Cmd.Args)
@@ -427,7 +513,9 @@ func TestLocalExecutorNPMCommand(t *testing.T) {
 }
 
 func TestDockerExecutorNPMCommand(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.NPMCommand(t.Context(), "run", "dev")
 	assert.Contains(t, p.Cmd.Args, "compose")
@@ -443,7 +531,9 @@ func TestDockerExecutorSetsHomeForMappedUser(t *testing.T) {
 		t.Skip("the user mapping and HOME redirect are Linux-only")
 	}
 
-	exec := &DockerExecutor{projectRoot: "/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/project",
+	}
 
 	// Every container command must carry HOME=/tmp so that npm (install,
 	// run, exec) and composer do not fall back to / when the container runs
@@ -459,14 +549,19 @@ func TestDockerExecutorSetsHomeForMappedUser(t *testing.T) {
 }
 
 func TestSymfonyCLIExecutorNPMCommand(t *testing.T) {
-	exec := &SymfonyCLIExecutor{BinaryPath: "/usr/local/bin/symfony", projectRoot: "/project"}
+	exec := &SymfonyCLIExecutor{
+		BinaryPath:  "/usr/local/bin/symfony",
+		projectRoot: "/project",
+	}
 
 	p := exec.NPMCommand(t.Context(), "run", "dev")
 	assert.Equal(t, []string{"npm", "run", "dev"}, p.Cmd.Args)
 }
 
 func TestLocalExecutorWithRelDir(t *testing.T) {
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 	withDir := exec.WithRelDir("vendor/shopware/administration/Resources/app/administration")
 
 	p := withDir.ConsoleCommand(t.Context(), "cache:clear")
@@ -477,7 +572,9 @@ func TestLocalExecutorWithRelDir(t *testing.T) {
 }
 
 func TestDockerExecutorWithRelDir(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/project",
+	}
 
 	p := exec.ConsoleCommand(t.Context(), "cache:clear")
 	assert.Equal(t, "/project", p.Cmd.Dir)
@@ -493,7 +590,10 @@ func TestDockerExecutorWithRelDir(t *testing.T) {
 }
 
 func TestSymfonyCLIExecutorWithRelDir(t *testing.T) {
-	exec := &SymfonyCLIExecutor{BinaryPath: "/usr/local/bin/symfony", projectRoot: "/project"}
+	exec := &SymfonyCLIExecutor{
+		BinaryPath:  "/usr/local/bin/symfony",
+		projectRoot: "/project",
+	}
 	withDir := exec.WithRelDir("vendor/shopware/administration/Resources/app/administration")
 
 	p := withDir.ConsoleCommand(t.Context(), "cache:clear")
@@ -504,7 +604,9 @@ func TestSymfonyCLIExecutorWithRelDir(t *testing.T) {
 }
 
 func TestWithRelDirPreservesEnv(t *testing.T) {
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 	withEnv := exec.WithEnv(map[string]string{"FOO": "bar"})
 	withDirAndEnv := withEnv.WithRelDir("subdir")
 
@@ -514,7 +616,9 @@ func TestWithRelDirPreservesEnv(t *testing.T) {
 }
 
 func TestWithEnvPreservesRelDir(t *testing.T) {
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 	withDir := exec.WithRelDir("subdir")
 	withDirAndEnv := withDir.WithEnv(map[string]string{"FOO": "bar"})
 
@@ -524,7 +628,9 @@ func TestWithEnvPreservesRelDir(t *testing.T) {
 }
 
 func TestWithEnvMerges(t *testing.T) {
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 	withA := exec.WithEnv(map[string]string{"A": "1"})
 	withAB := withA.WithEnv(map[string]string{"B": "2"})
 
@@ -534,7 +640,9 @@ func TestWithEnvMerges(t *testing.T) {
 }
 
 func TestWithEnvOverrides(t *testing.T) {
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 	withA := exec.WithEnv(map[string]string{"A": "1"})
 	withA2 := withA.WithEnv(map[string]string{"A": "2"})
 
@@ -544,7 +652,9 @@ func TestWithEnvOverrides(t *testing.T) {
 }
 
 func TestDockerWithEnvNormalizesProjectRoot(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/host/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/host/project",
+	}
 	withEnv := exec.WithEnv(map[string]string{
 		"PROJECT_ROOT": "/host/project",
 	})
@@ -554,7 +664,9 @@ func TestDockerWithEnvNormalizesProjectRoot(t *testing.T) {
 }
 
 func TestDockerWithEnvNormalizesAdminRoot(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/host/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/host/project",
+	}
 	withEnv := exec.WithEnv(map[string]string{
 		"ADMIN_ROOT": "/host/project/vendor/shopware/administration/Resources/app/administration",
 	})
@@ -564,7 +676,9 @@ func TestDockerWithEnvNormalizesAdminRoot(t *testing.T) {
 }
 
 func TestDockerWithEnvNormalizesStorefrontRoot(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/host/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/host/project",
+	}
 	withEnv := exec.WithEnv(map[string]string{
 		"STOREFRONT_ROOT": "/host/project/vendor/shopware/storefront/Resources/app/storefront",
 	})
@@ -574,7 +688,9 @@ func TestDockerWithEnvNormalizesStorefrontRoot(t *testing.T) {
 }
 
 func TestDockerWithEnvDoesNotNormalizeUnrelatedEnv(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/host/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/host/project",
+	}
 	withEnv := exec.WithEnv(map[string]string{
 		"SOME_PATH": "/host/project/something",
 	})
@@ -584,7 +700,9 @@ func TestDockerWithEnvDoesNotNormalizeUnrelatedEnv(t *testing.T) {
 }
 
 func TestDockerWithEnvDoesNotNormalizeNonMatchingPrefix(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/host/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/host/project",
+	}
 	withEnv := exec.WithEnv(map[string]string{
 		"PROJECT_ROOT": "/other/path",
 	})
@@ -594,7 +712,9 @@ func TestDockerWithEnvDoesNotNormalizeNonMatchingPrefix(t *testing.T) {
 }
 
 func TestDockerWithEnvMerges(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/project",
+	}
 	withA := exec.WithEnv(map[string]string{"A": "1"})
 	withAB := withA.WithEnv(map[string]string{"B": "2"})
 
@@ -612,7 +732,9 @@ func TestNewLocal(t *testing.T) {
 }
 
 func TestNewLocalWithConfig(t *testing.T) {
-	envCfg := &shop.EnvironmentConfig{Type: TypeDocker}
+	envCfg := &shop.EnvironmentConfig{
+		Type: TypeDocker,
+	}
 	shopCfg := &shop.Config{}
 
 	exec := NewLocalWithConfig("/my/project", envCfg, shopCfg)
@@ -626,23 +748,32 @@ func TestNewLocalWithConfig(t *testing.T) {
 }
 
 func TestLocalNormalizePath(t *testing.T) {
-	exec := &LocalExecutor{projectRoot: "/host/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/host/project",
+	}
 	assert.Equal(t, "/host/project/custom/plugins/MyPlugin", exec.NormalizePath("/host/project/custom/plugins/MyPlugin"))
 }
 
 func TestDockerNormalizePath(t *testing.T) {
-	exec := &DockerExecutor{projectRoot: "/host/project"}
+	exec := &DockerExecutor{
+		projectRoot: "/host/project",
+	}
 	assert.Equal(t, "/var/www/html/custom/plugins/MyPlugin", exec.NormalizePath("/host/project/custom/plugins/MyPlugin"))
 	assert.Equal(t, "/var/www/html", exec.NormalizePath("/host/project"))
 }
 
 func TestSymfonyCLINormalizePath(t *testing.T) {
-	exec := &SymfonyCLIExecutor{BinaryPath: "/usr/local/bin/symfony", projectRoot: "/host/project"}
+	exec := &SymfonyCLIExecutor{
+		BinaryPath:  "/usr/local/bin/symfony",
+		projectRoot: "/host/project",
+	}
 	assert.Equal(t, "/host/project/custom/plugins/MyPlugin", exec.NormalizePath("/host/project/custom/plugins/MyPlugin"))
 }
 
 func TestLocalExecutorEnvironmentStatusNotSupported(t *testing.T) {
-	exec := &LocalExecutor{projectRoot: "/project"}
+	exec := &LocalExecutor{
+		projectRoot: "/project",
+	}
 
 	running, err := exec.EnvironmentStatus(t.Context())
 	assert.False(t, running)
@@ -650,7 +781,10 @@ func TestLocalExecutorEnvironmentStatusNotSupported(t *testing.T) {
 }
 
 func TestSymfonyCLIExecutorEnvironmentStatusNotSupported(t *testing.T) {
-	exec := &SymfonyCLIExecutor{BinaryPath: "/usr/local/bin/symfony", projectRoot: "/project"}
+	exec := &SymfonyCLIExecutor{
+		BinaryPath:  "/usr/local/bin/symfony",
+		projectRoot: "/project",
+	}
 
 	running, err := exec.EnvironmentStatus(t.Context())
 	assert.False(t, running)
@@ -658,11 +792,17 @@ func TestSymfonyCLIExecutorEnvironmentStatusNotSupported(t *testing.T) {
 }
 
 func TestNewSSHExecutorRequiresResolvedHost(t *testing.T) {
-	cfg := &shop.EnvironmentConfig{Type: TypeSSH, SSH: &shop.EnvironmentSSHConfig{
-		Hosts: map[string]*shop.EnvironmentSSHHostConfig{
-			"web": {Host: "web.example.com", Directory: "/srv/shop/current"},
+	cfg := &shop.EnvironmentConfig{
+		Type: TypeSSH,
+		SSH: &shop.EnvironmentSSHConfig{
+			Hosts: map[string]*shop.EnvironmentSSHHostConfig{
+				"web": {
+					Host:      "web.example.com",
+					Directory: "/srv/shop/current",
+				},
+			},
 		},
-	}}
+	}
 
 	target, err := New("/project", cfg, &shop.Config{})
 	require.Error(t, err)

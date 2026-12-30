@@ -33,7 +33,9 @@ Logs may contain sensitive information printed by the deployment helper.`,
 		if err != nil {
 			return err
 		}
-		return runProjectDeploymentLogs(cmd, target, deployment.Deployment{Reference: args[0]})
+		return runProjectDeploymentLogs(cmd, target, deployment.Deployment{
+			Reference: args[0],
+		})
 	},
 }
 
