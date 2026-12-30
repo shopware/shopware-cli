@@ -35,7 +35,7 @@ func ManualSetupInstructions(baseDomain, caPath string, includeTrust bool) strin
 		lines = append(lines,
 			"",
 			"Trust the local HTTPS certificate:",
-			"  "+TrustInstructions(caPath),
+			TrustInstructions(caPath, "  "),
 		)
 	}
 

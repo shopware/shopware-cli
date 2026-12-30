@@ -191,7 +191,7 @@ var projectCreateCmd = &cobra.Command{
 		// once the user runs `project proxy setup` later.
 		if opts.setupProxyNow {
 			fmt.Println()
-			fmt.Println(tui.BoldText.Render("Setting up local domains (one-time, needs sudo)"))
+			fmt.Println(tui.BoldText.Render("  Setting up local domains (one-time, needs sudo)"))
 			_ = runInlineProxySetup(cmd.Context(), proxy.BaseDomain())
 		}
 
