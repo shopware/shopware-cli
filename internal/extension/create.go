@@ -150,6 +150,10 @@ func plannedGenerators(opts CreateOptions) ([]plannedGenerator, error) {
 				return nil, err
 			}
 
+			if err := scaffolding.ValidateEntityTables(scaffolding.DeriveClassName(opts.Vendor, opts.Name), opts.Entities); err != nil {
+				return nil, err
+			}
+
 			args = opts.Entities
 		}
 

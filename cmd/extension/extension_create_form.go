@@ -118,7 +118,7 @@ func newExtensionOptionsForm(opts *extension.CreateOptions, entities *string) *h
 		WithHideFunc(hideGenerators)
 
 	entityGroup := huh.NewGroup(
-		&accessibleHideField{Field: newEntityNamesField(entities), hide: hideEntities},
+		&accessibleHideField{Field: newEntityNamesField(opts, entities), hide: hideEntities},
 	).
 		Title(createFormTitle).
 		WithHideFunc(hideEntities)
@@ -180,7 +180,7 @@ func newCreateFormKeyMap() *huh.KeyMap {
 	return keyMap
 }
 
-func newEntityNamesField(entities *string) huh.Field {
+func newEntityNamesField(opts *extension.CreateOptions, entities *string) huh.Field {
 	input := huh.NewInput().
 		Title("Entity Names").
 		Description("Provide one or more names in PascalCase, separated by commas.").
@@ -188,8 +188,12 @@ func newEntityNamesField(entities *string) huh.Field {
 		Value(entities)
 
 	return newBackNavigableInput(input, orPrefilled(entities, func(value string) error {
-		_, err := parseEntityNames(value)
-		return err
+		names, err := parseEntityNames(value)
+		if err != nil {
+			return err
+		}
+
+		return scaffolding.ValidateEntityTables(scaffolding.DeriveClassName(opts.Vendor, opts.Name), names)
 	}))
 }
 

@@ -87,6 +87,23 @@ func ValidateEntityNames(entities []string) error {
 	return nil
 }
 
+// ValidateEntityTables checks that the table of every entity fits the MySQL
+// identifier limit. The table name starts with the plugin class.
+func ValidateEntityTables(className string, entities []string) error {
+	for _, entity := range entities {
+		table := entityTableName(className, entity)
+		if len(table) > mysqlMaxIdentifierLength {
+			return fmt.Errorf("table name %q is %d characters; MySQL allows at most %d", table, len(table), mysqlMaxIdentifierLength)
+		}
+	}
+
+	return nil
+}
+
+func entityTableName(className, entity string) string {
+	return tableName(className) + "_" + tableName(entity)
+}
+
 // Generators returns every generator that can be run inside an existing plugin.
 func Generators() []Generator {
 	return []Generator{
@@ -336,19 +353,18 @@ func buildEntity(plugin PluginInfo, entities []string) (output, error) {
 		return output{}, err
 	}
 
+	if err := ValidateEntityTables(plugin.ClassName, entities); err != nil {
+		return output{}, err
+	}
+
 	var out output
 
 	for _, entity := range entities {
-		table := tableName(plugin.ClassName) + "_" + tableName(entity)
-		if len(table) > mysqlMaxIdentifierLength {
-			return output{}, fmt.Errorf("table name %q is %d characters; MySQL allows at most %d", table, len(table), mysqlMaxIdentifierLength)
-		}
-
 		data := templateData{
 			Namespace:  plugin.Namespace,
 			ClassName:  plugin.ClassName,
 			EntityName: entity,
-			TableName:  table,
+			TableName:  entityTableName(plugin.ClassName, entity),
 			Timestamp:  timestamp,
 		}
 
@@ -396,8 +412,15 @@ func migrationFile(pluginDir string, data templateData) (file, error) {
 		return file{}, fmt.Errorf("look for existing migrations: %w", err)
 	}
 
-	if len(existing) > 0 {
-		f.Path = "src/Migration/" + filepath.Base(existing[0])
+	// The glob for "Foo" also finds the migration of an entity "CreateFoo", only
+	// the timestamp may stand between "Migration" and "Create".
+	name := regexp.MustCompile(`^Migration\d+Create` + regexp.QuoteMeta(data.EntityName) + `Table\.php$`)
+
+	for _, path := range existing {
+		if base := filepath.Base(path); name.MatchString(base) {
+			f.Path = "src/Migration/" + base
+			break
+		}
 	}
 
 	return f, nil
