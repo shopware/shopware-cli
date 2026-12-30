@@ -17,8 +17,12 @@ type InitializationConfig struct {
 }
 
 // InitializationOptions selects scripted setup when Config is provided.
+// Input and Output configure streams for interactive setup; nil defaults to
+// standard terminal streams.
 type InitializationOptions struct {
 	Config *InitializationConfig
+	Input  io.Reader
+	Output io.Writer
 }
 
 // Initializer bootstraps a deployment environment interactively or from supplied values.
