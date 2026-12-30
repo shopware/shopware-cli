@@ -116,9 +116,10 @@ func newLocalDomainSelect(projectFolder *string, baseDomain string, value *bool)
 	return huh.NewSelect[bool]().
 		Title("Local domains").
 		Description("Reach this shop at a stable hostname instead of a changing port").
-		// Title, description, both options and a spare row: the form fixes its
-		// height before the project name is known, and a long hostname wraps.
-		Height(5).
+		// The form fixes its height before the project name is known. Seven rows
+		// keep both options visible when the text wraps, down to 50 columns for
+		// the longest possible hostname label (63 characters).
+		Height(7).
 		OptionsFunc(options, projectFolder).
 		Value(value)
 }

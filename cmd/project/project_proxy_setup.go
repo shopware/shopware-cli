@@ -312,7 +312,9 @@ func installTrustAutomatically(ctx context.Context, caPath string, skipTrust boo
 	}
 
 	fmt.Println(tui.GreenText.Bold(true).Render("  ✓ HTTPS certificates are trusted"))
-	fmt.Println(tui.DimText.Render("  " + summary))
+	for _, line := range strings.Split(summary, "\n") {
+		fmt.Println(tui.DimText.Render("  " + line))
+	}
 	return nil
 }
 
