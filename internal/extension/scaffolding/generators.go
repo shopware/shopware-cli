@@ -44,59 +44,139 @@ return static function (RoutingConfigurator $routes): void {
 
 var entityNameRegexp = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
 
+// reservedEntityName would turn the generated definition and collection into
+// EntityDefinition and EntityCollection, the framework classes they extend.
+const reservedEntityName = "Entity"
+
+// ValidateEntityName checks a single name passed to a generator that takes
+// entities. PHP compares class names without case, so does this check.
+func ValidateEntityName(entity string) error {
+	if !entityNameRegexp.MatchString(entity) {
+		return fmt.Errorf("invalid entity name %q: use PascalCase, e.g. ExampleEntity", entity)
+	}
+
+	if strings.EqualFold(entity, reservedEntityName) {
+		return fmt.Errorf("invalid entity name %q: it collides with the Shopware classes the generated code extends, use a more specific name", entity)
+	}
+
+	return nil
+}
+
+// ValidateEntityNames checks the names passed to a generator that takes
+// entities. Names that only differ in case are rejected, their files overwrite
+// each other on a case-insensitive filesystem.
+func ValidateEntityNames(entities []string) error {
+	seen := make(map[string]string, len(entities))
+
+	for _, entity := range entities {
+		if err := ValidateEntityName(entity); err != nil {
+			return err
+		}
+
+		if first, ok := seen[strings.ToLower(entity)]; ok {
+			if first == entity {
+				return fmt.Errorf("duplicate entity name %q", entity)
+			}
+
+			return fmt.Errorf("entity names %q and %q only differ in case", first, entity)
+		}
+
+		seen[strings.ToLower(entity)] = entity
+	}
+
+	return nil
+}
+
+// ValidateEntityTables checks that the table of every entity fits the MySQL
+// identifier limit. The table name starts with the plugin class.
+func ValidateEntityTables(className string, entities []string) error {
+	for _, entity := range entities {
+		table := entityTableName(className, entity)
+		if len(table) > mysqlMaxIdentifierLength {
+			return fmt.Errorf("table name %q is %d characters; MySQL allows at most %d", table, len(table), mysqlMaxIdentifierLength)
+		}
+	}
+
+	return nil
+}
+
+func entityTableName(className, entity string) string {
+	return tableName(className) + "_" + tableName(entity)
+}
+
 // Generators returns every generator that can be run inside an existing plugin.
 func Generators() []Generator {
 	return []Generator{
 		{
-			Name:  "admin-module",
-			Short: "Create an example administration module",
-			build: buildAdminModule,
+			Name:        "admin-module",
+			Short:       "Create an example administration module",
+			Title:       "Admin Module",
+			Description: "A custom Administration module adds its own pages, routes and menu entry to the Shopware Administration. It is built with Vue.js components that ship with your plugin. Use one when your plugin needs its own management interface in the Administration.",
+			build:       buildAdminModule,
 		},
 		{
-			Name:  "command",
-			Short: "Create an example console command",
-			build: buildCommand,
+			Name:        "command",
+			Short:       "Create an example console command",
+			Title:       "Custom Command",
+			Description: "Shopware CLI commands are based on Symfony Console. This means that creating custom commands in Shopware plugins follows the standard Symfony approach.",
+			build:       buildCommand,
 		},
 		{
-			Name:  "custom-fieldset",
-			Short: "Create an example custom field set",
-			build: buildCustomFieldset,
+			Name:        "custom-fieldset",
+			Short:       "Create an example custom field set",
+			Title:       "Custom Fieldset",
+			Description: "Custom fields are additional data fields that extend existing Shopware entities without requiring a complete entity extension. Use them when you need to store simple, scalar values such as text, numbers, or selections; for entity relationships, use an entity extension instead.",
+			build:       buildCustomFieldset,
 		},
 		{
-			Name:  "entity",
-			Short: "Create an entity with definition, collection and migration",
-			Args:  "ENTITY...",
-			build: buildEntity,
+			Name:        "entity",
+			Short:       "Create an entity with definition, collection and migration",
+			Title:       "Custom Entities",
+			Description: "Custom entities allow a plugin to store structured data in their own database tables using Shopware's Data Abstraction Layer. Use it when your plugin needs a dedicated custom entity with repositories, fields, and relationships for managing complex data.",
+			Args:        "ENTITY...",
+			build:       buildEntity,
 		},
 		{
-			Name:  "event-subscriber",
-			Short: "Create an example event subscriber",
-			build: buildEventSubscriber,
+			Name:        "event-subscriber",
+			Short:       "Create an example event subscriber",
+			Title:       "Event Subscriber",
+			Description: "An event subscriber is a class that defines methods for listening to one or more events in Shopware. Use one when your plugin needs to react to events already dispatched by Shopware, such as after an entity has been loaded or written.",
+			build:       buildEventSubscriber,
 		},
 		{
-			Name:  "javascript-plugin",
-			Short: "Create an example storefront JavaScript plugin",
-			build: buildJavascriptPlugin,
+			Name:        "javascript-plugin",
+			Short:       "Create an example storefront JavaScript plugin",
+			Title:       "Javascript Plugin",
+			Description: "A custom Storefront JavaScript plugin is an ES6 class that extends Shopware's plugin base class and adds client-side functionality to the storefront. Use one when you need to implement custom interactions or behavior, such as reacting to user actions or DOM events.",
+			build:       buildJavascriptPlugin,
 		},
 		{
-			Name:  "plugin-config",
-			Short: "Create an example plugin configuration",
-			build: buildPluginConfig,
+			Name:        "plugin-config",
+			Short:       "Create an example plugin configuration",
+			Title:       "Plugin Config",
+			Description: "A plugin config.xml file defines a settings form that Shopware shows in the Administration for your plugin. Use one when merchants should configure values such as API keys, feature toggles, or other options through the system config instead of hard-coding them.",
+			build:       buildPluginConfig,
 		},
 		{
-			Name:  "scheduled-task",
-			Short: "Create an example scheduled task",
-			build: buildScheduledTask,
+			Name:        "scheduled-task",
+			Short:       "Create an example scheduled task",
+			Title:       "Scheduled Task",
+			Description: "Quite often one might want to run any type of code on a regular basis, e.g. to clean up very old entries every once in a while, automatically. Usually known as \"Cronjobs\", Shopware 6 supports a ScheduledTask for this.",
+			build:       buildScheduledTask,
 		},
 		{
-			Name:  "store-api-route",
-			Short: "Create an example store-api route",
-			build: buildStoreAPIRoute,
+			Name:        "store-api-route",
+			Short:       "Create an example store-api route",
+			Title:       "Store API Route",
+			Description: "A custom Store API route is an endpoint that exposes plugin-specific functionality or data through Shopware's Store API. Use one when a headless frontend or external client needs to access custom shop functionality via structured API requests.",
+			build:       buildStoreAPIRoute,
 		},
 		{
-			Name:  "storefront-controller",
-			Short: "Create an example storefront controller",
-			build: buildStorefrontController,
+			Name:        "storefront-controller",
+			Short:       "Create an example storefront controller",
+			Title:       "Storefront Controller",
+			Description: "A custom Storefront controller is a class that handles requests for a defined URL route in the Shopware storefront. Use one when your plugin needs to provide custom pages, endpoints, or dynamic content that is not covered by Shopware's existing routes.",
+			build:       buildStorefrontController,
 		},
 	}
 }
@@ -269,23 +349,22 @@ func buildEntity(plugin PluginInfo, entities []string) (output, error) {
 	// class names unique.
 	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
 
+	if err := ValidateEntityNames(entities); err != nil {
+		return output{}, err
+	}
+
+	if err := ValidateEntityTables(plugin.ClassName, entities); err != nil {
+		return output{}, err
+	}
+
 	var out output
 
 	for _, entity := range entities {
-		if !entityNameRegexp.MatchString(entity) {
-			return output{}, fmt.Errorf("invalid entity name %q: use PascalCase, e.g. ExampleEntity", entity)
-		}
-
-		table := tableName(plugin.ClassName) + "_" + tableName(entity)
-		if len(table) > mysqlMaxIdentifierLength {
-			return output{}, fmt.Errorf("table name %q is %d characters; MySQL allows at most %d", table, len(table), mysqlMaxIdentifierLength)
-		}
-
 		data := templateData{
 			Namespace:  plugin.Namespace,
 			ClassName:  plugin.ClassName,
 			EntityName: entity,
-			TableName:  table,
+			TableName:  entityTableName(plugin.ClassName, entity),
 			Timestamp:  timestamp,
 		}
 
@@ -322,6 +401,10 @@ func migrationFile(pluginDir string, data templateData) (file, error) {
 		Data: data,
 	}
 
+	if pluginDir == "" {
+		return f, nil
+	}
+
 	pattern := filepath.Join(pluginDir, "src", "Migration", "Migration*Create"+data.EntityName+"Table.php")
 
 	existing, err := filepath.Glob(pattern)
@@ -329,8 +412,15 @@ func migrationFile(pluginDir string, data templateData) (file, error) {
 		return file{}, fmt.Errorf("look for existing migrations: %w", err)
 	}
 
-	if len(existing) > 0 {
-		f.Path = "src/Migration/" + filepath.Base(existing[0])
+	// The glob for "Foo" also finds the migration of an entity "CreateFoo", only
+	// the timestamp may stand between "Migration" and "Create".
+	name := regexp.MustCompile(`^Migration\d+Create` + regexp.QuoteMeta(data.EntityName) + `Table\.php$`)
+
+	for _, path := range existing {
+		if base := filepath.Base(path); name.MatchString(base) {
+			f.Path = "src/Migration/" + base
+			break
+		}
 	}
 
 	return f, nil
@@ -355,4 +445,13 @@ func routesSnippet(content string) snippet {
 // tableName turns a PascalCase name into snake_case for tables and task names.
 func tableName(name string) string {
 	return strings.ToLower(strings.Join(splitPascalCase(name), "_"))
+}
+
+// Maps available generators by their title for easy lookup and returns the map.
+func GeneratorsByTitle() map[string]Generator {
+	generatorsByTitle := make(map[string]Generator)
+	for _, generator := range Generators() {
+		generatorsByTitle[generator.Title] = generator
+	}
+	return generatorsByTitle
 }

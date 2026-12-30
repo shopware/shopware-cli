@@ -25,6 +25,10 @@ type CreateOptions struct {
 	Vendor string
 	Type   ExtensionType
 	Store  bool
+	// Generators are the titles of the scaffolding options to run.
+	Generators []string
+	// Entities are the names passed to the generators that take entities.
+	Entities []string
 }
 
 // Create writes extension scaffolding in the closest Shopware project.
@@ -33,19 +37,32 @@ func Create(ctx context.Context, opts CreateOptions) (err error) {
 
 	logger.Info("Creating extension...")
 
-	var createFiles func(string, string, string) error
+	var createBaseFiles func(string, string, string) error
 	switch opts.Type {
 	case Plugin:
-		createFiles = scaffolding.CreatePluginFiles
+		createBaseFiles = scaffolding.CreatePluginFiles
 	case Theme:
-		createFiles = scaffolding.CreateThemeFiles
+		createBaseFiles = scaffolding.CreateThemeFiles
 	default:
 		return fmt.Errorf("unsupported extension type %q", opts.Type)
+	}
+
+	generators, err := plannedGenerators(opts)
+	if err != nil {
+		return err
 	}
 
 	projectDir, err := shop.FindClosestShopwareProject(false)
 	if err != nil {
 		return err
+	}
+
+	// The generators write the same code as "extension add", so the project has
+	// to be new enough to understand it.
+	if len(generators) > 0 {
+		if err = ensureAddSupported(projectDir); err != nil {
+			return err
+		}
 	}
 
 	technicalName := deriveTechnicalName(opts.Name, opts.Vendor)
@@ -67,8 +84,24 @@ func Create(ctx context.Context, opts CreateOptions) (err error) {
 		}
 	}()
 
-	if err = createFiles(extensionDir, opts.Name, opts.Vendor); err != nil {
+	if err = createBaseFiles(extensionDir, opts.Name, opts.Vendor); err != nil {
 		return fmt.Errorf("create extension files: %w", err)
+	}
+
+	pluginInfo := scaffolding.PluginInfo{
+		Dir:       extensionDir,
+		Namespace: scaffolding.DeriveNamespace(opts.Vendor, opts.Name),
+		ClassName: scaffolding.DeriveClassName(opts.Vendor, opts.Name),
+	}
+
+	// Run the selected generators for the plugin.
+	for _, planned := range generators {
+		result, err := planned.generator.Run(pluginInfo, planned.args)
+		if err != nil {
+			return fmt.Errorf("run generator %q: %w", planned.generator.Title, err)
+		}
+
+		logGeneratorResult(ctx, result)
 	}
 
 	logger.Infof("✓ Extension successfully created in %s", extensionDir)
@@ -78,6 +111,56 @@ func Create(ctx context.Context, opts CreateOptions) (err error) {
 	}
 
 	return nil
+}
+
+// plannedGenerator is a selected generator together with the arguments it runs
+// with.
+type plannedGenerator struct {
+	generator scaffolding.Generator
+	args      []string
+}
+
+// plannedGenerators resolves the selected titles and their arguments, so an
+// unsupported selection fails before the first file is written.
+func plannedGenerators(opts CreateOptions) ([]plannedGenerator, error) {
+	if len(opts.Generators) == 0 {
+		return nil, nil
+	}
+
+	if opts.Type != Plugin {
+		return nil, fmt.Errorf("cannot use scaffolding options with extension type %q, they are only supported for plugins", opts.Type)
+	}
+
+	generatorsByTitle := scaffolding.GeneratorsByTitle()
+	planned := make([]plannedGenerator, 0, len(opts.Generators))
+
+	for _, title := range opts.Generators {
+		generator, ok := generatorsByTitle[title]
+		if !ok {
+			return nil, fmt.Errorf("unknown generator %q", title)
+		}
+
+		var args []string
+		if generator.Args != "" {
+			if len(opts.Entities) == 0 {
+				return nil, fmt.Errorf("cannot run %q without an entity name", title)
+			}
+
+			if err := scaffolding.ValidateEntityNames(opts.Entities); err != nil {
+				return nil, err
+			}
+
+			if err := scaffolding.ValidateEntityTables(scaffolding.DeriveClassName(opts.Vendor, opts.Name), opts.Entities); err != nil {
+				return nil, err
+			}
+
+			args = opts.Entities
+		}
+
+		planned = append(planned, plannedGenerator{generator: generator, args: args})
+	}
+
+	return planned, nil
 }
 
 func deriveTechnicalName(name, vendor string) string {
