@@ -3,6 +3,7 @@ package project
 import (
 	"testing"
 
+	"github.com/shyim/go-version"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -37,6 +38,36 @@ func TestResolveFormVersion(t *testing.T) {
 	t.Run("empty patch selection falls back to latest", func(t *testing.T) {
 		t.Parallel()
 		assert.Equal(t, shop.VersionLatest, resolveFormVersion("6.6", ""))
+	})
+}
+
+func TestEffectiveFormVersion(t *testing.T) {
+	t.Parallel()
+
+	t.Run("latest selection ignores a stale patch version while the form runs", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, shop.VersionLatest, effectiveFormVersion(true, shop.VersionLatest, "6.6.10.0"))
+	})
+
+	t.Run("trunk selection ignores a stale patch version while the form runs", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, shop.VersionTrunk, effectiveFormVersion(true, shop.VersionTrunk, "6.6.10.0"))
+	})
+
+	t.Run("patch version of the selected minor group is kept", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "6.6.10.0", effectiveFormVersion(true, "6.6", "6.6.10.0"))
+	})
+
+	t.Run("version passed as argument or flag is kept", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "6.6.10.0", effectiveFormVersion(false, shop.VersionLatest, "6.6.10.0"))
+	})
+
+	t.Run("switching back to latest shows the Agentic Commerce question again", func(t *testing.T) {
+		t.Parallel()
+		versions := []*version.Version{version.Must(version.NewVersion("6.7.17.0")), version.Must(version.NewVersion("6.6.10.0"))}
+		assert.True(t, agenticCommerceSupportedFor(effectiveFormVersion(true, shop.VersionLatest, "6.6.10.0"), versions))
 	})
 }
 

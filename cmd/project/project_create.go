@@ -48,6 +48,8 @@ const (
 	createStepGitInit                          = "git_init"
 )
 
+const withAgenticCommerceFlag = "with-agentic-commerce"
+
 // errCreateCancelled stops the creation when the user declines to continue.
 var errCreateCancelled = tracking.NewCancelled("project creation cancelled")
 
@@ -68,7 +70,10 @@ type createOptions struct {
 	initGit           bool
 	withElasticsearch bool
 	withAMQP          bool
-	noAudit           bool
+	// withAgenticCommerce is the user's choice; ShopwareProjectScaffold.AgenticCommerceEnabled
+	// adds the version gate.
+	withAgenticCommerce bool
+	noAudit             bool
 	// useLocalDomain serves the shop at a stable hostname
 	// (<name>.<baseDomain>) through the shared proxy instead of a fixed port.
 	// Only meaningful with Docker.
@@ -81,9 +86,10 @@ type createOptions struct {
 	// only when the user opts in and the machine is not configured yet.
 	setupProxyNow bool
 
-	interactive           bool
-	elasticsearchExplicit bool
-	isVerbose             bool
+	interactive             bool
+	elasticsearchExplicit   bool
+	agenticCommerceExplicit bool
+	isVerbose               bool
 }
 
 func (o *createOptions) setPHP(installation system.PHPInstallation) {
@@ -238,6 +244,7 @@ func parseCreateFlags(cmd *cobra.Command, args []string) (createOptions, error) 
 	useDocker, _ := cmd.PersistentFlags().GetBool("docker")
 	withElasticsearch, _ := cmd.PersistentFlags().GetBool("with-elasticsearch")
 	withAMQP, _ := cmd.PersistentFlags().GetBool("with-amqp")
+	withAgenticCommerce, _ := cmd.PersistentFlags().GetBool(withAgenticCommerceFlag)
 	noAudit, _ := cmd.PersistentFlags().GetBool("no-audit")
 	initGit, _ := cmd.PersistentFlags().GetBool("git")
 	localDomain, _ := cmd.PersistentFlags().GetBool("local-domain")
@@ -261,21 +268,23 @@ func parseCreateFlags(cmd *cobra.Command, args []string) (createOptions, error) 
 	isVerbose, _ := cmd.Flags().GetBool("verbose")
 
 	opts := createOptions{
-		useDocker:             useDocker,
-		withElasticsearch:     withElasticsearch,
-		withAMQP:              withAMQP,
-		noAudit:               noAudit,
-		initGit:               initGit,
-		useLocalDomain:        localDomain,
-		composeProjectName:    composeProjectName,
-		selectedVersion:       versionFlag,
-		selectedDeployment:    deploymentMethod,
-		selectedCI:            ciSystem,
-		phpVersion:            phpVersion,
-		phpVersionExplicit:    cmd.PersistentFlags().Changed("php-version"),
-		interactive:           system.IsInteractionEnabled(cmd.Context()),
-		elasticsearchExplicit: elasticsearchExplicit,
-		isVerbose:             isVerbose,
+		useDocker:               useDocker,
+		withElasticsearch:       withElasticsearch,
+		withAMQP:                withAMQP,
+		withAgenticCommerce:     withAgenticCommerce,
+		noAudit:                 noAudit,
+		initGit:                 initGit,
+		useLocalDomain:          localDomain,
+		composeProjectName:      composeProjectName,
+		selectedVersion:         versionFlag,
+		selectedDeployment:      deploymentMethod,
+		selectedCI:              ciSystem,
+		phpVersion:              phpVersion,
+		phpVersionExplicit:      cmd.PersistentFlags().Changed("php-version"),
+		interactive:             system.IsInteractionEnabled(cmd.Context()),
+		elasticsearchExplicit:   elasticsearchExplicit,
+		agenticCommerceExplicit: cmd.PersistentFlags().Changed(withAgenticCommerceFlag),
+		isVerbose:               isVerbose,
 	}
 
 	if len(args) > 0 {
@@ -318,6 +327,7 @@ func init() {
 	projectCreateCmd.PersistentFlags().Bool("without-elasticsearch", false, "Remove Elasticsearch from the installation")
 	_ = projectCreateCmd.PersistentFlags().MarkDeprecated("without-elasticsearch", deprecation.Message("2027-02-10", "--with-elasticsearch=false"))
 	projectCreateCmd.PersistentFlags().Bool("with-amqp", false, "Add AMQP queue support via Symfony's Messenger component")
+	projectCreateCmd.PersistentFlags().Bool(withAgenticCommerceFlag, true, "Add the Agentic Commerce plugin and make the shop AI discoverable on its first installation (Shopware 6.7.17 to 6.7.x)")
 	projectCreateCmd.PersistentFlags().Bool("no-audit", false, "Continue when dependencies are blocked by known security advisories")
 	projectCreateCmd.PersistentFlags().Bool("git", false, "Initialize a Git repository for a Shopware project")
 	projectCreateCmd.PersistentFlags().Bool("local-domain", false, "Serve the Shopware project at a stable local hostname (<name>."+proxy.DefaultDomain+" by default) through the shared proxy instead of a port (requires Docker)")

@@ -403,6 +403,11 @@ index error. Walk through:
   separate `--without-elasticsearch` flag is deprecated).
 - **AMQP** (`--with-amqp`) — ask; enable only if they need queue/messaging
   support.
+- **AI discoverability** (`--with-agentic-commerce`) — on by default. Adds the
+  Agentic Commerce plugin, and the first installation publishes `llms.txt` and
+  `AGENTS.md` for all sales channels. Only Shopware 6.7.17 to 6.7.x get it;
+  other versions skip it without an error. Pass
+  `--with-agentic-commerce=false` to opt out.
 - **Deployment** (`--deployment`) —
   `none|container|deployer|platformsh|shopware-paas` (default `none`).
 - **CI/CD** (`--ci`) — `none|github|gitlab` (default `none`).

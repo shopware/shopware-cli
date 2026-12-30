@@ -65,6 +65,7 @@ type ShopwareProjectScaffold struct {
 	UseDocker           bool
 	UseElasticsearch    bool
 	UseAMQP             bool
+	UseAgenticCommerce  bool
 	NoAudit             bool
 	SymfonyCLIInstalled bool
 	// ComposeProjectName, when set, is written to .env as COMPOSE_PROJECT_NAME
@@ -86,6 +87,12 @@ func (s *ShopwareProjectScaffold) Normalize() {
 	if s.DeploymentMethod == DeploymentContainer && s.PHPVersion == "" {
 		s.PHPVersion = SupportedPHPVersions[len(SupportedPHPVersions)-1]
 	}
+}
+
+// AgenticCommerceEnabled reports whether the project gets the Agentic Commerce
+// package and its install hook: requested and supported by the version.
+func (s ShopwareProjectScaffold) AgenticCommerceEnabled() bool {
+	return s.UseAgenticCommerce && SupportsAgenticCommerce(s.Version)
 }
 
 // Validate ensures the scaffold options and target folder are safe to use.
@@ -213,12 +220,13 @@ func (s *ShopwareProjectScaffold) scaffold(ctx context.Context) error {
 // initial scaffold has been written.
 func (s *ShopwareProjectScaffold) WriteComposerJson(ctx context.Context) error {
 	composerJSON, err := GenerateComposerJson(ctx, ComposerJsonOptions{
-		Version:          s.Version,
-		RC:               strings.Contains(s.Version, "rc"),
-		UseElasticsearch: s.UseElasticsearch,
-		UseAMQP:          s.UseAMQP,
-		NoAudit:          s.NoAudit,
-		DeploymentMethod: s.DeploymentMethod,
+		Version:            s.Version,
+		RC:                 strings.Contains(s.Version, "rc"),
+		UseElasticsearch:   s.UseElasticsearch,
+		UseAMQP:            s.UseAMQP,
+		UseAgenticCommerce: s.AgenticCommerceEnabled(),
+		NoAudit:            s.NoAudit,
+		DeploymentMethod:   s.DeploymentMethod,
 	})
 	if err != nil {
 		return err

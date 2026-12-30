@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGenerateComposerJson(t *testing.T) {
@@ -217,6 +218,25 @@ func TestGenerateComposerJson(t *testing.T) {
 				assert.Equal(t, test.want, ok, "deployment-helper presence mismatch for %s", test.version)
 			})
 		}
+	})
+
+	t.Run("adds Agentic Commerce only when requested", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+
+		without, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.7.17.0"})
+		require.NoError(t, err)
+		with, err := GenerateComposerJson(ctx, ComposerJsonOptions{Version: "6.7.17.0", UseAgenticCommerce: true})
+		require.NoError(t, err)
+
+		var withoutData, withData struct {
+			Require map[string]string `json:"require"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(without), &withoutData))
+		require.NoError(t, json.Unmarshal([]byte(with), &withData))
+
+		assert.NotContains(t, withoutData.Require, AgenticCommercePackage)
+		assert.Equal(t, ">=1.1.1", withData.Require[AgenticCommercePackage])
 	})
 }
 
