@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	cp "github.com/otiai10/copy"
 	"github.com/shyim/go-version"
 	"github.com/spf13/cobra"
 
@@ -20,6 +19,7 @@ import (
 	"github.com/shopware/shopware-cli/internal/archiver"
 	"github.com/shopware/shopware-cli/internal/extension"
 	"github.com/shopware/shopware-cli/internal/shop"
+	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/logging"
 )
 
@@ -96,7 +96,7 @@ var projectExtensionUploadCmd = &cobra.Command{
 				_ = os.RemoveAll(path)
 			}(tempDir)
 
-			err = cp.Copy(path, extDir)
+			err = system.CopyFilesWithOptions(cmd.Context(), path, extDir, system.CopyOptions{SkipSymlinks: true})
 			if err != nil {
 				return fmt.Errorf("copy files: %w", err)
 			}
