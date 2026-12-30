@@ -2,8 +2,6 @@ package validation
 
 import (
 	"cmp"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
@@ -145,29 +143,50 @@ func doJSONReport(findings []CheckResult, tools ...toolInvocationStatus) error {
 	return encoder.Encode(data)
 }
 
-func doGitHubReport(findings []CheckResult, tools []ToolReport, title string) error {
-	// Print the human-readable summary first so the GitHub Actions log
-	// shows file/line context, then emit annotations for PR inline display.
-	// File paths and messages can contain `::` which the runner would parse
-	// as a workflow command, so wrap the summary in stop-commands/resume
-	// using a random token to neutralize any embedded commands.
-	var output strings.Builder
-	var tokenBytes [16]byte
-	if _, err := rand.Read(tokenBytes[:]); err != nil {
-		return err
-	}
-	token := hex.EncodeToString(tokenBytes[:])
+// escapeWorkflowData escapes a GitHub Actions workflow command message.
+// Percent must be escaped first so the %0A/%0D sequences we emit are not
+// themselves re-escaped; the runner decodes them after parsing the command.
+func escapeWorkflowData(s string) string {
+	return strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A").Replace(s)
+}
 
-	fmt.Fprintf(&output, "::stop-commands::%s\n", token)
-	if err := writeToolSummary(&output, tools, title, false); err != nil {
-		fmt.Fprintf(&output, "::%s::\n", token)
+// escapeWorkflowProperty escapes a workflow command property value. GitHub
+// parses % first, then :, ,, \r and \n as property delimiters/line breaks.
+func escapeWorkflowProperty(s string) string {
+	return strings.NewReplacer("%", "%25", ":", "%3A", ",", "%2C", "\r", "%0D", "\n", "%0A").Replace(s)
+}
+
+// neutralizeWorkflowCommands prevents free-form log lines (paths, messages,
+// captured subprocess output) from being parsed as workflow commands. The
+// runner only recognizes commands on lines starting with `::`, so percent
+// encoding the leading colon pair keeps the text readable and inert. This
+// avoids ::stop-commands:: whose random token gets masked as ::***:: in logs.
+func neutralizeWorkflowCommands(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(line, "::") {
+			lines[i] = "%3A%3A" + line[2:]
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func doGitHubReport(findings []CheckResult, tools []ToolReport, title string) error {
+	// Emit the compact human-readable summary first so the GitHub Actions log
+	// shows file/line context, then annotations for PR inline display, then
+	// tool execution failures in grouped log output. Tool failures are not
+	// annotations: they have no file/line, attach to `.github`, and a tool with
+	// many errors can exhaust the per-step annotation budget and hide real
+	// findings.
+	var output strings.Builder
+	var summary strings.Builder
+	if err := writeToolSummaryWithDetails(&summary, tools, title, false, false); err != nil {
 		return err
 	}
-	fmt.Fprintf(&output, "::%s::\n", token)
+	output.WriteString(neutralizeWorkflowCommands(summary.String()))
 
 	// Sort results for deterministic output
 	results := sortedFindings(findings)
-
 	for _, r := range results {
 		file := r.Path
 		if file == "" {
@@ -184,23 +203,28 @@ func doGitHubReport(findings []CheckResult, tools []ToolReport, title string) er
 			line = fmt.Sprintf(",line=%d", r.Line)
 		}
 
-		message := strings.ReplaceAll(r.Message, "\n", "%0A")
-		message = strings.ReplaceAll(message, "\r", "%0D")
+		message := escapeWorkflowData(r.Message)
 		if r.Tip != "" {
-			tip := strings.ReplaceAll(r.Tip, "\n", "%0A")
-			tip = strings.ReplaceAll(tip, "\r", "%0D")
-			message = message + "%0A%0ATip: " + tip
+			message = message + "%0A%0ATip: " + escapeWorkflowData(r.Tip)
 		}
 
-		fmt.Fprintf(&output, "::%s file=%s%s,title=%s::%s\n", level, file, line, r.Identifier, message)
+		fmt.Fprintf(&output, "::%s file=%s%s,title=%s::%s\n", level, escapeWorkflowProperty(file), line, escapeWorkflowProperty(r.Identifier), message)
 	}
 
 	for _, tool := range tools {
-		for _, failure := range tool.Errors {
-			message := strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A").Replace(failure.Error())
-			fmt.Fprintf(&output, "::error title=%s::%s\n", tool.Name, message)
+		if len(tool.Errors) == 0 {
+			continue
 		}
+		fmt.Fprintf(&output, "::group::Tool failure: %s\n", escapeWorkflowData(tool.Name))
+		var detail strings.Builder
+		appendToolErrors(&detail, tool.Errors, false)
+		if tool.HasFindings {
+			detail.WriteString("  " + incompleteFindings)
+		}
+		output.WriteString(neutralizeWorkflowCommands(detail.String()))
+		output.WriteString("::endgroup::\n")
 	}
+
 	_, err := io.WriteString(os.Stdout, output.String())
 	return err
 }

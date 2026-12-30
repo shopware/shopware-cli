@@ -322,7 +322,7 @@ func TestSummaryReportWithTip(t *testing.T) {
 
 func TestGitHubReportNeutralizesSummaryCommands(t *testing.T) {
 	// A malicious path containing a workflow command must not be executed
-	// by the runner when emitted via the summary section.
+	// by the runner when emitted via the summary or annotation section.
 	testResults := []CheckResult{
 		{
 			Path:       "::add-mask::secret",
@@ -340,26 +340,12 @@ func TestGitHubReportNeutralizesSummaryCommands(t *testing.T) {
 	})
 
 	lines := strings.Split(strings.TrimSpace(output), "\n")
-	assert.True(t, strings.HasPrefix(lines[0], "::stop-commands::"), "summary must be wrapped in ::stop-commands::")
-
-	token := strings.TrimPrefix(lines[0], "::stop-commands::")
-	assert.NotEmpty(t, token)
-
-	// The matching resume marker must appear before any annotation lines.
-	resume := "::" + token + "::"
-	resumeIdx := -1
-	for i, line := range lines {
-		if line == resume {
-			resumeIdx = i
+	assert.NotContains(t, lines, "::add-mask::secret", "raw command in summary must be neutralized")
+	assert.NotContains(t, output, "::stop-commands::", "stop-commands token gets masked as ::***:: in logs")
+	for _, line := range lines {
+		if strings.HasPrefix(line, "::error") {
+			assert.Contains(t, line, "file=%3A%3Aadd-mask%3A%3Asecret", "annotation file property must escape colons")
 			break
-		}
-	}
-	assert.GreaterOrEqual(t, resumeIdx, 1, "resume marker must follow the stop marker")
-
-	// Annotations should appear only after the resume marker.
-	for i, line := range lines {
-		if strings.HasPrefix(line, "::error") || strings.HasPrefix(line, "::warning") {
-			assert.Greater(t, i, resumeIdx, "annotations must come after resume marker")
 		}
 	}
 }

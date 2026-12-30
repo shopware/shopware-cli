@@ -177,8 +177,17 @@ func TestGitHubToolFailureEscaping(t *testing.T) {
 	}}}}}
 	stdout := captureOutput(func() { assert.ErrorIs(t, ReportTools(tools, "github", "Checkers"), ErrToolReportFailed) })
 	lines := strings.Split(strings.TrimSpace(stdout), "\n")
-	assert.True(t, strings.HasPrefix(lines[0], "::stop-commands::"))
-	assert.Equal(t, "::error title=eslint::bad%250A%0A::warning::injected", lines[len(lines)-1])
+	assert.Contains(t, lines, "::group::Tool failure: eslint")
+	assert.Contains(t, lines, "::endgroup::")
+	assert.Contains(t, stdout, "bad%0A")
+	// Tool failures are grouped log output, not file-less annotations.
+	for _, line := range lines {
+		assert.NotContains(t, line, "::error title=eslint::")
+		assert.NotEqual(t, "::warning::injected", strings.TrimSpace(line))
+		assert.NotEqual(t, "::error::raw output", strings.TrimSpace(line))
+	}
+	assert.Contains(t, stdout, "%3A%3Awarning::injected")
+	assert.Contains(t, stdout, "%3A%3Aerror::raw output")
 }
 
 func TestToolReportChangedFiles(t *testing.T) {
