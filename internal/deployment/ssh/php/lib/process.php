@@ -153,7 +153,7 @@ function deploymentRunHelper(array $command, string $directory, string $root, st
 /** Write to stderr without blocking past the deadline when the SSH client stops reading. */
 function deploymentWriteBounded(string $bytes, int $deadline): bool
 {
-    $blocking = stream_get_meta_data(STDERR)['blocked'] ?? true;
+    $blocking = stream_get_meta_data(STDERR)['blocked'];
 
     if (!@stream_set_blocking(STDERR, false)) {
         return false;
@@ -250,7 +250,7 @@ function deploymentRunBoundedCommand(array $command, string $directory, int $tim
         $pipes = [];
         $closed = proc_close($process);
         $process = null;
-        $exit = $exit === null || $exit < 0 ? $closed : $exit;
+        $exit = $exit < 0 ? $closed : $exit;
 
         if (!in_array($exit, $successCodes, true)) {
             throw new RuntimeException(basename($command[0]) . " failed (exit $exit)");

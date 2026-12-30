@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -151,4 +152,13 @@ func TestPayloadRejectsTruncatedArchive(t *testing.T) {
 	files, err := os.ReadDir(dir)
 	require.NoError(t, err)
 	assert.Empty(t, files)
+}
+
+func TestLoaderPHPSyntax(t *testing.T) {
+	php := testhelper.RequireTool(t, "php")
+	script := strings.ReplaceAll(loader, "__SHOPWARE_CLI_PHAR_SIZE__", "0")
+	cmd := exec.CommandContext(t.Context(), php, "-l")
+	cmd.Stdin = strings.NewReader(script)
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", out)
 }
