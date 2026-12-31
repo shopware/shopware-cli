@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/shopware/shopware-cli/internal/cliversion"
@@ -24,6 +25,47 @@ const (
 	eventPrefix           = "shopware_cli."
 	idFileName            = ".shopware-cli-id"
 )
+
+// A command can run in a container by starting the CLI again in its image.
+// The host CLI is then a wrapper and the CLI in the container is the wrapped
+// CLI. The wrapper reports only EventCommandWrapper. The wrapped CLI reports
+// like any other CLI, as the same user. The wrapper sets these variables for
+// it.
+const (
+	// UserIDEnv gives a wrapped CLI the user ID of its wrapper.
+	UserIDEnv = "SHOPWARE_CLI_TRACKING_USER_ID"
+	// RuntimeEnv gives a wrapped CLI the name of the runtime it runs in,
+	// such as "docker".
+	RuntimeEnv = "SHOPWARE_CLI_TRACKING_RUNTIME"
+)
+
+var wrapperRuntime atomic.Pointer[string]
+
+// WrapCommand marks this process as a wrapper that runs its command in the
+// runtime, such as "docker". All later events carry the runtime.
+func WrapCommand(runtime string) {
+	wrapperRuntime.Store(&runtime)
+}
+
+// CommandEvent returns the event this process sends for its command.
+func CommandEvent() string {
+	if wrapperRuntime.Load() != nil {
+		return EventCommandWrapper
+	}
+
+	return EventCommand
+}
+
+// UserID returns the user ID of this CLI, or "" when telemetry is disabled.
+func UserID() string {
+	if !enabled() {
+		return ""
+	}
+
+	ensureInitialized()
+
+	return id
+}
 
 type event struct {
 	Event     string            `json:"event"`
@@ -52,11 +94,16 @@ func ensureInitialized() {
 	})
 }
 
-// resolveID returns a stable user ID. On CI systems it derives a deterministic
+// resolveID returns a stable user ID. A wrapped CLI uses the ID that its
+// wrapper passes in UserIDEnv. On CI systems it derives a deterministic
 // ID from environment variables so the same repository always maps to the same
 // tracking identity. On local machines it persists a random ID to the user
 // config directory.
 func resolveID() string {
+	if given := os.Getenv(UserIDEnv); given != "" {
+		return given
+	}
+
 	// CI systems: derive a deterministic ID from repository identifiers.
 	// Use values that are globally unique across instances:
 	// - GITHUB_REPOSITORY: "owner/repo" (unique within github.com)
@@ -125,6 +172,12 @@ func Track(ctx context.Context, eventName string, tags map[string]string) {
 	}
 	tags[TagCLIVersion] = cliversion.Version
 	tags[TagSessionID] = sessionID
+
+	if name := os.Getenv(RuntimeEnv); name != "" {
+		tags[TagRuntime] = name
+	} else if wrapper := wrapperRuntime.Load(); wrapper != nil {
+		tags[TagRuntime] = *wrapper
+	}
 
 	e := event{
 		Event:     eventPrefix + eventName,

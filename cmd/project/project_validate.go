@@ -43,6 +43,10 @@ If your PHPStan config already includes future-compatibility.neon, omit the flag
   shopware-cli project validate ./my-project --exclude-formatters`,
 	Args: cobra.MaximumNArgs(1),
 	PreRunE: func(cmd *cobra.Command, args []string) error {
+		if err := validateRuntimeFlag(cmd); err != nil {
+			return err
+		}
+
 		if _, err := projectValidationFormat(cmd); err != nil {
 			return err
 		}
@@ -95,6 +99,10 @@ If your PHPStan config already includes future-compatibility.neon, omit the flag
 		projectPath, err = filepath.Abs(projectPath)
 		if err != nil {
 			return fmt.Errorf("cannot find path: %w", err)
+		}
+
+		if done, err := runInContainer(cmd, projectPath); done {
+			return err
 		}
 
 		finishConfig := progress.Start("discovering project configuration")
@@ -150,6 +158,7 @@ func init() {
 	projectValidateCmd.PersistentFlags().Bool("no-copy", false, "Validate the project directory itself, not a temporary copy")
 	projectValidateCmd.PersistentFlags().Bool("local-only", false, "Validate only extensions in custom/* folders")
 	projectValidateCmd.Flags().String("timeout", verifier.DefaultQATimeout.String(), "Interrupt validation after e.g. 30s, 5m or 1h30m (no timeout by default, 0 disables, "+verifier.QATimeoutEnv+" sets the default)")
+	addRuntimeFlag(projectValidateCmd)
 
 	projectValidateCmd.MarkFlagsMutuallyExclusive("format", "reporter")
 	_ = projectValidateCmd.PersistentFlags().MarkDeprecated("reporter", deprecation.Message("2027-02-10", "--format"))

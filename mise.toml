@@ -47,6 +47,14 @@ run = "golangci-lint fmt --diff ./..."
 description = "Build the shopware-cli binary"
 run = "go build -o ./bin/shopware-cli ."
 
+[tasks.docker-image]
+description = "Build the CLI image of this checkout for --runtime docker (PHP_VERSION selects the PHP version, default 8.3)"
+run = [
+  'GOOS=linux CGO_ENABLED=0 go build -o "dist/dev-image/linux/$(go env GOARCH)/shopware-cli" .',
+  'docker build --file Dockerfile.base --build-arg "PHP_VERSION=${PHP_VERSION:-8.3}" --tag "shopware-cli-base:dev-php-${PHP_VERSION:-8.3}" .',
+  'docker build --file Dockerfile --platform "linux/$(go env GOARCH)" --build-arg "PHP_VERSION=${PHP_VERSION:-8.3}" --build-arg "BASE_IMAGE=shopware-cli-base:dev-php-${PHP_VERSION:-8.3}" --tag "shopware-cli:dev-php-${PHP_VERSION:-8.3}" dist/dev-image',
+]
+
 [tasks.cache-clear]
 description = "Clear the global shopware-cli cache. Development builds need manual clearing after tool or config changes; releases use a fresh cache per version."
 run = "go run ./scripts/clear-cache.go"

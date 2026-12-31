@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shopware/shopware-cli/internal/deprecation"
+	"github.com/shopware/shopware-cli/internal/shop"
 	"github.com/shopware/shopware-cli/internal/system"
 	"github.com/shopware/shopware-cli/internal/tracking"
 	"github.com/shopware/shopware-cli/internal/tui"
@@ -92,7 +93,7 @@ func trackCommandExecution(ctx context.Context, args []string, duration time.Dur
 			tags[key] = value
 		}
 	}
-	trackEvent(trackCtx, tracking.EventCommand, tags)
+	trackEvent(trackCtx, tracking.CommandEvent(), tags)
 }
 
 // commandEventName returns the dotted name of a tracked invocation.
@@ -109,4 +110,15 @@ func commandName(cmd *cobra.Command) string {
 	name := strings.TrimPrefix(cmd.CommandPath(), rootCmd.Name()+" ")
 	name = strings.ReplaceAll(name, " ", ".")
 	return strings.ReplaceAll(name, "-", "_")
+}
+
+// projectShopwareVersion returns the Shopware version of the closest
+// project, or "" when there is none or the version is not reportable.
+func projectShopwareVersion() string {
+	projectRoot, err := shop.FindClosestShopwareProject(false)
+	if err != nil {
+		return ""
+	}
+
+	return tracking.ReportableShopwareVersion(shop.DetectShopwareVersion(projectRoot))
 }

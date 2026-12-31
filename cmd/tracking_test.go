@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"testing"
@@ -433,4 +435,31 @@ func TestTrackCommandExecution_DeprecatedTag(t *testing.T) {
 
 	require.Len(t, *events, 1)
 	assert.Contains(t, (*events)[0][tracking.TagDeprecated], "flag.extension.validate.reporter")
+}
+
+func TestProjectShopwareVersion(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("PROJECT_ROOT", root)
+	for version, want := range map[string]string{
+		"v6.7.11.0":       "6.7.11.0",
+		"v6.7.0.0-rc1":    "6.7.0.0-rc1",
+		"dev-trunk":       "dev-trunk",
+		"v6.7.0.0-RC1":    "",
+		"6.6.x-dev":       "",
+		"6.7.12.x-dev":    "",
+		"dev-tmp-0c8ec10": "",
+		"dev-feature-xyz": "",
+		"6.7.11.0-dev":    "",
+	} {
+		t.Run(version, func(t *testing.T) {
+			lock := fmt.Sprintf(`{"packages":[{"name":"shopware/core","version":%q}],"packages-dev":[]}`, version)
+			require.NoError(t, os.WriteFile(filepath.Join(root, "composer.lock"), []byte(lock), 0o644))
+			assert.Equal(t, want, projectShopwareVersion())
+		})
+	}
+	t.Setenv("PROJECT_ROOT", t.TempDir())
+	assert.Empty(t, projectShopwareVersion())
+	t.Setenv("PROJECT_ROOT", "")
+	t.Chdir(t.TempDir())
+	assert.Empty(t, projectShopwareVersion())
 }

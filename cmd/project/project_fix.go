@@ -31,6 +31,10 @@ and proposed changes without modifying files. If the command is interrupted, it
 does not undo changes already made.`,
 	Args: cobra.MaximumNArgs(1),
 	PreRunE: func(cmd *cobra.Command, args []string) error {
+		if err := validateRuntimeFlag(cmd); err != nil {
+			return err
+		}
+
 		if _, err := projectValidationFormat(cmd); err != nil {
 			return err
 		}
@@ -61,13 +65,6 @@ does not undo changes already made.`,
 
 		// Tool selection was validated in PreRunE.
 		tools, statuses, _ := selectProjectFixTools(only, exclude)
-		finishSetup := progress.Start("preparing tools")
-		setupErr := verifier.SetupTools(ctx, runner, cmd.Root().Version)
-		setupErr = verifier.QAPhaseError(ctx, verifier.QAPhaseToolSetup, setupErr)
-		finishSetup(setupErr)
-		if setupErr != nil {
-			return setupErr
-		}
 
 		projectPath := ""
 
@@ -84,6 +81,18 @@ does not undo changes already made.`,
 		projectPath, err = filepath.Abs(projectPath)
 		if err != nil {
 			return fmt.Errorf("cannot find path: %w", err)
+		}
+
+		if done, err := runInContainer(cmd, projectPath); done {
+			return err
+		}
+
+		finishSetup := progress.Start("preparing tools")
+		setupErr := verifier.SetupTools(ctx, runner, cmd.Root().Version)
+		setupErr = verifier.QAPhaseError(ctx, verifier.QAPhaseToolSetup, setupErr)
+		finishSetup(setupErr)
+		if setupErr != nil {
+			return setupErr
 		}
 
 		finishConfig := progress.Start("discovering project configuration")
@@ -116,6 +125,7 @@ func init() {
 	projectFixCmd.PersistentFlags().String("exclude", "", "Exclude specified fixers from running (comma-separated, e.g. eslint,rector). When combined with --only, exclude fixers from the selected set")
 	projectFixCmd.PersistentFlags().Bool("allow-non-git", false, "Allow fix to run outside a Git repository")
 	projectFixCmd.Flags().String("timeout", verifier.DefaultQATimeout.String(), "Interrupt fixing after e.g. 30s, 5m or 1h30m (no timeout by default, 0 disables, "+verifier.QATimeoutEnv+" sets the default)")
+	addRuntimeFlag(projectFixCmd)
 
 	_ = projectFixCmd.PersistentFlags().MarkDeprecated("allow-non-git", deprecation.Message("2027-02-10", ""))
 

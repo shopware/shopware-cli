@@ -47,7 +47,8 @@ type ContainerOptions struct {
 	// Image is the image every command's container is created from.
 	Image string
 	// Entrypoint is started in place of the image's entrypoint and gets the
-	// command as its arguments. Empty starts the command directly.
+	// command as its arguments. Empty keeps the image's entrypoint, which
+	// gets the command as its arguments.
 	Entrypoint []string
 	// Mounts are made available in every command's container.
 	Mounts []ContainerMount

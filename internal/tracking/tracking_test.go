@@ -68,6 +68,62 @@ func TestTrackSendsUDPPayload(t *testing.T) {
 	assert.Equal(t, sessionID, received.Tags[TagSessionID], "every event of a run carries the same session ID")
 	assert.NotEmpty(t, received.UserID)
 	assert.NotEmpty(t, received.Timestamp)
+	assert.NotContains(t, received.Tags, TagRuntime)
+}
+
+func TestTrackInAContainerUsesTheHostUserAndNamesTheRuntime(t *testing.T) {
+	enableTracking(t)
+	resetInit(t)
+	clearCIEnvVars(t)
+	t.Setenv(UserIDEnv, "host-user")
+	t.Setenv(RuntimeEnv, "docker")
+
+	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	require.NoError(t, err)
+	defer func() { _ = conn.Close() }()
+
+	ensureInitialized()
+	addr = conn.LocalAddr().String()
+
+	Track(t.Context(), "test_event", nil)
+
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+	buf := make([]byte, 4096)
+	n, err := conn.Read(buf)
+	require.NoError(t, err)
+
+	var received event
+	require.NoError(t, json.Unmarshal(buf[:n], &received))
+
+	assert.Equal(t, "host-user", received.UserID)
+	assert.Equal(t, "docker", received.Tags[TagRuntime])
+}
+
+func TestEventsOfAWrapperNameItsRuntime(t *testing.T) {
+	enableTracking(t)
+	resetInit(t)
+	clearCIEnvVars(t)
+	t.Setenv(RuntimeEnv, "")
+	t.Cleanup(func() { wrapperRuntime.Store(nil) })
+
+	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	require.NoError(t, err)
+	defer func() { _ = conn.Close() }()
+
+	ensureInitialized()
+	addr = conn.LocalAddr().String()
+
+	WrapCommand("docker")
+	Track(t.Context(), "cancelled_before_the_container", nil)
+
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+	buf := make([]byte, 4096)
+	n, err := conn.Read(buf)
+	require.NoError(t, err)
+
+	var received event
+	require.NoError(t, json.Unmarshal(buf[:n], &received))
+	assert.Equal(t, "docker", received.Tags[TagRuntime])
 }
 
 func TestTrackRespectsDoNotTrack(t *testing.T) {
@@ -108,12 +164,16 @@ func TestTrackRespectsUserConfig(t *testing.T) {
 }
 
 // clearCIEnvVars unsets all CI environment variables that resolveID checks,
-// so tests run correctly even when executed on CI (e.g. GitHub Actions).
+// so tests run correctly even when executed on CI (e.g. GitHub Actions). It
+// also unsets the variables a wrapped CLI gets, so tests run correctly in a
+// container of the CLI image.
 func clearCIEnvVars(t *testing.T) {
 	t.Helper()
 	t.Setenv("GITHUB_REPOSITORY", "")
 	t.Setenv("CI_PROJECT_URL", "")
 	t.Setenv("BITBUCKET_REPO_FULL_NAME", "")
+	t.Setenv(UserIDEnv, "")
+	t.Setenv(RuntimeEnv, "")
 }
 
 func TestResolveIDFromGitHub(t *testing.T) {
@@ -194,4 +254,14 @@ func TestResolveIDCIPrioritizedOverLocal(t *testing.T) {
 	h := sha256.Sum256([]byte("shopware/shopware"))
 	expected := hex.EncodeToString(h[:16])
 	assert.Equal(t, expected, result)
+}
+
+func TestAWrapperSendsItsOwnCommandEvent(t *testing.T) {
+	t.Cleanup(func() { wrapperRuntime.Store(nil) })
+
+	assert.Equal(t, EventCommand, CommandEvent())
+
+	WrapCommand("docker")
+
+	assert.Equal(t, EventCommandWrapper, CommandEvent())
 }

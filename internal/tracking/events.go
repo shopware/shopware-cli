@@ -8,6 +8,10 @@ const (
 	EventToolSubprocess = "tool.subprocess"
 	// EventCommand is sent after (almost) any sub-command finishes (cmd/root.go).
 	EventCommand = "command"
+	// EventCommandWrapper replaces EventCommand for a wrapper, a CLI that ran
+	// its command by starting the CLI again in a container. The CLI in the
+	// container sends EventCommand.
+	EventCommandWrapper = "command.wrapper"
 	// EventProjectCreate is sent when a new Shopware project is scaffolded.
 	EventProjectCreate = "project.create"
 	// EventProjectUpgrade is sent when an upgrade run ends or stops at a blocking check.
@@ -47,6 +51,9 @@ const (
 	// Every event, set by Track
 	TagCLIVersion = "cli_version"
 	TagSessionID  = "session_id"
+	// TagRuntime names the runtime, such as "docker", on the events of a CLI
+	// that runs its command in a container and of the CLI in that container.
+	TagRuntime = "runtime"
 
 	// EventCommand
 	TagCommandName = "command_name"

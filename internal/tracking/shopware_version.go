@@ -3,8 +3,6 @@ package tracking
 import (
 	"regexp"
 	"strings"
-
-	"github.com/shopware/shopware-cli/internal/shop"
 )
 
 // ShopwareVersionLookup holds one optional background lookup result.
@@ -20,12 +18,9 @@ func (lookup ShopwareVersionLookup) Ready() string {
 	}
 }
 
-// StartShopwareVersion starts a best-effort lookup for eligible project commands.
-func StartShopwareVersion(commandName string) ShopwareVersionLookup {
-	return startShopwareVersion(commandName, projectShopwareVersion)
-}
-
-func startShopwareVersion(commandName string, lookup func() string) ShopwareVersionLookup {
+// StartShopwareVersion starts a best-effort lookup for eligible project
+// commands. The lookup returns the Shopware version of the project.
+func StartShopwareVersion(commandName string, lookup func() string) ShopwareVersionLookup {
 	if !strings.HasPrefix(commandName, "project.") || commandName == "project.create" || !enabled() {
 		return nil
 	}
@@ -48,12 +43,4 @@ func ReportableShopwareVersion(version string) string {
 		return ""
 	}
 	return version
-}
-
-func projectShopwareVersion() string {
-	projectRoot, err := shop.FindClosestShopwareProject(false)
-	if err != nil {
-		return ""
-	}
-	return ReportableShopwareVersion(shop.DetectShopwareVersion(projectRoot))
 }

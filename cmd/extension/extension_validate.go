@@ -83,6 +83,10 @@ If your PHPStan config already includes future-compatibility.neon, use that conf
 			return fmt.Errorf("cannot find path: %w", err)
 		}
 
+		if done, err := runInContainer(cmd, path); done {
+			return err
+		}
+
 		stat, err := os.Stat(path)
 		if err != nil {
 			return fmt.Errorf("cannot find path: %w", err)
@@ -193,6 +197,7 @@ func init() {
 	extensionValidateCmd.PersistentFlags().String("exclude", "", "Exclude specified validation checks from running (comma-separated, e.g. phpstan,eslint). When combined with --only, exclude validation checks from the selected set")
 	extensionValidateCmd.PersistentFlags().Bool("no-copy", false, "Do not copy extension files to temporary directory")
 	extensionValidateCmd.Flags().String("timeout", verifier.DefaultQATimeout.String(), "Interrupt validation after e.g. 30s, 5m or 1h30m (no timeout by default, 0 disables, "+verifier.QATimeoutEnv+" sets the default)")
+	addRuntimeFlag(extensionValidateCmd)
 
 	extensionValidateCmd.MarkFlagsMutuallyExclusive("format", "reporter")
 	_ = extensionValidateCmd.PersistentFlags().MarkDeprecated("full", deprecation.Message("2027-02-10", ""))
@@ -207,6 +212,10 @@ func init() {
 	_ = extensionValidateCmd.RegisterFlagCompletionFunc("exclude", completeToolNames[verifier.CheckTool])
 
 	extensionValidateCmd.PreRunE = func(cmd *cobra.Command, args []string) error {
+		if err := validateRuntimeFlag(cmd); err != nil {
+			return err
+		}
+
 		if _, err := extensionValidationFormat(cmd); err != nil {
 			return err
 		}
